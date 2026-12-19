@@ -1,0 +1,374 @@
+import type { LucideIcon } from 'lucide-react';
+import {
+  BarChart3,
+  Bell,
+  Building2,
+  Calendar,
+  CheckCircle2,
+  FolderKanban,
+  LayoutDashboard,
+  MapPin,
+  Package,
+  Phone,
+  ScrollText,
+  Settings,
+  ShieldCheck,
+  Target,
+  User,
+  Users,
+  Wallet,
+  Banknote,
+  Layers,
+} from 'lucide-react';
+
+export interface NavItem {
+  id: string;
+  label: string;
+  href: string;
+  icon?: LucideIcon;
+  roles?: string[];
+  permissions?: string[];
+  children?: NavItem[];
+}
+
+export interface SidebarSection {
+  id: string;
+  label?: string;
+  items: NavItem[];
+}
+
+export interface SidebarHeaderConfig {
+  title: string;
+  subtitle?: string;
+  icon: LucideIcon;
+}
+
+export interface SidebarConfig {
+  header: SidebarHeaderConfig;
+  sections: SidebarSection[];
+  footerItems: Array<{
+    id: string;
+    label: string;
+    href?: string;
+    icon: LucideIcon;
+    action?: 'logout';
+  }>;
+}
+
+/**
+ * Resolves the default post-login dashboard path for any role slug.
+ */
+export function getRoleDashboardPath(role?: string | null): string {
+  switch (role) {
+    case 'super_admin':
+      return '/super-admin/dashboard';
+    case 'city_admin':
+      return '/city-admin/dashboard';
+    default:
+      return '/dashboard';
+  }
+}
+
+/**
+ * Legacy / default navigation config used by the generic foundation shell.
+ */
+export const NAVIGATION_ITEMS: NavItem[] = [
+  { id: 'overview', label: 'Overview', href: '/dashboard', icon: LayoutDashboard },
+  { id: 'super-admin', label: 'Super Admin', href: '/super-admin/dashboard', icon: ShieldCheck },
+  { id: 'city-admin', label: 'City Admin', href: '/city-admin/dashboard', icon: Building2 },
+  { id: 'foundation', label: 'UI Foundation', href: '/foundation', icon: Layers },
+  { id: 'settings', label: 'Settings', href: '/settings', icon: Settings },
+];
+
+/**
+ * City Admin sidebar configuration (reusable across any city by changing subtitle).
+ */
+export function getCityAdminSidebarConfig(cityName = 'Jaipur'): SidebarConfig {
+  return {
+    header: {
+      title: 'City Admin',
+      subtitle: `City: ${cityName}`,
+      icon: Building2,
+    },
+    sections: [
+      {
+        id: 'main',
+        items: [
+          {
+            id: 'dashboard',
+            label: 'Dashboard',
+            href: '/city-admin/dashboard',
+            icon: LayoutDashboard,
+          },
+        ],
+      },
+      {
+        id: 'team',
+        label: 'Team',
+        items: [
+          {
+            id: 'employees',
+            label: 'Employees',
+            href: '/city-admin/team/call-center',
+            icon: Users,
+            children: [
+              { id: 'call-center', label: 'Call Center Team', href: '/city-admin/team/call-center' },
+              { id: 'sales-team', label: 'Sales Team', href: '/city-admin/team/sales' },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'operations',
+        label: 'Operations',
+        items: [
+          {
+            id: 'leads',
+            label: 'Leads',
+            href: '/city-admin/leads',
+            icon: Target,
+            children: [
+              { id: 'all-leads', label: 'All Leads', href: '/city-admin/leads' },
+              { id: 'duplicate-queue', label: 'Duplicate Queue', href: '/city-admin/leads/duplicates' },
+              {
+                id: 'assignment-queue',
+                label: 'Assignment Queue',
+                href: '/city-admin/leads/assignments',
+              },
+            ],
+          },
+          {
+            id: 'site-visits',
+            label: 'Site Visits',
+            href: '/city-admin/site-visits',
+            icon: Calendar,
+          },
+          {
+            id: 'bookings',
+            label: 'Bookings',
+            href: '/city-admin/bookings/verification',
+            icon: CheckCircle2,
+            children: [
+              {
+                id: 'booking-verification',
+                label: 'Verification Queue',
+                href: '/city-admin/bookings/verification',
+              },
+            ],
+          },
+          {
+            id: 'customers',
+            label: 'Customers',
+            href: '/city-admin/customers',
+            icon: User,
+          },
+        ],
+      },
+      {
+        id: 'projects-inventory',
+        label: 'Projects & Inventory',
+        items: [
+          {
+            id: 'projects',
+            label: 'Projects',
+            href: '/city-admin/projects',
+            icon: FolderKanban,
+            children: [
+              {
+                id: 'project-approvals',
+                label: 'Approval Queue',
+                href: '/city-admin/projects/approvals',
+              },
+              { id: 'all-projects', label: 'All Projects', href: '/city-admin/projects' },
+            ],
+          },
+          {
+            id: 'inventory',
+            label: 'Inventory',
+            href: '/city-admin/inventory/verification',
+            icon: Package,
+            children: [
+              {
+                id: 'inventory-verification',
+                label: 'Verification Queue',
+                href: '/city-admin/inventory/verification',
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'commission',
+        label: 'Commission (View)',
+        items: [
+          {
+            id: 'builder-commission',
+            label: 'Builder Commission',
+            href: '/city-admin/commissions/builder',
+            icon: Wallet,
+          },
+          {
+            id: 'partner-commission',
+            label: 'Partner Commission',
+            href: '/city-admin/commissions/partner',
+            icon: Banknote,
+          },
+        ],
+      },
+      {
+        id: 'communication',
+        label: 'Communication',
+        items: [
+          {
+            id: 'comm-log',
+            label: 'Communication Log',
+            href: '/city-admin/communications',
+            icon: Phone,
+          },
+        ],
+      },
+      {
+        id: 'reports',
+        label: 'Reports',
+        items: [
+          {
+            id: 'reports-center',
+            label: 'Reports Center',
+            href: '/city-admin/reports/leads',
+            icon: BarChart3,
+            children: [
+              { id: 'lead-report', label: 'Lead Report', href: '/city-admin/reports/leads' },
+              {
+                id: 'conversion-report',
+                label: 'Conversion Report',
+                href: '/city-admin/reports/conversions',
+              },
+              { id: 'booking-report', label: 'Booking Report', href: '/city-admin/reports/bookings' },
+              {
+                id: 'employee-perf',
+                label: 'Employee Performance',
+                href: '/city-admin/reports/employees',
+              },
+              {
+                id: 'partner-perf',
+                label: 'Partner Performance',
+                href: '/city-admin/reports/partners',
+              },
+              {
+                id: 'lead-source-report',
+                label: 'Lead Source Report',
+                href: '/city-admin/reports/lead-sources',
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'admin',
+        label: 'Admin',
+        items: [
+          {
+            id: 'audit-logs',
+            label: 'Audit Logs',
+            href: '/city-admin/audit-logs',
+            icon: ScrollText,
+          },
+        ],
+      },
+    ],
+    footerItems: [
+      { id: 'notifications', label: 'Notifications', href: '/city-admin/notifications', icon: Bell },
+      { id: 'profile', label: 'Profile', href: '/city-admin/profile', icon: User },
+      { id: 'logout', label: 'Logout', icon: ShieldCheck, action: 'logout' },
+    ],
+  };
+}
+
+/**
+ * Super Admin sidebar configuration reusing the exact same AppSidebar component.
+ */
+export function getSuperAdminSidebarConfig(): SidebarConfig {
+  return {
+    header: {
+      title: 'Super Admin',
+      subtitle: 'All Cities',
+      icon: ShieldCheck,
+    },
+    sections: [
+      {
+        id: 'main',
+        items: [
+          {
+            id: 'sa-dashboard',
+            label: 'Dashboard',
+            href: '/super-admin/dashboard',
+            icon: LayoutDashboard,
+          },
+        ],
+      },
+      {
+        id: 'platform',
+        label: 'Platform',
+        items: [
+          { id: 'cities', label: 'States & Cities', href: '/super-admin/cities', icon: MapPin },
+          { id: 'roles', label: 'Roles & Permissions', href: '/super-admin/roles', icon: ShieldCheck },
+          { id: 'users', label: 'Admins & Users', href: '/super-admin/users', icon: Users },
+          {
+            id: 'city-admin-view',
+            label: 'City Admin View',
+            href: '/city-admin/dashboard',
+            icon: Building2,
+          },
+        ],
+      },
+      {
+        id: 'system',
+        label: 'System',
+        items: [
+          { id: 'sa-audit', label: 'Audit Logs', href: '/super-admin/audit-logs', icon: ScrollText },
+          { id: 'sa-settings', label: 'Settings', href: '/super-admin/settings', icon: Settings },
+        ],
+      },
+    ],
+    footerItems: [
+      {
+        id: 'sa-notifications',
+        label: 'Notifications',
+        href: '/super-admin/notifications',
+        icon: Bell,
+      },
+      { id: 'sa-profile', label: 'Profile', href: '/super-admin/profile', icon: User },
+      { id: 'sa-logout', label: 'Logout', icon: ShieldCheck, action: 'logout' },
+    ],
+  };
+}
+
+export function filterNavigation(
+  items: NavItem[],
+  user?: { role: string; permissions: string[] } | null,
+): NavItem[] {
+  return items
+    .filter((item) => {
+      if (!item.roles && !item.permissions) return true;
+      if (!user) return true;
+      if (user.role === 'super_admin') return true;
+      if (item.roles && !item.roles.includes(user.role)) return false;
+      if (item.permissions && !item.permissions.every((p) => user.permissions.includes(p))) {
+        return false;
+      }
+      return true;
+    })
+    .map((item) => ({
+      ...item,
+      children: item.children ? filterNavigation(item.children, user) : undefined,
+    }));
+}
+
+export function buildBreadcrumbs(pathname: string): Array<{ label: string; href: string }> {
+  const segments = pathname.split('/').filter(Boolean);
+  return segments.map((segment, index) => {
+    const href = `/${segments.slice(0, index + 1).join('/')}`;
+    const label = segment.replace(/-/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
+    return { label, href };
+  });
+}

@@ -1,0 +1,46 @@
+{
+  "name": "real-estate-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Production-ready monorepo foundation for a Real Estate Management Platform",
+  "packageManager": "pnpm@10.26.0",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @real-estate/api --filter @real-estate/web dev",
+    "dev:web": "pnpm --filter @real-estate/web dev",
+    "dev:api": "pnpm --filter @real-estate/api dev",
+    "dev:worker": "pnpm --filter @real-estate/api dev:worker",
+    "build": "pnpm -r build",
+    "build:packages": "pnpm --filter \"./packages/*\" build",
+    "build:api": "pnpm --filter @real-estate/api build",
+    "build:web": "pnpm --filter @real-estate/web build",
+    "start:api": "pnpm --filter @real-estate/api start",
+    "start:web": "pnpm --filter @real-estate/web start",
+    "start:worker": "pnpm --filter @real-estate/api start:worker",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "lint:fix": "pnpm -r lint:fix",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,mjs,json,md,yml,yaml}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,mjs,json,md,yml,yaml}\"",
+    "test": "pnpm -r test",
+    "test:api": "pnpm --filter @real-estate/api test",
+    "test:web": "pnpm --filter @real-estate/web test",
+    "db:migrate": "pnpm --filter @real-estate/api db:migrate",
+    "db:rollback": "pnpm --filter @real-estate/api db:rollback",
+    "db:seed": "pnpm --filter @real-estate/api db:seed",
+    "db:make:migration": "pnpm --filter @real-estate/api db:make:migration",
+    "db:make:seed": "pnpm --filter @real-estate/api db:make:seed",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f",
+    "docker:reset": "docker compose down -v && docker compose up -d",
+    "clean": "pnpm -r clean && rm -rf node_modules"
+  },
+  "devDependencies": {
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  }
+}

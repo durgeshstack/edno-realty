@@ -1,0 +1,8 @@
+export const AUTH_CONSTANTS = {
+  REFRESH_COOKIE_NAME: 'refresh_token',
+  ACCESS_COOKIE_NAME: 'access_token',
+  DEFAULT_ROLE: 'user',
+  REFRESH_TOKEN_TTL_DAYS: 7,
+  VERIFICATION_TOKEN_TTL_HOURS: 24,
+  RESET_TOKEN_TTL_HOURS: 1,
+} as const;

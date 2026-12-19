@@ -1,0 +1,153 @@
+'use client';
+
+import * as React from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { filterNavigation, NAVIGATION_ITEMS } from '@/config/navigation';
+import { useAuthStore } from '@/stores/auth-store';
+import { useSidebarStore } from '@/stores/sidebar-store';
+import { Button } from '@/components/ui/button';
+import { ThemeSwitcher } from '@/components/common/theme-switcher';
+import { EdnoLogo } from '@/components/common/edno-logo';
+import { Breadcrumb } from './breadcrumb';
+
+export function Sidebar() {
+  const pathname = usePathname();
+  const user = useAuthStore((s) => s.user);
+  const { isCollapsed, isMobileOpen, toggleCollapsed, setMobileOpen } = useSidebarStore();
+  const items = filterNavigation(NAVIGATION_ITEMS, user);
+
+  const navContent = (
+    <div className="flex h-full flex-col">
+      <div className="flex h-14 items-center justify-between border-b px-4">
+        <Link href="/" className="flex items-center" aria-label="EDNO Realty home">
+          <EdnoLogo variant={isCollapsed ? 'symbol' : 'horizontal'} />
+        </Link>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="hidden h-8 w-8 lg:inline-flex"
+          aria-label="Toggle sidebar"
+          onClick={toggleCollapsed}
+        >
+          {isCollapsed ? (
+            <PanelLeftOpen className="h-4 w-4" />
+          ) : (
+            <PanelLeftClose className="h-4 w-4" />
+          )}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8 lg:hidden"
+          aria-label="Close navigation"
+          onClick={() => setMobileOpen(false)}
+        >
+          <X className="h-4 w-4" />
+        </Button>
+      </div>
+
+      <nav className="flex-1 space-y-1 p-2">
+        {items.map((item) => {
+          const Icon = item.icon;
+          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          return (
+            <Link
+              key={item.id}
+              href={item.href}
+              onClick={() => setMobileOpen(false)}
+              className={cn(
+                'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                active
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                isCollapsed && 'justify-center px-2',
+              )}
+            >
+              {Icon ? <Icon className="h-4 w-4 shrink-0" /> : null}
+              {!isCollapsed ? <span className="truncate">{item.label}</span> : null}
+            </Link>
+          );
+        })}
+      </nav>
+
+      {!isCollapsed ? (
+        <div className="border-t p-3 text-xs text-muted-foreground">Foundation v0.1.0</div>
+      ) : null}
+    </div>
+  );
+
+  return (
+    <>
+      <aside
+        className={cn(
+          'hidden shrink-0 border-r bg-card transition-all duration-200 lg:block',
+          isCollapsed ? 'w-16' : 'w-64',
+        )}
+      >
+        {navContent}
+      </aside>
+
+      {isMobileOpen ? (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div className="fixed inset-0 bg-black/50" onClick={() => setMobileOpen(false)} />
+          <aside className="relative z-10 h-full w-64 border-r bg-card shadow-lg">
+            {navContent}
+          </aside>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+export function Header() {
+  const setMobileOpen = useSidebarStore((s) => s.setMobileOpen);
+
+  return (
+    <header className="flex h-14 items-center justify-between border-b bg-card px-4">
+      <div className="flex items-center gap-3">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="lg:hidden"
+          aria-label="Open navigation"
+          onClick={() => setMobileOpen(true)}
+        >
+          <Menu className="h-5 w-5" />
+        </Button>
+        <Breadcrumb />
+      </div>
+      <div className="flex items-center gap-2">
+        <ThemeSwitcher />
+      </div>
+    </header>
+  );
+}
+
+export function DashboardLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-screen bg-background">
+      <Sidebar />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Header />
+        <main className="flex-1">{children}</main>
+      </div>
+    </div>
+  );
+}
+
+export function AuthLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="relative flex min-h-screen items-center justify-center bg-muted/30 p-4 md:p-6">
+      <div className="absolute right-4 top-4">
+        <ThemeSwitcher />
+      </div>
+      {children}
+    </div>
+  );
+}
