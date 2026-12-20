@@ -331,6 +331,18 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
             href: '/super-admin/bookings',
             icon: CheckCircle2,
           },
+          {
+            id: 'sa-commission-rules',
+            label: 'Commission Rules',
+            href: '/super-admin/commission-rules',
+            icon: Wallet,
+          },
+          {
+            id: 'sa-campaign-bonuses',
+            label: 'Campaign Bonuses',
+            href: '/super-admin/campaign-bonuses',
+            icon: Banknote,
+          },
           { id: 'partners', label: 'Partners', href: '/super-admin/partners', icon: Users },
           {
             id: 'partner-approvals',

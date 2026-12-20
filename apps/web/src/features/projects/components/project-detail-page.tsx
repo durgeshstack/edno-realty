@@ -26,6 +26,7 @@ import { cn } from '@/lib/utils';
 import { formatINR, formatISTDateTime, formatRelativeTime } from '../data/mock-projects-data';
 import { useProjectsStore } from '../stores/projects-store';
 import type { ArchiveBlockedDetails, ProjectMediaType, ProjectUnitStatus } from '../types';
+import { ProjectBuilderCommissionCard } from '@/features/commission-rules/components/project-builder-commission-card';
 import {
   ApproveProjectModal,
   ArchiveBlockedModal,
@@ -316,6 +317,13 @@ export function ProjectDetailPage({
               </div>
             </dl>
           </Card>
+
+          {roleScope === 'super_admin' ? (
+            <ProjectBuilderCommissionCard
+              projectId={project.id}
+              builderId={project.builder.id}
+            />
+          ) : null}
 
           <Card className="p-5">
             <Label htmlFor="project-internal-notes" className="text-sm font-semibold">
