@@ -310,7 +310,7 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
         id: 'platform',
         label: 'Platform',
         items: [
-          { id: 'cities', label: 'States & Cities', href: '/super-admin/cities', icon: MapPin },
+          { id: 'cities', label: 'Cities', href: '/super-admin/cities', icon: MapPin },
           { id: 'roles', label: 'Roles & Permissions', href: '/super-admin/roles', icon: ShieldCheck },
           { id: 'users', label: 'Admins & Users', href: '/super-admin/users', icon: Users },
           {
