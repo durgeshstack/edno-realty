@@ -1,0 +1,126 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { validatePasswordPolicy } from '../../data/mock-city-admins-data';
+import { useCityAdminsStore } from '../../stores/city-admins-store';
+import { CityAdminDetailPage } from '../city-admin-detail-page';
+import { CityAdminsListPage } from '../city-admins-list-page';
+import { PublicInviteFlow } from '../public-invite-flow';
+
+const pushMock = vi.fn();
+const replaceMock = vi.fn();
+let currentSearchParams = new URLSearchParams();
+
+beforeAll(() => {
+  if (typeof globalThis.ResizeObserver === 'undefined') {
+    globalThis.ResizeObserver = class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+  }
+});
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({
+    replace: replaceMock,
+    push: pushMock,
+  }),
+  usePathname: () => '/super-admin/users/city-admins',
+  useSearchParams: () => currentSearchParams,
+}));
+
+describe('City Admin Creation & Impersonation (RESPONSIBILITY-05)', () => {
+  beforeEach(() => {
+    pushMock.mockClear();
+    replaceMock.mockClear();
+    currentSearchParams = new URLSearchParams();
+    useCityAdminsStore.getState().resetDemoData();
+  });
+
+  it('creates an invite-based City Admin with pending_setup status', () => {
+    const res = useCityAdminsStore.getState().createCityAdmin({
+      first_name: 'Ramesh',
+      last_name: 'Gupta',
+      email: 'ramesh@ednorealty.com',
+      mobile: '9876543299',
+      city_id: 5, // Indore (unassigned)
+      invite_expiry_hours: 48,
+    });
+    expect(res.ok).toBe(true);
+    const created = useCityAdminsStore.getState().records.find((r) => r.id === res.createdId);
+    expect(created?.status).toBe('pending_setup');
+    expect(created?.twofa_enabled).toBe(false);
+    expect(created?.city?.name).toBe('Indore');
+  });
+
+  it('blocks deactivation when assigned city has active data, auto-unassigns otherwise', () => {
+    // Rahul (10) -> Jaipur (has active data)
+    const blocked = useCityAdminsStore.getState().changeStatus(10, 'inactive');
+    expect(blocked.ok).toBe(false);
+    expect(blocked.blocked?.reason).toBe('active_data_block');
+
+    // Neha (13) -> Lucknow (0 active data)
+    const allowed = useCityAdminsStore.getState().changeStatus(13, 'inactive');
+    expect(allowed.ok).toBe(true);
+    expect(allowed.cityUnassigned).toBe(true);
+    expect(useCityAdminsStore.getState().records.find((r) => r.id === 13)?.city).toBeNull();
+  });
+
+  it('blocks delete when any city is assigned', () => {
+    const res = useCityAdminsStore.getState().softDelete(13); // Lucknow assigned
+    expect(res.ok).toBe(false);
+    expect(res.blocked?.reason).toBe('city_assigned');
+
+    const okRes = useCityAdminsStore.getState().softDelete(15); // Sneha unassigned
+    expect(okRes.ok).toBe(true);
+  });
+
+  it('starts and ends impersonation session with audit logs containing both IDs', () => {
+    const startRes = useCityAdminsStore
+      .getState()
+      .startImpersonation(10, 'AdminPass@123', 'read_only');
+    expect(startRes.ok).toBe(true);
+    expect(useCityAdminsStore.getState().activeImpersonation?.mode).toBe('read_only');
+
+    const startLog = useCityAdminsStore.getState().auditLogs[0];
+    expect(startLog?.impersonator_id).toBe(1);
+    expect(startLog?.impersonated_user_id).toBe(10);
+
+    useCityAdminsStore.getState().endImpersonation('manual');
+    expect(useCityAdminsStore.getState().activeImpersonation).toBeNull();
+  });
+
+  it('validates password policy', () => {
+    expect(validatePasswordPolicy('weak').valid).toBe(false);
+    expect(validatePasswordPolicy('Strong@123').valid).toBe(true);
+  });
+
+  it('renders City Admins list hiding deleted users by default', () => {
+    render(<CityAdminsListPage />);
+
+    expect(screen.getByRole('heading', { name: 'City Admins' })).toBeInTheDocument();
+    expect(screen.getByText('Rahul Sharma')).toBeInTheDocument();
+    expect(screen.getByText('Anil Joshi')).toBeInTheDocument();
+    expect(screen.queryByText('Kunal Rathore')).not.toBeInTheDocument(); // deleted hidden
+  });
+
+  it('renders City Admin detail page with invite history and active sessions', () => {
+    render(<CityAdminDetailPage userId={10} />);
+
+    expect(screen.getByRole('heading', { name: /rahul sharma/i })).toBeInTheDocument();
+    expect(screen.getByText(/active sessions \(2\)/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /force logout all/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /impersonate/i })).toBeInTheDocument();
+  });
+
+  it('walks through public invite flow and handles expired token', () => {
+    const { unmount } = render(<PublicInviteFlow token="expired" />);
+    expect(screen.getByText(/invite link expired/i)).toBeInTheDocument();
+    unmount();
+
+    render(<PublicInviteFlow token="demo-invite-token" />);
+    expect(screen.getByText(/welcome to edno realty/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /continue/i }));
+    expect(screen.getByText(/step 1 of 3: set password/i)).toBeInTheDocument();
+  });
+});

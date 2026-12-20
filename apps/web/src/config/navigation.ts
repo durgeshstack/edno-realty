@@ -312,6 +312,24 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
         items: [
           { id: 'cities', label: 'Cities', href: '/super-admin/cities', icon: MapPin },
           { id: 'roles', label: 'Roles & Permissions', href: '/super-admin/roles', icon: ShieldCheck },
+          {
+            id: 'city-admins',
+            label: 'City Admins',
+            href: '/super-admin/users/city-admins',
+            icon: Users,
+          },
+          {
+            id: 'external-users',
+            label: 'External Users',
+            href: '/super-admin/users/external',
+            icon: Users,
+          },
+          {
+            id: 'external-users',
+            label: 'External Users',
+            href: '/super-admin/users/external',
+            icon: Users,
+          },
           { id: 'users', label: 'Admins & Users', href: '/super-admin/users', icon: Users },
           {
             id: 'city-admin-view',
