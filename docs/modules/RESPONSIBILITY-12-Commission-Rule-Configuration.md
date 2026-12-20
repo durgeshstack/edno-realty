@@ -111,7 +111,7 @@ Super Admin **project-wise commission rules** configure karta hai — partner co
 |---|---|---|
 | C-1 | Max rules per (project, category) | **2** (one active at a time per effective range) |
 | C-2 | Multiple rules per project | ✅ Yes — up to 2 (e.g., professional + individual) |
-| C-3 | Rule overlap | **Most recent `effective_from` wins** (when overlapping, e.g., promo) |
+| C-3 | Rule overlap | **Strictly forbidden (HTTP 409)** — no overlapping active effective-date ranges per project + conflicting category (`any` conflicts with `professional` and `individual`). Adjacent ranges (e.g., ending `2026-12-31` and starting `2027-01-01`) are allowed. |
 | C-4 | Rule edit | Structural fields locked; rates editable only if not yet applied |
 | C-5 | Rule deactivation | Manual + auto-expire after `effective_to` |
 | C-6 | Deletion | ❌ No — deactivate only |
@@ -165,41 +165,41 @@ Super Admin **project-wise commission rules** configure karta hai — partner co
 ## 5. COMMISSION CALCULATION FORMULA
 
 ### Complete Formula
-Resolve commission base (Gap #3)
-base = resolveCommissionBase(booking, rule)
+Resolve commission base (Gap #3 — **per booking**; `custom_flat_amount` is per booking = per unique unit)
+booking_commission_base = resolveCommissionBase(booking, rule)
+// Frozen on partner_commissions.commission_base_amount_snapshot at confirmation
 
-Determine slab (Gap #2 + #4)
-IF slab_calculation_type = 'all_units':
-slab = findSlab(totalUnits)
-base_commission = base × slab.rate_percent / 100
-flat_bonus = slab.flat_bonus_amount
-extra_rate_bonus = base × slab.extra_rate_percent / 100
-ELSE (incremental):
-Walk through slabs, each unit gets own rate
-flat_bonus = sum of slabs reached
-extra_rate_bonus = per-unit extra % calculation
-
-Campaign bonuses (Gap #5)
-For each applicable campaign (project, category, property type, date range):
-IF applicability = 'per_booking':
-Apply immediately
-IF applicability = 'once_per_partner' AND min_units met:
-Apply at quarter end
-
-Monthly advance (Gap #1)
+Monthly advance (Gap #1 — single booking only)
 On booking confirmed:
-advance = base × lowest_slab_rate / 100
-ledger: 'monthly_advance' entry
+advance = booking_commission_base × lowest_slab_rate / 100
+ledger: 'monthly_advance' entry (no slab bonus or once_per_partner campaign bonus)
 
-Quarterly true-up (Gap #1)
-At quarter end:
-If evaluation_period = 'quarterly':
-total_units = count confirmed in quarter
-slab = findSlab(total_units)
-due = calculateCommission(...)
-paid = sum of monthly advances
-delta = due - paid + bonuses
-ledger: 'quarterly_true_up' entry
+Period calculation (Gap #2 + #4 — eligible status='confirmed' bookings only)
+total_units = COUNT(eligible confirmed bookings in period)
+total_commission_base = SUM(commission_base_amount_snapshot for eligible bookings)
+
+IF slab_calculation_type = 'all_units':
+  selected_slab = findSlab(total_units)   // strictly unique; throws on overlap/gap
+  base_commission = total_commission_base × selected_slab.rate_percent / 100
+  slab_flat_bonus = selected_slab.flat_bonus_amount
+  slab_extra_bonus = total_commission_base × selected_slab.extra_rate_percent / 100
+ELSE (incremental):
+  Sort eligible bookings by (confirmed_at, booking_id) -> unit ordinal 1..N
+  Each unit's snapshot base uses its own slab's rate_percent & extra_rate_percent
+  slab_flat_bonus = SUM(flat_bonus_amount once per distinct slab reached)
+
+Campaign bonuses (Gap #5 — counted exactly once, all matching stack)
+campaign_flat_bonus + campaign_extra_bonus
+
+Total due (single unambiguous formula — NO bonus double counting):
+total_commission_due = base_commission + slab_flat_bonus + slab_extra_bonus + campaign_flat_bonus + campaign_extra_bonus
+
+Quarterly true-up (Gap #1 — idempotent per partner/project/year/quarter):
+advances_already_paid = SUM(valid non-reversed monthly advances)
+true_up_delta = total_commission_due - advances_already_paid
+  - delta > 0  -> create payable component ledger entries (base delta + slab bonuses + campaign bonuses)
+  - delta == 0 -> NO ledger entry created
+  - delta < 0  -> create immutable negative clawback/adjustment entry (never silently discarded)
 
 text
 
@@ -240,7 +240,7 @@ Units	Rate	Flat Bonus	Extra %
 3-5	1.25%	₹10,000	0.00%
 6-10	1.50%	₹25,000	0.00%
 11-20	1.75%	₹0	0.25%
-20+	2.00%	₹50,000	0.50%
+21+	2.00%	₹50,000	0.50%
 Campaign: "December Festive Push" — flat ₹50,000, once_per_partner, min 5 units
 
 Q4 2026 (Oct-Dec) bookings: 9 units, total agreement value ₹90L
@@ -507,7 +507,7 @@ json
     { "min_units": 3, "max_units": 5, "rate_percent": 1.25, "flat_bonus_amount": 10000, "extra_rate_percent": 0 },
     { "min_units": 6, "max_units": 10, "rate_percent": 1.50, "flat_bonus_amount": 25000, "extra_rate_percent": 0 },
     { "min_units": 11, "max_units": 20, "rate_percent": 1.75, "flat_bonus_amount": 0, "extra_rate_percent": 0.25 },
-    { "min_units": 20, "max_units": null, "rate_percent": 2.00, "flat_bonus_amount": 50000, "extra_rate_percent": 0.50 }
+    { "min_units": 21, "max_units": null, "rate_percent": 2.00, "flat_bonus_amount": 50000, "extra_rate_percent": 0.50 }
   ]
 }
 Validation:
@@ -538,9 +538,11 @@ Slabs continuous: min_units of next = max_units of previous + 1
 
 No overlap
 
-First slab min_units = 1 (warn if not)
+First slab min_units = 1 (hard block)
 
-Last slab max_units = null (warn if not)
+Only final slab max_units = null (hard block; warn if capped)
+
+No gaps allowed (min_units = prev.max_units + 1 — hard block)
 
 rate_percent 0.1–10
 
@@ -969,7 +971,7 @@ text
 │  │ 3  │ 5  │1.25│10k │0.0%│[×] │        │                    │
 │  │ 6  │ 10 │1.5%│25k │0.0%│[×] │        │                    │
 │  │ 11 │ 20 │1.75│ ₹0 │0.25│[×] │        │                    │
-│  │ 20 │ ∞  │2.0%│50k │0.50│[×] │        │                    │
+│  │ 21 │ ∞  │2.0%│50k │0.50│[×] │        │                    │
 │  └────┴────┴────┴────┴────┴────┴────────┘                    │
 │  [+ Add Slab]                                                 │
 │                                                               │
@@ -1030,7 +1032,7 @@ text
 │  │3-5 │    │1.25%   │₹10,000   │0.00%     │                  │
 │  │6-10│    │1.50%   │₹25,000   │0.00%     │                  │
 │  │11-20│   │1.75%   │₹0        │0.25%     │                  │
-│  │20+ │    │2.00%   │₹50,000   │0.50%     │                  │
+│  │21+ │    │2.00%   │₹50,000   │0.50%     │                  │
 │  └────┴────┴────────┴──────────┴──────────┘                  │
 │                                                               │
 │  APPLICABLE CAMPAIGNS (1)                                    │
@@ -1101,8 +1103,8 @@ Validation	Block or Warn
 effective_from ≤ effective_to	❌ Block
 Slab continuous (min = prev max + 1)	❌ Block
 Slab overlap	❌ Block
-Slab gap	⚠️ Warn (admin might intend)
-First slab min_units = 1	⚠️ Warn
+Slab gap	❌ Block (strictly contiguous ranges)
+First slab min_units = 1	❌ Block
 Last slab max_units = null	⚠️ Warn
 rate_percent 0.1 – 10	❌ Block
 flat_bonus_amount < 0	❌ Block
@@ -1118,8 +1120,8 @@ Edit locked fields	❌ Block
 BR-1	Commission rules — Super Admin only	RBAC (commission_rule.configure)
 BR-2	Accountant — view only	RBAC
 BR-3	Max 2 rules per (project, category)	Validation
-BR-4	No overlap between active rules for same (project, category)	Validation
-BR-5	Most recent effective_from wins for overlaps	Runtime
+BR-4	No overlap between active rules for same project & conflicting category (`any` conflicts with `professional`/`individual`)	DB exclusion + advisory lock trigger + HTTP 409
+BR-5	Single unique active rule per booking (zero-overlap policy; adjacent ranges allowed)	Runtime conflict check (throws on ambiguity)
 BR-6	Structural fields locked after creation	Backend validation
 BR-7	Slab rate/bonus editable only if not yet applied	Backend check
 BR-8	Deactivate only (no hard delete)	No DELETE endpoint
@@ -1360,7 +1362,7 @@ text
 | **Snapshot** | Per-booking immutable (8 snapshot fields) |
 | **Monthly advance** | Lowest slab rate |
 | **Quarterly true-up** | At quarter end, base delta + bonuses |
-| **Overlap resolution** | Most recent `effective_from` wins |
+| **Overlap resolution** | Strictly forbidden (HTTP 409, incl. `any` conflicts); DB exclusion + advisory lock |
 | **Edit rules** | Structural locked; rates editable if not applied |
 | **Delete** | ❌ No — deactivate only |
 | **Simulator** | Built-in test calculation |

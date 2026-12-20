@@ -1,3 +1,14 @@
+import {
+  calculateCommissionForPeriod,
+  calculateMonthlyAdvance,
+  calculateQuarterlyTrueUp,
+  dateRangesOverlap as sharedDateRangesOverlap,
+  findOverlappingCommissionRule,
+  resolveCommissionBase as sharedResolveCommissionBase,
+  validateCommissionSlabs,
+  type CampaignBonusRuleInput,
+  type EligibleBookingSnapshot,
+} from '@real-estate/shared';
 import type {
   BuilderCommissionConfig,
   CampaignBonus,
@@ -146,78 +157,11 @@ export function resolveCommissionBase(
   },
   rule: Pick<CommissionRule, 'commission_base_type' | 'custom_commission_base'>,
 ): number {
-  switch (rule.commission_base_type) {
-    case 'unit_price':
-      return booking.listed_unit_price;
-    case 'agreement_value':
-      return booking.agreement_value;
-    case 'agreement_plus_gst':
-      return booking.agreement_value + booking.gst_amount;
-    case 'agreement_minus_gst':
-      return booking.agreement_value - booking.gst_amount;
-    case 'agreement_minus_discount':
-      return booking.agreement_value - booking.discount_amount;
-    case 'custom_flat_amount':
-      return rule.custom_commission_base ?? booking.agreement_value;
-    default:
-      return booking.agreement_value;
-  }
+  return sharedResolveCommissionBase(booking, rule);
 }
 
 export function validateSlabs(slabs: CommissionSlab[]): SlabValidationResult {
-  const errors: string[] = [];
-  const warnings: string[] = [];
-
-  if (slabs.length === 0) {
-    return { errors: ['Add at least one slab.'], warnings };
-  }
-
-  const sorted = [...slabs].sort((a, b) => a.min_units - b.min_units);
-  const first = sorted[0]!;
-  if (first.min_units !== 1) {
-    warnings.push(`First slab starts at ${first.min_units} units instead of 1.`);
-  }
-
-  sorted.forEach((slab, idx) => {
-    const label = `Slab #${idx + 1}`;
-    if (!Number.isFinite(slab.min_units) || slab.min_units < 1) {
-      errors.push(`${label}: Min units must be at least 1.`);
-    }
-    if (slab.max_units !== null && slab.max_units < slab.min_units) {
-      errors.push(`${label}: Max units (${slab.max_units}) cannot be less than min units (${slab.min_units}).`);
-    }
-    if (slab.rate_percent < 0.1 || slab.rate_percent > 10) {
-      errors.push(`${label}: Rate percent must be between 0.1% and 10%.`);
-    }
-    if (slab.flat_bonus_amount < 0) {
-      errors.push(`${label}: Flat bonus cannot be negative.`);
-    }
-    if (slab.extra_rate_percent < 0) {
-      errors.push(`${label}: Extra rate percent cannot be negative.`);
-    }
-
-    if (idx > 0) {
-      const prev = sorted[idx - 1]!;
-      if (prev.max_units === null) {
-        errors.push(`${label}: Previous slab is unlimited (∞); cannot add another slab after it.`);
-      } else if (slab.min_units <= prev.max_units) {
-        errors.push(
-          `${label}: Overlaps with previous slab (${prev.min_units}–${prev.max_units}). Next min must be ${prev.max_units + 1}.`,
-        );
-      } else if (slab.min_units > prev.max_units + 1) {
-        warnings.push(
-          `${label}: Gap detected between ${prev.max_units} and ${slab.min_units} units (expected ${prev.max_units + 1}).`,
-        );
-      }
-    }
-  });
-
-  const last = sorted[sorted.length - 1]!;
-  if (last.max_units !== null) {
-    warnings.push('Last slab has a max unit cap; consider leaving it blank (∞) for unlimited units.');
-  }
-
-  return { errors, warnings };
+  return validateCommissionSlabs(slabs);
 }
 
 export function dateRangesOverlap(
@@ -226,9 +170,7 @@ export function dateRangesOverlap(
   bFrom: string,
   bTo: string | null,
 ): boolean {
-  const endA = aTo ?? '9999-12-31';
-  const endB = bTo ?? '9999-12-31';
-  return aFrom <= endB && bFrom <= endA;
+  return sharedDateRangesOverlap(aFrom, aTo, bFrom, bTo);
 }
 
 export function findOverlappingRule(
@@ -241,22 +183,20 @@ export function findOverlappingRule(
   },
   excludeRuleId?: number,
 ): CommissionRule | null {
-  return (
-    rules.find((r) => {
-      if (excludeRuleId !== undefined && r.id === excludeRuleId) return false;
-      if (!r.is_active) return false;
-      if (r.project.id !== candidate.project_id) return false;
-      if (r.partner_category !== candidate.partner_category) return false;
-      return dateRangesOverlap(
-        r.effective_from,
-        r.effective_to,
-        candidate.effective_from,
-        candidate.effective_to,
-      );
-    }) ?? null
-  );
+  const mapped = rules.map((r) => ({
+    ...r,
+    project_id: r.project.id,
+  }));
+  const conflict = findOverlappingCommissionRule(mapped, candidate, excludeRuleId);
+  if (!conflict) return null;
+  return rules.find((r) => r.id === conflict.id) ?? null;
 }
 
+/**
+ * Simulator delegates 100% of calculation logic to `@real-estate/shared`
+ * (`calculateCommissionForPeriod`, `calculateMonthlyAdvance`, `calculateQuarterlyTrueUp`).
+ * Zero duplicate calculation logic between simulator and production.
+ */
 export function simulateCommissionRule(
   rule: Pick<
     CommissionRule,
@@ -268,70 +208,67 @@ export function simulateCommissionRule(
   >,
   unitsCount: number,
   basePerUnit: number,
+  options?: {
+    campaigns?: CampaignBonusRuleInput[];
+    project_id?: number;
+    partner_category?: PartnerCategoryScope;
+  },
 ): SimulationResult {
-  const sortedSlabs = [...rule.slabs].sort((a, b) => a.min_units - b.min_units);
   const safeUnits = Math.max(0, Math.floor(unitsCount));
   const resolvedUnitBase =
     rule.commission_base_type === 'custom_flat_amount' && rule.custom_commission_base
       ? rule.custom_commission_base
       : Math.max(0, basePerUnit);
-  const totalBase = safeUnits * resolvedUnitBase;
-  const lowestRate = sortedSlabs[0]?.rate_percent ?? 0;
 
-  let slabUnlocked: CommissionSlab | null = null;
-  let baseCommission = 0;
-  let flatBonus = 0;
-  let extraRateBonus = 0;
-  const incrementalBreakdown: SimulationResult['incremental_breakdown'] = [];
+  const syntheticBookings: EligibleBookingSnapshot[] = Array.from(
+    { length: safeUnits },
+    (_, i) => ({
+      booking_id: i + 1,
+      status: 'confirmed',
+      confirmed_at: `2026-12-${String(Math.min(28, i + 1)).padStart(2, '0')}T10:00:00Z`,
+      commission_base_amount_snapshot: resolvedUnitBase,
+    }),
+  );
 
-  if (safeUnits > 0 && sortedSlabs.length > 0) {
-    slabUnlocked =
-      sortedSlabs.find(
-        (s) => safeUnits >= s.min_units && (s.max_units === null || safeUnits <= s.max_units),
-      ) ?? sortedSlabs[sortedSlabs.length - 1]!;
+  const periodCalc = calculateCommissionForPeriod({
+    rule,
+    bookings: syntheticBookings,
+    campaigns: options?.campaigns ?? [],
+    project_id: options?.project_id,
+    partner_category: options?.partner_category,
+  });
 
-    if (rule.slab_calculation_type === 'all_units') {
-      baseCommission = (totalBase * slabUnlocked.rate_percent) / 100;
-      flatBonus = slabUnlocked.flat_bonus_amount;
-      extraRateBonus = (totalBase * slabUnlocked.extra_rate_percent) / 100;
-    } else {
-      for (const slab of sortedSlabs) {
-        if (safeUnits < slab.min_units) break;
-        const upper = slab.max_units === null ? safeUnits : Math.min(safeUnits, slab.max_units);
-        const unitsInSlab = Math.max(0, upper - slab.min_units + 1);
-        if (unitsInSlab <= 0) continue;
+  const advancePerUnitInfo = calculateMonthlyAdvance(resolvedUnitBase, rule.slabs);
+  const totalAdvance = Math.round(advancePerUnitInfo.advance_amount * safeUnits * 100) / 100;
 
-        const sliceBase = unitsInSlab * resolvedUnitBase;
-        const sliceComm = (sliceBase * slab.rate_percent) / 100;
-        const sliceExtra = (sliceBase * slab.extra_rate_percent) / 100;
+  const trueUp = calculateQuarterlyTrueUp({
+    partner_id: 0,
+    project_id: options?.project_id ?? 0,
+    period_year: 2026,
+    period_quarter: 4,
+    total_commission_base: periodCalc.total_commission_base,
+    base_commission: periodCalc.base_commission,
+    slab_flat_bonus: periodCalc.slab_flat_bonus,
+    slab_extra_bonus: periodCalc.slab_extra_bonus,
+    campaign_flat_bonus: periodCalc.campaign_flat_bonus,
+    campaign_extra_bonus: periodCalc.campaign_extra_bonus,
+    advances_already_paid: totalAdvance,
+    applied_campaigns: periodCalc.applied_campaigns,
+  });
 
-        baseCommission += sliceComm;
-        flatBonus += slab.flat_bonus_amount;
-        extraRateBonus += sliceExtra;
-
-        incrementalBreakdown.push({
-          slab_label: slab.max_units === null ? `${slab.min_units}+` : `${slab.min_units}–${slab.max_units}`,
-          units_in_slab: unitsInSlab,
-          rate_percent: slab.rate_percent,
-          base_amount: sliceBase,
-          commission: sliceComm,
-          flat_bonus: slab.flat_bonus_amount,
-          extra_rate_bonus: sliceExtra,
-        });
-      }
-    }
-  }
-
-  const totalCommission = baseCommission + flatBonus + extraRateBonus;
-  const advancePerUnit = (resolvedUnitBase * lowestRate) / 100;
-  const totalAdvance = advancePerUnit * safeUnits;
-  const delta = totalCommission - totalAdvance;
+  const matchedSlabRecord = periodCalc.selected_slab
+    ? rule.slabs.find(
+        (s) =>
+          s.min_units === periodCalc.selected_slab!.min_units &&
+          s.max_units === periodCalc.selected_slab!.max_units,
+      ) ?? null
+    : null;
 
   return {
     input: {
       units_count: safeUnits,
       base_per_unit: resolvedUnitBase,
-      total_base_amount: totalBase,
+      total_base_amount: periodCalc.total_commission_base,
     },
     applied_config: {
       commission_base_type: rule.commission_base_type,
@@ -339,23 +276,28 @@ export function simulateCommissionRule(
       slab_calculation_type: rule.slab_calculation_type,
     },
     calculation: {
-      slab_unlocked: slabUnlocked,
-      base_commission: baseCommission,
-      flat_bonus: flatBonus,
-      extra_rate_bonus: extraRateBonus,
-      total_commission: totalCommission,
+      slab_unlocked: matchedSlabRecord,
+      base_commission: periodCalc.base_commission,
+      flat_bonus: periodCalc.slab_flat_bonus,
+      extra_rate_bonus: periodCalc.slab_extra_bonus,
+      campaign_bonus_total: periodCalc.campaign_bonus_total,
+      total_commission: periodCalc.total_commission_due,
     },
     monthly_advance_simulation: {
-      lowest_rate: lowestRate,
-      advance_per_unit: advancePerUnit,
+      lowest_rate: advancePerUnitInfo.lowest_rate,
+      advance_per_unit: advancePerUnitInfo.advance_amount,
       total_advance: totalAdvance,
     },
     true_up_simulation: {
-      due_total: totalCommission,
-      already_advanced: totalAdvance,
-      delta,
+      due_total: trueUp.total_commission_due,
+      already_advanced: trueUp.advances_already_paid,
+      base_delta: trueUp.base_true_up_delta,
+      delta: trueUp.true_up_delta,
+      action: trueUp.true_up_action,
+      ledger_entries: trueUp.ledger_entries,
     },
-    incremental_breakdown: incrementalBreakdown,
+    incremental_breakdown: periodCalc.incremental_breakdown,
+    applied_campaigns: periodCalc.applied_campaigns,
   };
 }
 

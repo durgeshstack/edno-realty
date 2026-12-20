@@ -126,6 +126,12 @@ export interface SlabValidationResult {
   warnings: string[];
 }
 
+import type {
+  CampaignBonusAppliedItem,
+  QuarterlyTrueUpLedgerEntry,
+  TrueUpAction,
+} from '@real-estate/shared';
+
 export interface SimulationResult {
   input: {
     units_count: number;
@@ -142,6 +148,7 @@ export interface SimulationResult {
     base_commission: number;
     flat_bonus: number;
     extra_rate_bonus: number;
+    campaign_bonus_total: number;
     total_commission: number;
   };
   monthly_advance_simulation: {
@@ -152,7 +159,10 @@ export interface SimulationResult {
   true_up_simulation: {
     due_total: number;
     already_advanced: number;
+    base_delta: number;
     delta: number;
+    action: TrueUpAction;
+    ledger_entries: QuarterlyTrueUpLedgerEntry[];
   };
   incremental_breakdown: Array<{
     slab_label: string;
@@ -163,4 +173,5 @@ export interface SimulationResult {
     flat_bonus: number;
     extra_rate_bonus: number;
   }>;
+  applied_campaigns: CampaignBonusAppliedItem[];
 }

@@ -239,6 +239,27 @@ export const useCommissionRulesStore = create<CommissionRulesStoreState>((set, g
       return { ok: false, error: 'Effective to date cannot be earlier than Effective from.' };
     }
 
+    // Bug 3 Fix: Always validate effective-date overlap when updating effective_to
+    if (target.is_active) {
+      const overlap = findOverlappingRule(
+        rules,
+        {
+          project_id: target.project.id,
+          partner_category: target.partner_category,
+          effective_from: target.effective_from,
+          effective_to: input.effective_to || null,
+        },
+        ruleId,
+      );
+      if (overlap) {
+        return {
+          ok: false,
+          error: `Updated effective dates overlap with active rule ${overlap.rule_code} (${overlap.rule_name}).`,
+          overlappingRule: overlap,
+        };
+      }
+    }
+
     let updatedSlabs = target.slabs;
     let warnings: string[] = [];
     if (input.slabs) {

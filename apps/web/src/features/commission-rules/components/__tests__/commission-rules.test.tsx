@@ -58,12 +58,12 @@ describe('Commission base resolver & validators (Gaps #2, #3, #4)', () => {
     ]);
     expect(overlap.errors.length).toBeGreaterThan(0);
 
-    const warn = validateSlabs([
+    const invalid = validateSlabs([
       { id: 1, min_units: 2, max_units: 5, rate_percent: 1.0, flat_bonus_amount: 0, extra_rate_percent: 0 },
       { id: 2, min_units: 7, max_units: 10, rate_percent: 1.5, flat_bonus_amount: 0, extra_rate_percent: 0 },
     ]);
-    expect(warn.errors).toHaveLength(0);
-    expect(warn.warnings.length).toBe(3); // starts != 1, gap, capped last slab
+    expect(invalid.errors.length).toBe(2); // starts != 1 and gap are hard errors
+    expect(invalid.warnings.length).toBe(1); // capped last slab is warning
   });
 
   it('simulates all_units quarterly advance + true-up delta accurately (§8.8)', () => {
@@ -94,7 +94,7 @@ describe('Commission base resolver & validators (Gaps #2, #3, #4)', () => {
 });
 
 describe('Commission rules store mutations', () => {
-  it('blocks overlapping active rules for same project + category', () => {
+  it('blocks overlapping active rules for same project + category AND any category', () => {
     const res = useCommissionRulesStore.getState().createRule({
       rule_name: 'Overlap Attempt',
       project_id: 25,
@@ -110,6 +110,39 @@ describe('Commission rules store mutations', () => {
     });
     expect(res.ok).toBe(false);
     expect(res.overlappingRule?.rule_code).toBe('CR-2026-001');
+
+    const anyConflict = useCommissionRulesStore.getState().createRule({
+      rule_name: 'Any Overlap Attempt',
+      project_id: 25,
+      partner_category: 'any',
+      commission_base_type: 'agreement_value',
+      custom_commission_base: null,
+      evaluation_period: 'quarterly',
+      slab_calculation_type: 'all_units',
+      effective_from: '2026-12-15',
+      effective_to: '2027-01-15',
+      notes: '',
+      slabs: [{ min_units: 1, max_units: null, rate_percent: 1.5, flat_bonus_amount: 0, extra_rate_percent: 0 }],
+    });
+    expect(anyConflict.ok).toBe(false);
+    expect(anyConflict.overlappingRule?.rule_code).toBe('CR-2026-001');
+  });
+
+  it('validates effective_to overlap when updating an existing rule', () => {
+    const cloned = useCommissionRulesStore.getState().cloneRule(1, {
+      rule_name: 'Q1 2027',
+      effective_from: '2027-01-01',
+      effective_to: '2027-03-31',
+    });
+    expect(cloned.ok).toBe(true);
+
+    // Extending CR-2026-001 into 2027-01-10 MUST fail overlap validation
+    const badExtend = useCommissionRulesStore.getState().updateRule(1, {
+      rule_name: 'Green Valley — Professional (Extended)',
+      effective_to: '2027-01-10',
+      notes: '',
+    });
+    expect(badExtend.ok).toBe(false);
   });
 
   it('blocks slab edits on applied rules and allows cloning with non-overlapping dates', () => {

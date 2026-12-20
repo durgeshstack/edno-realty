@@ -156,8 +156,16 @@ export function CommissionSimulatorModal({
                 {formatINR(result.calculation.extra_rate_bonus)}
               </span>
             </div>
+            {result.calculation.campaign_bonus_total > 0 ? (
+              <div className="flex justify-between text-xs">
+                <span className="text-muted-foreground">Campaign Bonuses</span>
+                <span className="tabular-nums font-medium text-foreground">
+                  {formatINR(result.calculation.campaign_bonus_total)}
+                </span>
+              </div>
+            ) : null}
             <div className="flex justify-between border-t border-border pt-2 font-bold text-foreground">
-              <span>Total Commission</span>
+              <span>Total Commission Due</span>
               <span className="tabular-nums text-primary">
                 {formatINR(result.calculation.total_commission)}
               </span>
@@ -173,12 +181,50 @@ export function CommissionSimulatorModal({
               </span>
             </div>
             <div className="flex justify-between text-muted-foreground">
-              <span>Quarter-End True-Up Delta</span>
-              <span className="tabular-nums font-semibold text-emerald-600 dark:text-emerald-400">
-                {result.true_up_simulation.delta >= 0 ? '+' : ''}
+              <span>Base True-Up Delta</span>
+              <span className="tabular-nums font-medium text-foreground">
+                {result.true_up_simulation.base_delta >= 0 ? '+' : ''}
+                {formatINR(result.true_up_simulation.base_delta)}
+              </span>
+            </div>
+            <div className="flex justify-between border-t border-border/60 pt-1.5 text-muted-foreground">
+              <span>
+                Quarter-End True-Up ({result.true_up_simulation.action.replace('_', ' ')})
+              </span>
+              <span
+                className={
+                  result.true_up_simulation.delta < 0
+                    ? 'tabular-nums font-semibold text-rose-600 dark:text-rose-400'
+                    : result.true_up_simulation.delta > 0
+                      ? 'tabular-nums font-semibold text-emerald-600 dark:text-emerald-400'
+                      : 'tabular-nums font-semibold text-muted-foreground'
+                }
+              >
+                {result.true_up_simulation.delta > 0 ? '+' : ''}
                 {formatINR(result.true_up_simulation.delta)}
               </span>
             </div>
+            {result.true_up_simulation.ledger_entries.length > 0 ? (
+              <div className="mt-2 space-y-1 border-t border-border/60 pt-2">
+                <p className="font-medium text-foreground">Separate Ledger Entries</p>
+                {result.true_up_simulation.ledger_entries.map((entry) => (
+                  <div
+                    key={entry.idempotency_key}
+                    className="flex justify-between text-[11px] text-muted-foreground"
+                  >
+                    <span className="font-mono">{entry.entry_type}</span>
+                    <span className="tabular-nums font-medium text-foreground">
+                      {entry.amount > 0 ? '+' : ''}
+                      {formatINR(entry.amount)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Zero delta — no ledger entry created.
+              </p>
+            )}
           </div>
         </div>
 
