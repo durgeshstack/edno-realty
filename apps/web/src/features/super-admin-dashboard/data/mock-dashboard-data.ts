@@ -11,6 +11,7 @@ import {
   startOfWeek,
   startOfYear,
 } from 'date-fns';
+import { encodeRouteId } from '@/lib/url-id';
 import type {
   DashboardFilterOptions,
   DashboardFiltersState,
@@ -339,14 +340,14 @@ export const MOCK_SUPER_ADMIN_DASHBOARD: SuperAdminDashboardData = {
       type: 'partner_registered',
       title: 'New partner registered: Sharma Properties',
       timestamp: '2026-12-20T10:30:00Z',
-      link: '/super-admin/partners/123',
+      link: `/super-admin/partners/${encodeRouteId(123)}`,
     },
     {
       id: 'a2',
       type: 'booking_confirmed',
       title: 'Booking confirmed: A-101, Green Valley',
       timestamp: '2026-12-20T10:25:00Z',
-      link: '/super-admin/bookings/456',
+      link: `/super-admin/bookings/${encodeRouteId(456)}`,
     },
     {
       id: 'a3',
@@ -360,7 +361,7 @@ export const MOCK_SUPER_ADMIN_DASHBOARD: SuperAdminDashboardData = {
       type: 'project_approved',
       title: 'Project approved: Skyline Residency',
       timestamp: '2026-12-20T09:50:00Z',
-      link: '/super-admin/projects/103',
+      link: `/super-admin/projects/${encodeRouteId(103)}`,
     },
     {
       id: 'a5',
@@ -374,7 +375,7 @@ export const MOCK_SUPER_ADMIN_DASHBOARD: SuperAdminDashboardData = {
       type: 'builder_onboarded',
       title: 'New builder onboarded: Shivalik Group',
       timestamp: '2026-12-20T08:45:00Z',
-      link: '/super-admin/builders/4',
+      link: `/super-admin/builders/${encodeRouteId(4)}`,
     },
   ],
   alerts: {

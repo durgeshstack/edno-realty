@@ -6,6 +6,7 @@ import { Award, Handshake } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
+import { encodeRouteId } from '@/lib/url-id';
 import { formatCompactINR, formatNumber } from '../data/mock-dashboard-data';
 import type { EmployeePerformanceItem, TopPartnerItem } from '../types';
 import { ExportMenu, type ExportFormat, type ExportScope } from './export-menu';
@@ -84,7 +85,7 @@ export function TopPartnersCard({ partners, onExport }: TopPartnersCardProps) {
             return (
               <Link
                 key={partner.id}
-                href={`/super-admin/partners/${partner.id}`}
+                href={`/super-admin/partners/${encodeRouteId(Number(partner.id))}`}
                 className="-mx-1.5 block space-y-1.5 rounded-lg p-1.5 transition-colors hover:bg-muted/40"
               >
                 <div className="flex items-center justify-between gap-2 text-sm">
@@ -153,7 +154,7 @@ export function EmployeePerformanceCard({ employees }: EmployeePerformanceCardPr
             return (
               <Link
                 key={employee.id}
-                href={`/super-admin/users/${employee.id}`}
+                href={`/super-admin/users/${encodeRouteId(Number(employee.id))}`}
                 className="-mx-2 flex flex-col gap-2.5 rounded-lg px-2 py-3.5 transition-colors first:mt-2 hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex min-w-0 items-center gap-3">

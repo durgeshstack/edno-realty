@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { CityDetailPage } from '@/features/cities/components/city-detail-page';
+import { decodeRouteId } from '@/lib/url-id';
 
 export const metadata: Metadata = {
   title: 'City Detail | Super Admin | Edno Realty',
@@ -12,6 +13,6 @@ export default async function SuperAdminCityDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const cityId = Number(id);
-  return <CityDetailPage cityId={Number.isFinite(cityId) ? cityId : -1} />;
+  const cityId = decodeRouteId(id);
+  return <CityDetailPage cityId={cityId ?? -1} />;
 }

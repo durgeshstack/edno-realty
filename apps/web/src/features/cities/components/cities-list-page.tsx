@@ -36,6 +36,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
+import { encodeRouteId } from '@/lib/url-id';
 import { INDIAN_STATES } from '../data/mock-cities-data';
 import { useCitiesStore } from '../stores/cities-store';
 import type { CityRecord } from '../types';
@@ -203,7 +204,7 @@ export function CitiesListPage() {
         cell: (row) => (
           <div className={cn('space-y-0.5', row.is_deleted && 'opacity-60')}>
             <Link
-              href={`/super-admin/cities/${row.id}`}
+              href={`/super-admin/cities/${encodeRouteId(row.id)}`}
               className="font-semibold text-foreground hover:text-primary hover:underline"
             >
               {row.name}
@@ -309,7 +310,7 @@ export function CitiesListPage() {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
               <DropdownMenuItem asChild>
-                <Link href={`/super-admin/cities/${row.id}`}>
+                <Link href={`/super-admin/cities/${encodeRouteId(row.id)}`}>
                   <Eye className="mr-2 h-4 w-4" />
                   View Detail
                 </Link>

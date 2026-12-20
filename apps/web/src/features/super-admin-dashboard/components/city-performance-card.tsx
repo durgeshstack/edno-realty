@@ -8,6 +8,7 @@ import { DataTable, type DataTableColumn } from '@/components/data-table/data-ta
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
+import { encodeRouteId } from '@/lib/url-id';
 import { formatCompactINR, formatINR, formatNumber } from '../data/mock-dashboard-data';
 import type { CityPerformanceRow } from '../types';
 import { ExportMenu, type ExportFormat, type ExportScope } from './export-menu';
@@ -65,7 +66,7 @@ export function CityPerformanceCard({ rows, onExport }: CityPerformanceCardProps
         sortable: true,
         cell: (row) => (
           <Link
-            href={`/super-admin/reports/city?city_id=${row.id}`}
+            href={`/super-admin/reports/city?city_id=${encodeRouteId(Number(row.id))}`}
             className="inline-flex items-center gap-2 font-medium text-foreground hover:text-primary hover:underline"
           >
             <span className="h-2 w-2 rounded-full bg-primary" />
