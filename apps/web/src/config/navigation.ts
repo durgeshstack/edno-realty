@@ -324,12 +324,6 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
             href: '/super-admin/users/external',
             icon: Users,
           },
-          {
-            id: 'external-users',
-            label: 'External Users',
-            href: '/super-admin/users/external',
-            icon: Users,
-          },
           { id: 'users', label: 'Admins & Users', href: '/super-admin/users', icon: Users },
           {
             id: 'city-admin-view',
