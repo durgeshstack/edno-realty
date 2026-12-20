@@ -55,6 +55,19 @@ export function FinancialReportsPage(): React.JSX.Element {
   const [partySelection, setPartySelection] = React.useState('partner:10');
   const [notice, setNotice] = React.useState<string | null>(null);
 
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const requested = new URLSearchParams(window.location.search).get('tab');
+    if (
+      requested === 'trial_balance' ||
+      requested === 'balance_sheet' ||
+      requested === 'pnl' ||
+      requested === 'party_ledger'
+    ) {
+      setTab(requested);
+    }
+  }, []);
+
   const tb = React.useMemo(
     () => computeTrialBalance({ accounts, transactions, entries }),
     [accounts, transactions, entries],

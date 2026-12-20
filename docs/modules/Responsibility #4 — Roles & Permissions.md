@@ -128,20 +128,46 @@ Not every action applies to every module. Curated list:
 | `partner` | view, create, update, delete, approve, assign |
 | `project` | view, create, update, delete, approve |
 | `unit` | view, create, update, delete, approve |
-| `lead` | view, create, update, delete, assign, export |
-| `site_visit` | view, create, update, assign |
+| `lead` | view, create, update, delete, assign, transfer, resolve_duplicate, export |
+| `site_visit` | view, create, update, assign, export |
 | `booking` | view, create, update, approve, export |
 | `commission_rule` | view, create, update, delete, configure, approve |
 | `builder_commission` | view, create, update, export |
 | `partner_commission` | view, approve, export |
 | `partner_payout` | view, create, approve, export |
 | `finance` | view, create, update, delete, export, configure |
+| `invoice` (#20) | view, create, update, delete, send, cancel, export, mark_paid |
+| `expense` (#20) | view, create, update, delete, approve, export |
+| `gst` (#20) | view, export, configure |
+| `tds` (#20) | view, export, deposit |
+| `bank_reconciliation` (#20) | view, import, match, export |
+| `journal_entry` (#20) | view, create, update, post, reverse, export |
 | `report` | view, export |
 | `settings` | view, update, configure |
 | `audit` | view, export |
 | `communication` | view, create, export |
 
-**Total permissions:** ~85 permissions across 19 modules.
+**Total permissions:** **116 permissions across 25 modules** (83 base + 33 added for #17, #18, #20).
+
+> **Domain-specific workflow actions (added in #17–#20):** `transfer`, `resolve_duplicate`, `send`, `cancel`, `mark_paid`, `deposit`, `import`, `match`, `post`, `reverse`.
+
+### Recommended Role × Permission Matrix (#17–#20 Modules)
+
+Legend: `F` = Full access · `R` = View · `RC` = Create · `RU` = Update · `REx` = Export · `Assign` = Assign/Transfer · `—` = No access
+
+| Module | Super Admin | City Admin | Sales Mgr | CC Mgr | Sales Exec | CC Exec | Accountant | Marketing |
+|---|---|---|---|---|---|---|---|---|
+| `lead` (#17) | F | RU+REx+Assign (own city) | RU+Assign (team) | RU+Assign (team) | RU (own) | RU (own) | — | REx |
+| `site_visit` (#18) | F | R (own city) | R (team) | R (team) | RC+RU (own) | R (own) | — | REx |
+| `communication` (#19) | F | R (own city) | R (team) | R (team) | RC (own) | RC (own) | — | REx |
+| `invoice` (#20) | F | — | — | — | — | — | F | — |
+| `expense` (#20) | F | R (own city) | — | — | — | — | F | — |
+| `gst` (#20) | F | — | — | — | — | — | F | — |
+| `tds` (#20) | F | — | — | — | — | — | F | — |
+| `bank_reconciliation` (#20) | F | — | — | — | — | — | F | — |
+| `journal_entry` (#20) | F | — | — | — | — | — | F | — |
+
+> **Note:** On `expense`, Accountant creates (`pending_approval`) while Super Admin / authorized approver runs `expense.approve` (maker ≠ checker enforced in [RESPONSIBILITY-20-Finance-ERP-Complete.md](./RESPONSIBILITY-20-Finance-ERP-Complete.md)). On `lead`, Super Admin holds all 8 actions including `lead.transfer` and `lead.resolve_duplicate`.
 
 ### Seeding permissions
 
@@ -155,8 +181,8 @@ INSERT INTO permissions (module, action) VALUES
   ('partner', 'view'), ('partner', 'create'), ('partner', 'update'), ('partner', 'delete'), ('partner', 'approve'), ('partner', 'assign'),
   ('project', 'view'), ('project', 'create'), ('project', 'update'), ('project', 'delete'), ('project', 'approve'),
   ('unit', 'view'), ('unit', 'create'), ('unit', 'update'), ('unit', 'delete'), ('unit', 'approve'),
-  ('lead', 'view'), ('lead', 'create'), ('lead', 'update'), ('lead', 'delete'), ('lead', 'assign'), ('lead', 'export'),
-  ('site_visit', 'view'), ('site_visit', 'create'), ('site_visit', 'update'), ('site_visit', 'assign'),
+  ('lead', 'view'), ('lead', 'create'), ('lead', 'update'), ('lead', 'delete'), ('lead', 'assign'), ('lead', 'transfer'), ('lead', 'resolve_duplicate'), ('lead', 'export'),
+  ('site_visit', 'view'), ('site_visit', 'create'), ('site_visit', 'update'), ('site_visit', 'assign'), ('site_visit', 'export'),
   ('booking', 'view'), ('booking', 'create'), ('booking', 'update'), ('booking', 'approve'), ('booking', 'export'),
   ('commission_rule', 'view'), ('commission_rule', 'create'), ('commission_rule', 'update'), ('commission_rule', 'delete'), ('commission_rule', 'configure'), ('commission_rule', 'approve'),
   ('builder_commission', 'view'), ('builder_commission', 'create'), ('builder_commission', 'update'), ('builder_commission', 'export'),
@@ -166,7 +192,33 @@ INSERT INTO permissions (module, action) VALUES
   ('report', 'view'), ('report', 'export'),
   ('settings', 'view'), ('settings', 'update'), ('settings', 'configure'),
   ('audit', 'view'), ('audit', 'export'),
-  ('communication', 'view'), ('communication', 'create'), ('communication', 'export');
+  ('communication', 'view'), ('communication', 'create'), ('communication', 'export')
+ON CONFLICT (module, action) DO NOTHING;
+
+-- Leads Management (#17), Site Visits (#18), Communication Log (#19) — idempotent delta
+INSERT INTO permissions (module, action) VALUES
+  ('lead', 'view'), ('lead', 'assign'), ('lead', 'update'),
+  ('lead', 'transfer'), ('lead', 'export'), ('lead', 'resolve_duplicate'),
+  ('site_visit', 'view'), ('site_visit', 'export'),
+  ('communication', 'view'), ('communication', 'export')
+ON CONFLICT (module, action) DO NOTHING;
+
+-- Finance ERP Complete (#20)
+INSERT INTO permissions (module, action) VALUES
+  ('invoice', 'view'), ('invoice', 'create'), ('invoice', 'update'),
+  ('invoice', 'delete'), ('invoice', 'send'), ('invoice', 'cancel'),
+  ('invoice', 'export'), ('invoice', 'mark_paid'),
+  ('expense', 'view'), ('expense', 'create'), ('expense', 'update'),
+  ('expense', 'delete'), ('expense', 'approve'), ('expense', 'export'),
+  ('gst', 'view'), ('gst', 'export'), ('gst', 'configure'),
+  ('tds', 'view'), ('tds', 'export'), ('tds', 'deposit'),
+  ('bank_reconciliation', 'view'), ('bank_reconciliation', 'import'),
+  ('bank_reconciliation', 'match'), ('bank_reconciliation', 'export'),
+  ('journal_entry', 'view'), ('journal_entry', 'create'),
+  ('journal_entry', 'update'), ('journal_entry', 'post'),
+  ('journal_entry', 'reverse'), ('journal_entry', 'export')
+ON CONFLICT (module, action) DO NOTHING;
+```
 7. DATABASE SCHEMA
 Existing tables (no change needed — from Phase 1)
 sql
@@ -253,7 +305,7 @@ json
       "is_system": true,
       "created_by_type": "system",
       "user_count": 2,
-      "permission_count": 85,
+      "permission_count": 116,
       "is_editable": false,
       "created_at": "2026-12-01T00:00:00Z"
     },
@@ -661,7 +713,7 @@ json
         { "action": "export", "label": "Export" }
       ]
     }
-    // ... all 19 modules
+    // ... all 25 modules (incl. invoice, expense, gst, tds, bank_reconciliation, journal_entry)
   ]
 }
 Note: Used by frontend to render permission matrix grid.
@@ -1008,7 +1060,7 @@ Role deactivated → toast
 □ Internal role checkboxes disabled
 □ Assigned users list per role works (paginated)
 □ Audit log per role works (paginated)
-□ Permission catalog API returns all 19 modules × actions
+□ Permission catalog API returns all 25 modules × actions (116 permissions, incl. #17–#20)
 □ Permission change invalidates user session cache (next API call uses new permissions)
 □ All writes audit logged
 □ Super Admin role permissions locked (403 on edit attempt)
@@ -1022,7 +1074,7 @@ Backend
 □ Add is_active column to roles table (if not present):
 sql
 ALTER TABLE roles ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT TRUE;
-□ Seed permission catalog (~85 permissions)
+□ Seed permission catalog (116 permissions across 25 modules — incl. #17, #18, #19, #20)
 □ Seed default role_permissions for 9 system roles
 □ GET /api/roles — list with filters + pagination
 □ GET /api/roles/:id — detail with permissions + users count
@@ -1094,7 +1146,7 @@ text
 | Confirmed Decisions | All 13 decisions |
 | Scope | IN + OUT |
 | Role Ownership Matrix | Who can create/edit/delete what |
-| Permission Catalog | 19 modules × actions (~85 permissions) |
+| Permission Catalog | 25 modules × actions (116 permissions, incl. #17–#20) + Role Matrix |
 | DB Schema | Existing tables + `is_active` column |
 | API Endpoints | 12 endpoints |
 | API Details | Request/response examples for each |

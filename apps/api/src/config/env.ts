@@ -26,6 +26,7 @@ const envSchema = z.object({
   JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
   COOKIE_SECRET: z.string().min(16).default('dev-cookie-secret-change-in-production-32'),
+  SETTINGS_ENCRYPTION_KEY: z.string().min(32).default('dev-settings-encryption-key-32-chars!!'),
   COOKIE_SECURE: booleanString,
 
   // PostgreSQL

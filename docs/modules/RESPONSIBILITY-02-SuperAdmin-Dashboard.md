@@ -2,8 +2,8 @@
 
 **Sequence:** #2  
 **Role:** Super Admin  
-**Depends on:** #1 Auth (login + session), base tables (builders, projects, partners, users, customers, leads, bookings, commissions, finance)  
-**Blocks:** Nothing directly — dashboard is a read/analytics layer
+**Depends on:** #1 Auth (login + session), base tables (builders, projects, partners, users, customers, leads, site_visits, bookings, commissions, finance), #13 Accounting, #17 Leads, #18 Site Visits, #19 Communication Log, #20 Finance ERP  
+**Blocks:** Nothing directly — dashboard is a dynamic read/analytics layer
 
 ---
 
@@ -11,7 +11,7 @@
 
 Super Admin ka main landing screen. Ek single view jisme entire platform ka snapshot mile — KPI counts, lead funnel, commission, finance, city performance, top partners, employee performance, recent activity, alerts — sab kuch global filters ke saath drill-down possible.
 
-**Core principle:** Dashboard = **derived/read-only data**. No write operations on this screen (except filter state). All writes happen in respective modules.
+**Core principle:** Dashboard = **dynamic, real-API-driven derived/read-only data** (no hardcoded mock data in production). All 12 widget endpoints query PostgreSQL (with Redis caching + `?bypass_cache=true` manual refresh). No write operations on this screen (except filter state). All writes happen in respective modules.
 
 ---
 
@@ -26,8 +26,9 @@ Before starting this responsibility:
   - `partners`, `partner_city_mappings`
   - `customers`, `leads`, `site_visits`, `bookings`
   - `builder_commissions`, `partner_commissions`, `partner_payouts`
-  - `chart_of_accounts`, `journal_entries`, `journal_entry_lines`, `expenses`
+  - `chart_of_accounts`, `transactions`, `ledger_entries`, `journal_entries`, `journal_entry_lines`, `invoices`, `expenses`, `bank_transactions`
   - `lead_assignments` (SLA breach), `users`, `cities`
+- [ ] #17 Leads, #18 Site Visits, #20 Finance ERP schemas aligned (for new widgets & alerts)
 - [ ] Redis cache configured (optional but recommended)
 
 ---
@@ -44,7 +45,9 @@ Before starting this responsibility:
 | 6 | Filters | **Multi-select** (city, builder, project, source) |
 | 7 | Refresh | **Manual** — "Refresh" button, no polling |
 | 8 | Export | **PDF + Excel** (full dashboard + per-widget) |
-| 9 | Alerts | **5 types** (projects pending, partners pending, builder commission pending, payouts pending, SLA breached leads) |
+| 9 | Alerts | **8 types** (projects pending, partners pending, builder commission pending, payouts pending, SLA breached leads, duplicate leads pending, invoices overdue, expense approvals pending) |
+| 10 | Data source mode | **Dynamic real API calls** on load, filter change, and manual refresh (mock data removed when wired to live APIs) |
+| 11 | Widgets count | **12 widget sections** (original 9 + Leads Summary #17, Site Visits #18, Finance Snapshot #20) |
 
 ---
 
@@ -52,15 +55,16 @@ Before starting this responsibility:
 
 ### ✅ IN SCOPE
 
-- Dashboard page with 9 widget sections
-- Global filters (date range + 4 multi-select)
+- Dashboard page with **12 widget sections** (all driven by live APIs — no hardcoded mock data)
+- Global filters (date range + 4 multi-selects) passed as query params to all APIs
 - Delta % vs previous period (auto-calculated)
-- Manual refresh (bypass cache)
+- Manual refresh button (`?bypass_cache=true` across all 12 endpoints + "Last updated: X min ago")
 - Export PDF + Excel (full + per-widget)
-- Drill-down links to modules
+- Complete Super Admin sidebar navigation (Section 5B)
+- Drill-down links to every module (using hex-encoded IDs in browser URLs)
 - Empty / loading / error states
-- Redis caching with TTL
-- 9 read APIs + 4 export APIs
+- Redis caching with TTL + cache headers
+- **12 read APIs + 4 export APIs**
 
 ### ❌ OUT OF SCOPE
 
@@ -101,18 +105,78 @@ Before starting this responsibility:
 │ │ + "Show all" link │ │ Top 10 partners │ │
 │ └────────────────────────────┘ └────────────────────────────┘ │
 │ │
-│ ROW 4 — EMPLOYEE PERFORMANCE + ALERTS │
+│ ROW 4 — OPERATIONAL SNAPSHOTS (#17 LEADS + #18 SITE VISITS + #20 FINANCE) │
+│ ┌────────────────────┐ ┌────────────────────┐ ┌────────────────────────┐ │
+│ │ LEADS SUMMARY (#17)│ │ SITE VISITS (#18)  │ │ FINANCE SNAPSHOT (#20) │ │
+│ │ Total: 5,400       │ │ Today: 12          │ │ Inv Pending: 15        │ │
+│ │ Hot: 800           │ │ Completed (Wk): 45 │ │ Inv Overdue: 2 🔴      │ │
+│ │ SLA Breach: 8 🔴   │ │ No-Show: 8.5%      │ │ Expenses (Mo): ₹33L    │ │
+│ │ Duplicates: 3 🟠   │ │ [View All →]       │ │ [Invoices] [Expenses]  │ │
+│ └────────────────────┘ └────────────────────┘ └────────────────────────┘ │
+│ │
+│ ROW 5 — EMPLOYEE PERFORMANCE + ALERTS (8 types) │
 │ ┌────────────────────────────┐ ┌────────────────────────────┐ │
-│ │ Top employees by role │ │ 5 alert types with counts │ │
+│ │ Top employees by role │ │ 8 alert types with counts │ │
 │ └────────────────────────────┘ └────────────────────────────┘ │
 │ │
-│ ROW 5 — ACTIVITY FEED (last 20 events) │
+│ ROW 6 — ACTIVITY FEED (last 20 events) │
 │ ┌─────────────────────────────────────────────────────────────┐ │
 │ │ • New partner approved: Sharma Properties (2 min ago) │ │
 │ │ • Booking verified: A-101, Green Valley (5 min ago) │ │
 │ └─────────────────────────────────────────────────────────────┘ │
 │ │
 └──────────────────────────────────────────────────────────────────────┘
+
+### 5B. SUPER ADMIN SIDEBAR NAVIGATION (Complete)
+
+Complete left-sidebar menu structure (badge counts synced from `/alerts` endpoint):
+
+```text
+OVERVIEW
+├── Dashboard (/super-admin/dashboard)
+
+PLATFORM SETUP
+├── States & Cities (/admin/cities)               [#3]
+└── Roles & Permissions (/admin/roles)            [#4]
+
+EXTERNAL ENTITIES
+├── Builders (/admin/builders)                    [#7]
+├── Partners (/admin/partners)                    [#8]
+├── Projects (/admin/projects)                    [#9]
+└── Inventory (/admin/inventory)                  [#10]
+
+LEADS & SALES
+├── Leads (/admin/leads)                          [#17]  ← ADDED
+├── Duplicate Queue (/admin/leads/duplicate-queue)[#17]  ← ADDED (badge: duplicate_leads_pending)
+├── Site Visits (/admin/site-visits)              [#18]  ← ADDED
+└── Bookings (/admin/bookings)                    [#11]  (existing)
+
+COMMISSION
+├── Commission Rules (/admin/commission-rules)    [#12]
+└── Commission & Payouts (/admin/commissions)     [#13]  (badge: payouts_pending)
+
+COMMUNICATION
+├── Communication Log (/admin/communications)     [#19]  ← ADDED
+└── Channel Settings (/admin/settings/integrations)[#16] (existing)
+
+FINANCE
+├── Chart of Accounts (/admin/finance/coa)        [#13]  (existing)
+├── Journal Entries (/admin/journal-entries)      [#20]  ← ADDED
+├── Invoices (/admin/invoices)                    [#20]  ← ADDED (badge: invoices_overdue)
+├── Expenses (/admin/expenses)                    [#20]  ← ADDED (badge: expense_approvals_pending)
+├── Bank Transactions (/admin/finance/bank-txns)  [#13]  (existing)
+├── Bank Reconciliation (/admin/bank-reconciliation)[#20] ← ADDED
+├── GST Reports (/admin/finance/gst)              [#20]  ← ADDED
+├── TDS Reports (/admin/finance/tds)              [#20]  ← ADDED
+└── Profit & Loss (/admin/finance/pnl)            [#13]  (existing)
+
+ANALYTICS & GOVERNANCE
+├── Reports Center (/reports)                     [#14]
+├── Audit Logs (/admin/audit-logs)                [#15]
+└── Settings (/admin/settings)                    [#16]
+```
+
+> **Note:** Removed legacy admin/user & city-admin-view shortcuts remain excluded from the Super Admin sidebar. Every menu item checks the corresponding RBAC permission from [Responsibility #4 — Roles & Permissions.md](./Responsibility%20%234%20%E2%80%94%20Roles%20%26%20Permissions.md).
 
 
 ---
@@ -170,6 +234,7 @@ function calcDelta(current, previous) {
   if (previous === 0) return null;  // UI shows "New"
   return ((current - previous) / previous) * 100;
 }
+```
 UI display
 Delta value	Display
 > 0	+12.5% green ↑
@@ -208,11 +273,11 @@ B. Lead Funnel Widget
 
 Stage	Status values included
 Total Leads	All leads WHERE deleted_at IS NULL
-Assigned	assigned, first_call_completed, interested, follow_up, site_visit_scheduled, site_visit_completed, booking_completed, booking_verified
-Interested	interested, follow_up, site_visit_scheduled, site_visit_completed, booking_completed, booking_verified
-Site Visit	site_visit_scheduled, site_visit_completed, booking_completed, booking_verified
-Booking	booking_completed, booking_verified
-Verified	booking_verified
+Assigned	assigned, first_call_completed, interested, follow_up, site_visit_scheduled, site_visit_completed, booking_completed, booking_verified, commission_received, partner_paid
+Interested	interested, follow_up, site_visit_scheduled, site_visit_completed, booking_completed, booking_verified, commission_received, partner_paid
+Site Visit	site_visit_scheduled, site_visit_completed, booking_completed, booking_verified, commission_received, partner_paid
+Booking	booking_completed, booking_verified, commission_received, partner_paid
+Verified	booking_verified, commission_received, partner_paid
 Conversion:
 
 text
@@ -241,7 +306,7 @@ Profit	income - expenses
 Profit %	profit / income * 100
 Delta: Profit gets delta % vs previous period.
 
-Phase 1 note: Simple finance aggregation — full P&L from Finance ERP module (Responsibility #16).
+Phase 1 note: Simple finance aggregation — full P&L, Invoices, Expenses, GST/TDS, BRS, and Manual JE live in [Responsibility #13](./%20RESPONSIBILITY%20%2313%20%E2%80%94%20Commission%20Calculation%20%26%20Payout.md) and [Responsibility #20](./RESPONSIBILITY-20-Finance-ERP-Complete.md).
 
 E. City-Wise Performance Table (Top 5 default)
 Columns:
@@ -345,16 +410,38 @@ Refresh: Manual — "Refresh" button re-fetches.
 
 Relative time display: "2 min ago", "1 hour ago", "Yesterday"
 
-I. Alerts Widget (5 types)
+I. Alerts Widget (8 types)
 Alert	Query	Link
-Projects pending approval	COUNT(*) FROM projects WHERE status='pending_approval'	/projects?status=pending_approval
-Partners pending approval	COUNT(*) FROM partners WHERE status='pending'	/partners?status=pending
-Builder commission pending	COUNT(*) FROM builder_commissions WHERE status='pending'	/builder-commissions?status=pending
-Partner payouts pending	COUNT(*) FROM partner_payouts WHERE status='pending'	/payouts?status=pending
-SLA breached leads	COUNT(*) FROM lead_assignments WHERE sla_breached=true AND lead_id IN (SELECT id FROM leads WHERE status NOT IN ('lost','not_interested','cancelled','invalid','booking_verified'))	/leads?sla_breached=true
+Projects pending approval	COUNT(*) FROM projects WHERE status='pending_approval' AND deleted_at IS NULL	/admin/projects?status=pending_approval
+Partners pending approval	COUNT(*) FROM partners WHERE status='pending' AND deleted_at IS NULL	/admin/partners?status=pending
+Builder commission pending	COUNT(*) FROM builder_commissions WHERE status='pending'	/admin/commissions?tab=builder&status=pending
+Partner payouts pending	COUNT(*) FROM partner_payouts WHERE status='pending'	/admin/commissions?tab=payouts&status=pending
+SLA breached leads	COUNT(*) FROM lead_assignments WHERE sla_breached=true AND reassigned_at IS NULL AND lead_id IN (SELECT id FROM leads WHERE deleted_at IS NULL AND status NOT IN ('lost','not_interested','cancelled','invalid','booking_verified','commission_received','partner_paid'))	/admin/leads?sla_breached=true
+Duplicate leads pending (#17)	COUNT(*) FROM leads WHERE duplicate_status='pending' AND deleted_at IS NULL	/admin/leads/duplicate-queue
+Invoices overdue (#20)	COUNT(*) FROM invoices WHERE status='overdue' AND deleted_at IS NULL	/admin/invoices?status=overdue
+Expense approvals pending (#20)	COUNT(*) FROM expenses WHERE status='pending_approval' AND deleted_at IS NULL	/admin/expenses?status=pending_approval
 Visual: Badge count + link. If count = 0 → gray "All caught up 🎉"
 
-Sidebar badges: Same counts appear on sidebar menu items (real-time)
+Sidebar badges: Same counts appear on sidebar menu items (synced from `/alerts` response).
+
+J. Leads Summary Widget (from #17)
+Displays 4 clickable metrics for selected filters:
+- `total_leads` — COUNT(*) FROM leads WHERE deleted_at IS NULL (+ date/city/project/source filters) → `/admin/leads`
+- `hot_leads` — COUNT(*) WHERE is_hot = true AND status NOT IN ('lost','cancelled','invalid','duplicate') → `/admin/leads?is_hot=true`
+- `sla_breach` — active SLA-breached assignments → `/admin/leads?sla_breached=true`
+- `duplicate_pending` — COUNT(*) WHERE duplicate_status = 'pending' → `/admin/leads/duplicate-queue`
+
+K. Site Visits Widget (from #18)
+Displays 3 operational pipeline metrics:
+- `today` — COUNT(*) FROM site_visits WHERE scheduled_date = CURRENT_DATE AND deleted_at IS NULL → `/admin/site-visits?from=today&to=today`
+- `this_week_completed` — COUNT(*) WHERE status = 'completed' AND scheduled_date >= date_trunc('week', CURRENT_DATE) → `/admin/site-visits?status=completed`
+- `no_show_rate` — `no_show / NULLIF(completed + no_show, 0) * 100` (2 decimals) → `/admin/site-visits?status=no_show`
+
+L. Finance Snapshot Widget (from #20)
+Displays 3 operational finance metrics:
+- `invoices_pending` — COUNT(*) FROM invoices WHERE status IN ('sent','partially_paid') AND deleted_at IS NULL → `/admin/invoices?status=sent`
+- `invoices_overdue` — COUNT(*) FROM invoices WHERE status = 'overdue' AND deleted_at IS NULL → `/admin/invoices?status=overdue`
+- `expenses_this_month` — COALESCE(SUM(total_amount), 0) FROM expenses WHERE status IN ('approved','paid') AND deleted_at IS NULL AND expense_date BETWEEN date_trunc('month', CURRENT_DATE) AND CURRENT_DATE → `/admin/expenses`
 
 9. REFRESH STRATEGY
 Manual refresh only — no polling, no WebSocket.
@@ -363,10 +450,10 @@ Refresh button behavior:
 
 text
 Click "Refresh" →
-  1. Spinner shown
-  2. Re-fetch all 9 widget APIs with `?bypass_cache=true`
+  1. Spinner shown on button & stale badge indicator
+  2. Re-fetch all 12 widget APIs in parallel with `?bypass_cache=true`
   3. Update "Last updated: just now"
-  4. Cache TTL resets
+  4. Redis cache TTL resets for each widget
 
 Auto display: "Last updated: 3 min ago" — updates every 30s (client-side timer only — no API call)
 Cache bypass:
@@ -387,6 +474,9 @@ Top partners	5 min
 Employee performance	5 min
 Activity feed	30 sec
 Alerts	60 sec
+Leads summary (#17)	60 sec
+Site visits (#18)	60 sec
+Finance snapshot (#20)	60 sec
 Cache key format:
 
 text
@@ -441,9 +531,9 @@ text
 &from=...&to=...
 &city_id=...&builder_id=...&project_id=...&source=...
 11. API ENDPOINTS
-9 Read APIs
+12 Read APIs
 #	Method	Endpoint	Cache TTL	Purpose
-1	GET	/api/dashboard/super-admin/summary	60s	KPI cards + alerts + filters + previous period
+1	GET	/api/dashboard/super-admin/summary	60s	KPI cards + snapshots + 8 alerts + filters + previous period
 2	GET	/api/dashboard/super-admin/lead-funnel	60s	Funnel stages + conversion + delta
 3	GET	/api/dashboard/super-admin/commission	60s	4 commission values + delta
 4	GET	/api/dashboard/super-admin/finance	5m	Income, expenses, profit + delta
@@ -451,13 +541,16 @@ text
 6	GET	/api/dashboard/super-admin/top-partners	5m	Top 10 partners
 7	GET	/api/dashboard/super-admin/employee-performance	5m	Top employees by role
 8	GET	/api/dashboard/super-admin/activity-feed	30s	Last 20 events
-9	GET	/api/dashboard/super-admin/alerts	60s	5 alert counts
+9	GET	/api/dashboard/super-admin/alerts	60s	8 alert counts (incl. #17 & #20)
+10	GET	/api/dashboard/super-admin/leads-summary	60s	Total leads, hot leads, SLA breach, duplicates (#17)
+11	GET	/api/dashboard/super-admin/site-visits	60s	Today visits, completed this week, no-show rate (#18)
+12	GET	/api/dashboard/super-admin/finance-snapshot	60s	Invoices pending, overdue, expenses this month (#20)
 4 Export APIs
 #	Method	Endpoint	Purpose
-10	GET	/api/dashboard/super-admin/export/pdf	Full dashboard PDF
-11	GET	/api/dashboard/super-admin/export/excel	Full dashboard Excel
-12	GET	/api/dashboard/super-admin/city-performance/export	City table PDF/Excel
-13	GET	/api/dashboard/super-admin/top-partners/export	Top partners PDF/Excel
+13	GET	/api/dashboard/super-admin/export/pdf	Full dashboard PDF
+14	GET	/api/dashboard/super-admin/export/excel	Full dashboard Excel
+15	GET	/api/dashboard/super-admin/city-performance/export	City table PDF/Excel
+16	GET	/api/dashboard/super-admin/top-partners/export	Top partners PDF/Excel
 Common query params
 text
 from=YYYY-MM-DD              (required, default current month start)
@@ -519,12 +612,57 @@ json
       "delta_percent": 13.64
     }
   },
+  "lead_funnel": {
+    "stages": {
+      "total_leads": 5400,
+      "assigned": 4800,
+      "interested": 2100,
+      "site_visit": 800,
+      "booking": 320,
+      "verified": 280
+    },
+    "conversion": {
+      "lead_to_booking_percent": 5.93,
+      "lead_to_verified_percent": 5.19
+    }
+  },
+  "commission": {
+    "builder_received": 4500000,
+    "builder_pending": 850000,
+    "partner_payable": 1800000,
+    "partner_paid": 2200000
+  },
+  "finance": {
+    "income": 4500000,
+    "expenses": 3300000,
+    "profit": 1200000,
+    "profit_percent": 26.67
+  },
+  "leads_summary": {
+    "total_leads": 5400,
+    "hot_leads": 800,
+    "sla_breach": 8,
+    "duplicate_pending": 3
+  },
+  "site_visits": {
+    "today": 12,
+    "this_week_completed": 45,
+    "no_show_rate": 8.5
+  },
+  "finance_snapshot": {
+    "invoices_pending": 15,
+    "invoices_overdue": 2,
+    "expenses_this_month": 3300000
+  },
   "alerts": {
     "projects_pending_approval": 3,
     "partners_pending_approval": 5,
     "builder_commission_pending": 2,
     "payouts_pending": 2,
-    "sla_breached_leads": 8
+    "sla_breached_leads": 8,
+    "duplicate_leads_pending": 3,
+    "invoices_overdue": 2,
+    "expense_approvals_pending": 4
   },
   "generated_at": "2026-12-20T10:30:00Z",
   "cache_ttl_seconds": 60,
@@ -646,27 +784,40 @@ Response:
 json
 {
   "alerts": {
-    "projects_pending_approval": {
-      "count": 3,
-      "link": "/projects?status=pending_approval"
-    },
-    "partners_pending_approval": {
-      "count": 5,
-      "link": "/partners?status=pending"
-    },
-    "builder_commission_pending": {
-      "count": 2,
-      "link": "/builder-commissions?status=pending"
-    },
-    "payouts_pending": {
-      "count": 2,
-      "link": "/payouts?status=pending"
-    },
-    "sla_breached_leads": {
-      "count": 8,
-      "link": "/leads?sla_breached=true"
-    }
+    "projects_pending_approval": { "count": 3, "link": "/admin/projects?status=pending_approval" },
+    "partners_pending_approval": { "count": 5, "link": "/admin/partners?status=pending" },
+    "builder_commission_pending": { "count": 2, "link": "/admin/commissions?tab=builder&status=pending" },
+    "payouts_pending": { "count": 2, "link": "/admin/commissions?tab=payouts&status=pending" },
+    "sla_breached_leads": { "count": 8, "link": "/admin/leads?sla_breached=true" },
+    "duplicate_leads_pending": { "count": 3, "link": "/admin/leads/duplicate-queue" },
+    "invoices_overdue": { "count": 2, "link": "/admin/invoices?status=overdue" },
+    "expense_approvals_pending": { "count": 4, "link": "/admin/expenses?status=pending_approval" }
   }
+}
+
+Example 7: /leads-summary (#17)
+json
+{
+  "total_leads": 5400,
+  "hot_leads": 800,
+  "sla_breach": 8,
+  "duplicate_pending": 3
+}
+
+Example 8: /site-visits (#18)
+json
+{
+  "today": 12,
+  "this_week_completed": 45,
+  "no_show_rate": 8.5
+}
+
+Example 9: /finance-snapshot (#20)
+json
+{
+  "invoices_pending": 15,
+  "invoices_overdue": 2,
+  "expenses_this_month": 3300000
 }
 13. BUSINESS RULES
 #	Rule	Enforcement
@@ -700,7 +851,10 @@ BR-20	Audit log for exports	audit_logs (entity_type = 'export')
 □ Top partners chart renders top 10 with name + bookings + commission
 □ Employee performance widget loads top 5 by role
 □ Activity feed shows last 20 events, relative time ("2 min ago")
-□ Alerts widget shows 5 counts with badge + click navigation
+□ Alerts widget shows 8 counts with badge + click navigation (incl. duplicate leads, overdue invoices, expense approvals)
+□ Leads Summary widget (#17), Site Visits widget (#18), and Finance Snapshot widget (#20) render real DB metrics with working drill-down links
+□ All widgets fetch from real APIs (no hardcoded mock data in production mode)
+□ Complete Super Admin sidebar includes Leads, Duplicate Queue, Site Visits, Communication Log, Journal Entries, Invoices, Expenses, Bank Reconciliation, GST Reports, TDS Reports
 □ All 5 filters work (date, city, builder, project, source)
 □ Multi-select filters work (city, builder, project, source)
 □ Date range validation — rejects > 2 years
@@ -746,11 +900,11 @@ Lead funnel
 sql
 SELECT
   COUNT(*) FILTER (WHERE TRUE) AS total_leads,
-  COUNT(*) FILTER (WHERE status IN ('assigned','first_call_completed','interested','follow_up','site_visit_scheduled','site_visit_completed','booking_completed','booking_verified')) AS assigned,
-  COUNT(*) FILTER (WHERE status IN ('interested','follow_up','site_visit_scheduled','site_visit_completed','booking_completed','booking_verified')) AS interested,
-  COUNT(*) FILTER (WHERE status IN ('site_visit_scheduled','site_visit_completed','booking_completed','booking_verified')) AS site_visit,
-  COUNT(*) FILTER (WHERE status IN ('booking_completed','booking_verified')) AS booking,
-  COUNT(*) FILTER (WHERE status = 'booking_verified') AS verified
+  COUNT(*) FILTER (WHERE status IN ('assigned','first_call_completed','interested','follow_up','site_visit_scheduled','site_visit_completed','booking_completed','booking_verified','commission_received','partner_paid')) AS assigned,
+  COUNT(*) FILTER (WHERE status IN ('interested','follow_up','site_visit_scheduled','site_visit_completed','booking_completed','booking_verified','commission_received','partner_paid')) AS interested,
+  COUNT(*) FILTER (WHERE status IN ('site_visit_scheduled','site_visit_completed','booking_completed','booking_verified','commission_received','partner_paid')) AS site_visit,
+  COUNT(*) FILTER (WHERE status IN ('booking_completed','booking_verified','commission_received','partner_paid')) AS booking,
+  COUNT(*) FILTER (WHERE status IN ('booking_verified','commission_received','partner_paid')) AS verified
 FROM leads
 WHERE deleted_at IS NULL
   AND created_at BETWEEN :from AND :to;
@@ -876,6 +1030,9 @@ top-partners	300
 employee-performance	300
 activity-feed	30
 alerts	60
+leads-summary	60
+site-visits	60
+finance-snapshot	60
 Cache bypass:
 
 ?bypass_cache=true → skip Redis, hit DB fresh, update Redis
@@ -925,7 +1082,7 @@ No-results state (filters applied)
 
 18. IMPLEMENTATION CHECKLIST
 Backend
-□ 9 read API endpoints
+□ 12 read API endpoints (incl. `/leads-summary`, `/site-visits`, `/finance-snapshot`)
 □ 4 export API endpoints
 □ Redis cache layer with TTL
 □ Cache bypass (bypass_cache=true)
@@ -951,7 +1108,10 @@ Frontend
 □ Top partners chart (horizontal bars, top 10)
 □ Employee performance widget
 □ Activity feed component (last 20, relative time)
-□ Alerts widget (5 types + click navigation)
+□ Alerts widget (8 types + click navigation + sidebar badges)
+□ Leads Summary widget (#17), Site Visits widget (#18), Finance Snapshot widget (#20)
+□ Wire frontend dashboard to live APIs (replace mock dataset)
+□ Update Super Admin sidebar (`apps/web/src/config/navigation.ts`) with #17–#20 links
 □ URL persistence (filters in query params)
 □ localStorage persistence (restore filters on next login)
 □ Loading skeleton for each widget
@@ -994,10 +1154,11 @@ text
 | Dashboard Layout | ASCII wireframe |
 | Global Filters | 5 filters + validation |
 | Previous Period & Delta | Calculation logic |
-| Widget Specs | 9 widgets with SQL + behavior |
-| Refresh Strategy | Manual, cache TTL |
+| Widget Specs | 12 widgets with SQL + behavior (incl. #17, #18, #20 snapshots & 8 alerts) |
+| Sidebar Navigation | Complete Super Admin menu map (Section 5B) |
+| Refresh Strategy | Manual, cache TTL, dynamic API calls |
 | Export | PDF + Excel, full + per-widget |
-| API Endpoints | 13 endpoints (9 read + 4 export) |
+| API Endpoints | 16 endpoints (12 read + 4 export) |
 | Request/Response Examples | 6 detailed examples |
 | Business Rules | 20 rules |
 | Acceptance Criteria | 34 checklist items |

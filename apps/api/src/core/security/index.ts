@@ -44,6 +44,38 @@ export function hashToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
+function getSettingsCipherKey(): Buffer {
+  return crypto.createHash('sha256').update(env.SETTINGS_ENCRYPTION_KEY).digest();
+}
+
+/**
+ * Encrypts sensitive credential values using AES-256-GCM (random 12-byte IV + auth tag).
+ * Output format: `enc:v1:<ivHex>:<authTagHex>:<cipherHex>`.
+ */
+export function encryptSecret(plainText: string): string {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', getSettingsCipherKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(plainText, 'utf8'), cipher.final()]);
+  const authTag = cipher.getAuthTag();
+  return `enc:v1:${iv.toString('hex')}:${authTag.toString('hex')}:${encrypted.toString('hex')}`;
+}
+
+/**
+ * Decrypts a value encrypted by `encryptSecret()`.
+ */
+export function decryptSecret(cipherText: string): string {
+  const parts = cipherText.split(':');
+  if (parts.length !== 5 || parts[0] !== 'enc' || parts[1] !== 'v1') {
+    throw new Error('Invalid encrypted secret format.');
+  }
+  const iv = Buffer.from(parts[2]!, 'hex');
+  const authTag = Buffer.from(parts[3]!, 'hex');
+  const data = Buffer.from(parts[4]!, 'hex');
+  const decipher = crypto.createDecipheriv('aes-256-gcm', getSettingsCipherKey(), iv);
+  decipher.setAuthTag(authTag);
+  return Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
+}
+
 export interface JwtPayload {
   sub: string;
   email: string;
