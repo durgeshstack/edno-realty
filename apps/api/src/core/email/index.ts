@@ -115,6 +115,25 @@ export const emailTemplates = {
       templateName: 'notification',
     };
   },
+
+  emailChangeOtp(params: { name: string; code: string; expiresMinutes?: number }): Omit<EmailMessage, 'to'> {
+    const safeName = escapeHtml(params.name);
+    const safeCode = escapeHtml(params.code);
+    const expires = params.expiresMinutes ?? 15;
+    const body = `
+      <h2 style="margin:0 0 12px;">Verify your new email address</h2>
+      <p>Hi ${safeName},</p>
+      <p>Use the verification code below to confirm your new email address:</p>
+      <p style="margin:24px 0;font-size:28px;font-weight:700;letter-spacing:6px;">${safeCode}</p>
+      <p style="color:#71717a;font-size:12px;">This code expires in ${expires} minutes. If you did not request this change, you can safely ignore this email.</p>
+    `;
+    return {
+      subject: `Your email verification code - ${env.APP_NAME}`,
+      html: renderEmailLayout('Verify your new email address', body),
+      text: `Hi ${params.name},\n\nYour email verification code is: ${params.code}\nIt expires in ${expires} minutes.\n`,
+      templateName: 'email_change_otp',
+    };
+  },
 };
 
 class EmailService {

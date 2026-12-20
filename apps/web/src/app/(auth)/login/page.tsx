@@ -12,13 +12,16 @@ import { Label } from '@/components/ui/label';
 import { EdnoLogo } from '@/components/common/edno-logo';
 import { FormFieldWrapper } from '@/components/forms/form-field';
 import { getRoleDashboardPath } from '@/config/navigation';
+import { apiClient } from '@/lib/api-client';
 import { useAppForm, useFormSubmit } from '@/hooks/use-app-form';
+import { useAuthStore } from '@/stores/auth-store';
+import type { ApiSuccessResponse, AuthUser } from '@real-estate/shared';
 
 export default function LoginPage() {
   const router = useRouter();
+  const setSession = useAuthStore((s) => s.setSession);
   const [showPassword, setShowPassword] = React.useState(false);
   const [rememberMe, setRememberMe] = React.useState(true);
-  const [previewNotice, setPreviewNotice] = React.useState(false);
 
   const form = useAppForm<LoginInput>({
     schema: loginSchema,
@@ -26,14 +29,12 @@ export default function LoginPage() {
   });
 
   const { onSubmit, isSubmitting, serverError } = useFormSubmit(form, async (values) => {
-    // UI-only preview redirect based on role until backend auth API is active.
-    const email = values.email.toLowerCase();
-    const role = email.includes('super')
-      ? 'super_admin'
-      : email.includes('city')
-        ? 'city_admin'
-        : 'city_admin';
-    router.push(getRoleDashboardPath(role));
+    const res = await apiClient.post<
+      ApiSuccessResponse<{ user: AuthUser; accessToken: string; expiresIn: string }>
+    >('/auth/login', values, { skipAuth: true });
+
+    setSession(res.data.user, res.data.accessToken);
+    router.push(getRoleDashboardPath(res.data.user.role));
   });
 
   return (
@@ -153,30 +154,18 @@ export default function LoginPage() {
                   Remember me
                 </Label>
               </div>
-              <a
-                href="#forgot-password"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setPreviewNotice(true);
-                }}
+              <Link
+                href="/forgot-password"
                 className="text-xs font-medium text-foreground underline-offset-4 hover:underline"
               >
                 Forgot password?
-              </a>
+              </Link>
             </div>
 
             {serverError ? (
               <p role="alert" className="text-xs font-medium text-destructive">
                 {serverError}
               </p>
-            ) : null}
-
-            {previewNotice ? (
-              <div className="rounded-xl border border-border bg-muted/50 px-3.5 py-2.5 text-xs text-muted-foreground">
-                UI preview mode: form validated successfully. Connect to{' '}
-                <code className="font-medium text-foreground">POST /api/v1/auth/login</code> when
-                your database is running.
-              </div>
             ) : null}
 
             <Button type="submit" size="pill" className="h-10 w-full" disabled={isSubmitting}>

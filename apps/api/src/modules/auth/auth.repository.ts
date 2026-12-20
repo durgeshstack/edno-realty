@@ -3,28 +3,29 @@ import { db } from '../../core/database/index.js';
 import type { UserWithRoleRow } from './auth.types.js';
 
 export class AuthRepository {
-  async findUserByEmail(
-    email: string,
-    trx?: Knex.Transaction,
-  ): Promise<UserWithRoleRow | undefined> {
+  async findUserByEmail(email: string, trx?: Knex.Transaction): Promise<UserWithRoleRow | undefined> {
     const conn = trx ?? db;
     return conn('users')
       .join('roles', 'users.role_id', 'roles.id')
       .select(
         'users.id',
+        'users.employee_code',
         'users.email',
+        'users.mobile',
         'users.password_hash',
         'users.first_name',
         'users.last_name',
         'users.role_id',
-        'roles.name as role_name',
-        'users.is_active',
+        'roles.slug as role_slug',
+        'roles.role_category',
+        'users.city_id',
+        'users.status',
         'users.email_verified_at',
         'users.last_login_at',
         'users.created_at',
         'users.updated_at',
       )
-      .where('users.email', email.toLowerCase())
+      .whereRaw('LOWER(users.email) = ?', [email.toLowerCase()])
       .whereNull('users.deleted_at')
       .first();
   }
@@ -35,13 +36,17 @@ export class AuthRepository {
       .join('roles', 'users.role_id', 'roles.id')
       .select(
         'users.id',
+        'users.employee_code',
         'users.email',
+        'users.mobile',
         'users.password_hash',
         'users.first_name',
         'users.last_name',
         'users.role_id',
-        'roles.name as role_name',
-        'users.is_active',
+        'roles.slug as role_slug',
+        'roles.role_category',
+        'users.city_id',
+        'users.status',
         'users.email_verified_at',
         'users.last_login_at',
         'users.created_at',
@@ -57,56 +62,67 @@ export class AuthRepository {
     const rows = await conn('role_permissions')
       .join('permissions', 'role_permissions.permission_id', 'permissions.id')
       .where('role_permissions.role_id', roleId)
-      .select('permissions.name');
-    return rows.map((row: { name: string }) => row.name);
+      .select('permissions.module', 'permissions.action');
+    return rows.map((row: { module: string; action: string }) => `${row.module}:${row.action}`);
   }
 
-  async findRoleByName(
-    name: string,
+  async findRoleBySlug(
+    slug: string,
     trx?: Knex.Transaction,
-  ): Promise<{ id: string; name: string } | undefined> {
+  ): Promise<{ id: string; slug: string; role_category: string } | undefined> {
     const conn = trx ?? db;
-    return conn('roles').where({ name }).select('id', 'name').first();
+    return conn('roles').where({ slug }).select('id', 'slug', 'role_category').first();
   }
 
   async createUser(
     input: {
+      employeeCode: string;
       email: string;
+      mobile: string;
       passwordHash: string;
       firstName: string;
       lastName: string;
       roleId: string;
+      roleSlug: string;
+      roleCategory: string;
     },
     trx?: Knex.Transaction,
   ): Promise<string> {
     const conn = trx ?? db;
     const [row] = await conn('users')
       .insert({
+        employee_code: input.employeeCode,
         email: input.email.toLowerCase(),
+        mobile: input.mobile,
         password_hash: input.passwordHash,
         first_name: input.firstName,
         last_name: input.lastName,
         role_id: input.roleId,
+        role_slug: input.roleSlug,
+        role_category: input.roleCategory,
+        status: 'active',
       })
       .returning('id');
-    return row.id as string;
+    return String(row.id);
   }
 
-  async updateLastLogin(userId: string): Promise<void> {
+  async updateLastLogin(userId: string, ipAddress?: string): Promise<void> {
     await db('users').where({ id: userId }).update({
       last_login_at: new Date(),
+      last_login_ip: ipAddress ?? null,
+      failed_login_attempts: 0,
       updated_at: new Date(),
     });
   }
 
-  async saveRefreshToken(input: {
+  async saveSession(input: {
     userId: string;
     tokenHash: string;
     expiresAt: Date;
     ipAddress?: string;
     userAgent?: string;
   }): Promise<void> {
-    await db('refresh_tokens').insert({
+    await db('user_sessions').insert({
       user_id: input.userId,
       token_hash: input.tokenHash,
       expires_at: input.expiresAt,
@@ -115,18 +131,17 @@ export class AuthRepository {
     });
   }
 
-  async findActiveRefreshToken(tokenHash: string) {
-    return db('refresh_tokens')
+  async findActiveSession(tokenHash: string) {
+    return db('user_sessions')
       .where({ token_hash: tokenHash })
       .whereNull('revoked_at')
       .where('expires_at', '>', new Date())
       .first();
   }
 
-  async revokeRefreshToken(tokenHash: string): Promise<void> {
-    await db('refresh_tokens').where({ token_hash: tokenHash }).update({
+  async revokeSession(tokenHash: string): Promise<void> {
+    await db('user_sessions').where({ token_hash: tokenHash }).update({
       revoked_at: new Date(),
-      updated_at: new Date(),
     });
   }
 }

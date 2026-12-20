@@ -4,7 +4,16 @@ import { UnauthorizedError } from '../../core/errors/index.js';
 import { sendCreated, sendSuccess } from '../../utils/response.js';
 import { parseOrThrow } from '../../utils/validate.js';
 import { AUTH_CONSTANTS } from './auth.constants.js';
-import { loginSchema, registerSchema } from './auth.schema.js';
+import {
+  changePasswordSchema,
+  confirmEmailChangeSchema,
+  forgotPasswordSchema,
+  loginSchema,
+  registerSchema,
+  requestEmailChangeSchema,
+  resetPasswordSchema,
+} from './auth.schema.js';
+import { authAccountService, type AuthAccountService } from './auth.account.service.js';
 import { authService, type AuthService } from './auth.service.js';
 
 function getRequestMeta(request: FastifyRequest) {
@@ -16,7 +25,10 @@ function getRequestMeta(request: FastifyRequest) {
 }
 
 export class AuthController {
-  constructor(private readonly service: AuthService = authService) {}
+  constructor(
+    private readonly service: AuthService = authService,
+    private readonly accountService: AuthAccountService = authAccountService,
+  ) {}
 
   register = async (request: FastifyRequest, reply: FastifyReply) => {
     const input = parseOrThrow(registerSchema, request.body);
@@ -85,6 +97,64 @@ export class AuthController {
     }
     const user = await this.service.me(request.authUser.sub);
     return sendSuccess(reply, { user }, 'Current user retrieved');
+  };
+
+  forgotPassword = async (request: FastifyRequest, reply: FastifyReply) => {
+    const input = parseOrThrow(forgotPasswordSchema, request.body);
+    await this.accountService.forgotPassword(input.email, getRequestMeta(request));
+    return sendSuccess(
+      reply,
+      null,
+      'If an account exists with this email, a password reset link has been sent.',
+    );
+  };
+
+  resetPassword = async (request: FastifyRequest, reply: FastifyReply) => {
+    const input = parseOrThrow(resetPasswordSchema, request.body);
+    await this.accountService.resetPassword(input.token, input.password, getRequestMeta(request));
+    return sendSuccess(reply, null, 'Password has been reset successfully. Please sign in.');
+  };
+
+  changePassword = async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!request.authUser) {
+      throw new UnauthorizedError();
+    }
+    const input = parseOrThrow(changePasswordSchema, request.body);
+    await this.accountService.changePassword(
+      request.authUser.sub,
+      input.currentPassword,
+      input.newPassword,
+      getRequestMeta(request),
+    );
+    return sendSuccess(reply, null, 'Password updated successfully.');
+  };
+
+  requestEmailChange = async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!request.authUser) {
+      throw new UnauthorizedError();
+    }
+    const input = parseOrThrow(requestEmailChangeSchema, request.body);
+    const result = await this.accountService.requestEmailChange(
+      request.authUser.sub,
+      input.newEmail,
+      input.currentPassword,
+      getRequestMeta(request),
+    );
+    return sendSuccess(reply, result, 'Verification code sent to your new email address.');
+  };
+
+  confirmEmailChange = async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!request.authUser) {
+      throw new UnauthorizedError();
+    }
+    const input = parseOrThrow(confirmEmailChangeSchema, request.body);
+    const result = await this.accountService.confirmEmailChange(
+      request.authUser.sub,
+      input.newEmail,
+      input.code,
+      getRequestMeta(request),
+    );
+    return sendSuccess(reply, result, 'Email address updated and verified successfully.');
   };
 }
 

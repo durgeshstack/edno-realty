@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { ERROR_CODES, type AuthUser } from '@real-estate/shared';
 import { env } from '../../config/env.js';
 import { recordAuditLog } from '../../core/audit/index.js';
@@ -17,13 +18,13 @@ import type { RequestMeta, UserWithRoleRow } from './auth.types.js';
 
 function toAuthUser(row: UserWithRoleRow, permissions: string[]): AuthUser {
   return {
-    id: row.id,
+    id: String(row.id),
     email: row.email,
     firstName: row.first_name,
-    lastName: row.last_name,
-    role: row.role_name,
+    lastName: row.last_name ?? '',
+    role: row.role_slug,
     permissions,
-    isActive: row.is_active,
+    isActive: row.status === 'active',
     emailVerifiedAt: row.email_verified_at ? row.email_verified_at.toISOString() : null,
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
@@ -39,18 +40,25 @@ export class AuthService {
       throw new ConflictError('An account with this email already exists');
     }
 
-    const defaultRole = await this.repo.findRoleByName(AUTH_CONSTANTS.DEFAULT_ROLE);
+    const defaultRole = await this.repo.findRoleBySlug('customer');
     if (!defaultRole) {
       throw new NotFoundError('Default role is not seeded in the database');
     }
 
     const passwordHash = await hashPassword(input.password);
+    const employeeCode = `USR-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    const placeholderMobile = `90${String(crypto.randomInt(10000000, 99999999))}`;
+
     const userId = await this.repo.createUser({
+      employeeCode,
       email: input.email,
+      mobile: placeholderMobile,
       passwordHash,
       firstName: input.firstName,
       lastName: input.lastName,
       roleId: defaultRole.id,
+      roleSlug: defaultRole.slug,
+      roleCategory: defaultRole.role_category,
     });
 
     const created = await this.repo.findUserById(userId);
@@ -60,11 +68,11 @@ export class AuthService {
     const permissions = await this.repo.getPermissionsForRole(created.role_id);
 
     await recordAuditLog({
-      actorId: created.id,
+      actorId: String(created.id),
       actorEmail: created.email,
       action: 'auth.register',
       resourceType: 'user',
-      resourceId: created.id,
+      resourceId: String(created.id),
       ipAddress: meta.ipAddress,
       userAgent: meta.userAgent,
       requestId: meta.requestId,
@@ -82,7 +90,7 @@ export class AuthService {
       throw new UnauthorizedError('Invalid email or password', ERROR_CODES.INVALID_CREDENTIALS);
     }
 
-    if (!userRow.is_active) {
+    if (userRow.status !== 'active') {
       throw new UnauthorizedError('This account has been disabled', ERROR_CODES.ACCOUNT_DISABLED);
     }
 
@@ -93,9 +101,9 @@ export class AuthService {
 
     const permissions = await this.repo.getPermissionsForRole(userRow.role_id);
     const payload = {
-      sub: userRow.id,
+      sub: String(userRow.id),
       email: userRow.email,
-      role: userRow.role_name,
+      role: userRow.role_slug,
       permissions,
     };
 
@@ -105,22 +113,22 @@ export class AuthService {
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + AUTH_CONSTANTS.REFRESH_TOKEN_TTL_DAYS);
 
-    await this.repo.saveRefreshToken({
-      userId: userRow.id,
+    await this.repo.saveSession({
+      userId: String(userRow.id),
       tokenHash: hashToken(refreshToken),
       expiresAt,
       ipAddress: meta.ipAddress,
       userAgent: meta.userAgent,
     });
 
-    await this.repo.updateLastLogin(userRow.id);
+    await this.repo.updateLastLogin(String(userRow.id), meta.ipAddress);
 
     await recordAuditLog({
-      actorId: userRow.id,
+      actorId: String(userRow.id),
       actorEmail: userRow.email,
       action: 'auth.login',
       resourceType: 'user',
-      resourceId: userRow.id,
+      resourceId: String(userRow.id),
       ipAddress: meta.ipAddress,
       userAgent: meta.userAgent,
       requestId: meta.requestId,
@@ -140,24 +148,23 @@ export class AuthService {
   ): Promise<{ accessToken: string; refreshToken: string; expiresIn: string }> {
     const decoded = await verifyRefreshToken(rawRefreshToken);
     const tokenHash = hashToken(rawRefreshToken);
-    const stored = await this.repo.findActiveRefreshToken(tokenHash);
+    const stored = await this.repo.findActiveSession(tokenHash);
     if (!stored) {
       throw new UnauthorizedError('Refresh token revoked or expired', ERROR_CODES.TOKEN_INVALID);
     }
 
     const userRow = await this.repo.findUserById(decoded.sub);
-    if (!userRow || !userRow.is_active) {
+    if (!userRow || userRow.status !== 'active') {
       throw new UnauthorizedError('Account unavailable', ERROR_CODES.UNAUTHORIZED);
     }
 
-    // Rotate refresh token
-    await this.repo.revokeRefreshToken(tokenHash);
+    await this.repo.revokeSession(tokenHash);
 
     const permissions = await this.repo.getPermissionsForRole(userRow.role_id);
     const payload = {
-      sub: userRow.id,
+      sub: String(userRow.id),
       email: userRow.email,
-      role: userRow.role_name,
+      role: userRow.role_slug,
       permissions,
     };
 
@@ -167,8 +174,8 @@ export class AuthService {
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + AUTH_CONSTANTS.REFRESH_TOKEN_TTL_DAYS);
 
-    await this.repo.saveRefreshToken({
-      userId: userRow.id,
+    await this.repo.saveSession({
+      userId: String(userRow.id),
       tokenHash: hashToken(refreshToken),
       expiresAt,
       ipAddress: meta.ipAddress,
@@ -180,7 +187,7 @@ export class AuthService {
 
   async logout(rawRefreshToken?: string): Promise<void> {
     if (rawRefreshToken) {
-      await this.repo.revokeRefreshToken(hashToken(rawRefreshToken));
+      await this.repo.revokeSession(hashToken(rawRefreshToken));
     }
   }
 
