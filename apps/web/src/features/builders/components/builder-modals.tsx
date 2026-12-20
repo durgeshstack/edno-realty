@@ -1,0 +1,597 @@
+'use client';
+
+import * as React from 'react';
+import { AlertTriangle, Info, Lock } from 'lucide-react';
+import type { DropdownOption } from '@real-estate/shared';
+import { StaticDropdown } from '@/components/common/static-dropdown';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { ACTIVE_CITIES_LIST } from '../data/mock-builders-data';
+import type { BuilderDeleteBlockDetails, BuilderRecord, BuilderType } from '../types';
+
+const TYPE_OPTIONS: DropdownOption<BuilderType>[] = [
+  { value: 'national', label: 'National' },
+  { value: 'regional', label: 'Regional' },
+  { value: 'local', label: 'Local' },
+];
+
+const CITY_OPTIONS: DropdownOption<number>[] = ACTIVE_CITIES_LIST.map((c) => ({
+  value: c.id,
+  label: `${c.name} (${c.state_code})`,
+}));
+
+interface AddBuilderModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSubmit: (input: {
+    name: string;
+    type: BuilderType;
+    gstin: string;
+    pan: string;
+    rera_number: string;
+    authorized_contact: string;
+    contact_mobile: string;
+    contact_email: string;
+    login_email: string;
+    city_ids: number[];
+    invite_expiry_hours: number;
+  }) => { ok: boolean; error?: string };
+}
+
+export function AddBuilderModal({ open, onOpenChange, onSubmit }: AddBuilderModalProps) {
+  const [name, setName] = React.useState('');
+  const [type, setType] = React.useState<BuilderType>('regional');
+  const [gstin, setGstin] = React.useState('');
+  const [pan, setPan] = React.useState('');
+  const [reraNumber, setReraNumber] = React.useState('');
+  const [authorizedContact, setAuthorizedContact] = React.useState('');
+  const [contactMobile, setContactMobile] = React.useState('');
+  const [contactEmail, setContactEmail] = React.useState('');
+  const [loginEmail, setLoginEmail] = React.useState('');
+  const [cityIds, setCityIds] = React.useState<number[]>([]);
+  const [expiryHours, setExpiryHours] = React.useState('48');
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (open) {
+      setName('');
+      setType('regional');
+      setGstin('');
+      setPan('');
+      setReraNumber('');
+      setAuthorizedContact('');
+      setContactMobile('');
+      setContactEmail('');
+      setLoginEmail('');
+      setCityIds([]);
+      setExpiryHours('48');
+      setError(null);
+    }
+  }, [open]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = onSubmit({
+      name,
+      type,
+      gstin,
+      pan,
+      rera_number: reraNumber,
+      authorized_contact: authorizedContact,
+      contact_mobile: contactMobile,
+      contact_email: contactEmail,
+      login_email: loginEmail,
+      city_ids: cityIds,
+      invite_expiry_hours: Number(expiryHours) || 48,
+    });
+    if (!res.ok) {
+      setError(res.error ?? 'Failed to onboard builder.');
+      return;
+    }
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Add Builder</DialogTitle>
+          <DialogDescription>
+            Invite-based onboarding for a builder company (single Owner login with mandatory 2FA).
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="bld-name">
+                Company Name <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="bld-name"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setError(null);
+                }}
+                placeholder="ABC Developers"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>
+                Type <span className="text-destructive">*</span>
+              </Label>
+              <StaticDropdown<BuilderType>
+                options={TYPE_OPTIONS}
+                value={type}
+                onChange={(val) => {
+                  if (val === 'national' || val === 'regional' || val === 'local') setType(val);
+                }}
+                searchable={false}
+                clearable={false}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="bld-gstin">
+                GSTIN <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="bld-gstin"
+                value={gstin}
+                onChange={(e) => {
+                  setGstin(e.target.value.toUpperCase().slice(0, 15));
+                  setError(null);
+                }}
+                placeholder="08AAACA1234A1Z5"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="bld-pan">
+                PAN <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="bld-pan"
+                value={pan}
+                onChange={(e) => {
+                  setPan(e.target.value.toUpperCase().slice(0, 10));
+                  setError(null);
+                }}
+                placeholder="AAACA1234A"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="bld-rera">RERA Number</Label>
+              <Input
+                id="bld-rera"
+                value={reraNumber}
+                onChange={(e) => setReraNumber(e.target.value)}
+                placeholder="Optional (stored only)"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="bld-contact">
+                Authorized Contact <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="bld-contact"
+                value={authorizedContact}
+                onChange={(e) => setAuthorizedContact(e.target.value)}
+                placeholder="Mr. Sharma"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="bld-mobile">
+                Contact Mobile <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="bld-mobile"
+                value={contactMobile}
+                onChange={(e) => setContactMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                placeholder="9876543210"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="bld-contact-email">
+                Contact Email <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="bld-contact-email"
+                type="email"
+                value={contactEmail}
+                onChange={(e) => setContactEmail(e.target.value)}
+                placeholder="info@abcdev.com"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="bld-login-email">
+                Login Email (unique) <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="bld-login-email"
+                type="email"
+                value={loginEmail}
+                onChange={(e) => {
+                  setLoginEmail(e.target.value);
+                  setError(null);
+                }}
+                placeholder="owner@abcdev.com"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label>Cities (Optional — multi-select)</Label>
+              <StaticDropdown<number>
+                options={CITY_OPTIONS}
+                value={cityIds.length > 0 ? cityIds : null}
+                multiple
+                onChange={(val) => {
+                  const next = Array.isArray(val)
+                    ? val.map(Number)
+                    : typeof val === 'number'
+                      ? [val]
+                      : [];
+                  setCityIds(next);
+                }}
+                placeholder="Map cities later..."
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="bld-expiry">Invite Expiry (hrs)</Label>
+              <Input
+                id="bld-expiry"
+                type="number"
+                min={24}
+                max={168}
+                value={expiryHours}
+                onChange={(e) => setExpiryHours(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-start gap-2 rounded-xl border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+            <span>
+              Invite email will be sent to <strong>Login Email</strong>. Contact email may match
+              login email. Builder Owner will set password + mandatory 2FA.
+            </span>
+          </div>
+
+          {error ? <p className="text-xs font-medium text-destructive">{error}</p> : null}
+
+          <DialogFooter className="pt-2">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit">Send Invite</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface EditBuilderModalProps {
+  builder: BuilderRecord | null;
+  onOpenChange: (open: boolean) => void;
+  onSubmit: (
+    builderId: number,
+    input: {
+      name: string;
+      type: BuilderType;
+      gstin: string;
+      pan: string;
+      rera_number: string;
+      authorized_contact: string;
+      contact_mobile: string;
+      contact_email: string;
+      login_email: string;
+    },
+  ) => { ok: boolean; error?: string };
+}
+
+export function EditBuilderModal({ builder, onOpenChange, onSubmit }: EditBuilderModalProps) {
+  const [name, setName] = React.useState('');
+  const [type, setType] = React.useState<BuilderType>('regional');
+  const [gstin, setGstin] = React.useState('');
+  const [pan, setPan] = React.useState('');
+  const [reraNumber, setReraNumber] = React.useState('');
+  const [authorizedContact, setAuthorizedContact] = React.useState('');
+  const [contactMobile, setContactMobile] = React.useState('');
+  const [contactEmail, setContactEmail] = React.useState('');
+  const [loginEmail, setLoginEmail] = React.useState('');
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (builder) {
+      setName(builder.name);
+      setType(builder.type);
+      setGstin(builder.gstin);
+      setPan(builder.pan);
+      setReraNumber(builder.rera_number);
+      setAuthorizedContact(builder.authorized_contact);
+      setContactMobile(builder.contact_mobile);
+      setContactEmail(builder.contact_email);
+      setLoginEmail(builder.login_email);
+      setError(null);
+    }
+  }, [builder]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!builder) return;
+    const res = onSubmit(builder.id, {
+      name,
+      type,
+      gstin,
+      pan,
+      rera_number: reraNumber,
+      authorized_contact: authorizedContact,
+      contact_mobile: contactMobile,
+      contact_email: contactEmail,
+      login_email: loginEmail,
+    });
+    if (!res.ok) {
+      setError(res.error ?? 'Failed to update builder.');
+      return;
+    }
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog open={Boolean(builder)} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Edit Builder — {builder?.name}</DialogTitle>
+          <DialogDescription>Builder code is locked after creation.</DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div className="space-y-1.5">
+            <Label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Lock className="h-3 w-3" /> Builder Code (locked)
+            </Label>
+            <Input value={builder?.builder_code ?? ''} disabled className="bg-muted/50 text-xs" />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-bld-name">Company Name</Label>
+              <Input
+                id="edit-bld-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Type</Label>
+              <StaticDropdown<BuilderType>
+                options={TYPE_OPTIONS}
+                value={type}
+                onChange={(val) => {
+                  if (val === 'national' || val === 'regional' || val === 'local') setType(val);
+                }}
+                searchable={false}
+                clearable={false}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-bld-gstin">GSTIN</Label>
+              <Input
+                id="edit-bld-gstin"
+                value={gstin}
+                onChange={(e) => setGstin(e.target.value.toUpperCase().slice(0, 15))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-bld-pan">PAN</Label>
+              <Input
+                id="edit-bld-pan"
+                value={pan}
+                onChange={(e) => setPan(e.target.value.toUpperCase().slice(0, 10))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-bld-rera">RERA Number</Label>
+              <Input
+                id="edit-bld-rera"
+                value={reraNumber}
+                onChange={(e) => setReraNumber(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-bld-contact">Authorized Contact</Label>
+              <Input
+                id="edit-bld-contact"
+                value={authorizedContact}
+                onChange={(e) => setAuthorizedContact(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-bld-mobile">Contact Mobile</Label>
+              <Input
+                id="edit-bld-mobile"
+                value={contactMobile}
+                onChange={(e) => setContactMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-bld-cemail">Contact Email</Label>
+              <Input
+                id="edit-bld-cemail"
+                type="email"
+                value={contactEmail}
+                onChange={(e) => setContactEmail(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-bld-lemail">Login Email</Label>
+              <Input
+                id="edit-bld-lemail"
+                type="email"
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {error ? <p className="text-xs font-medium text-destructive">{error}</p> : null}
+
+          <DialogFooter className="pt-2">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit">Save Changes</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface AddBuilderCitiesModalProps {
+  builder: BuilderRecord | null;
+  onOpenChange: (open: boolean) => void;
+  onAddCities: (builderId: number, cityIds: number[]) => void;
+}
+
+export function AddBuilderCitiesModal({
+  builder,
+  onOpenChange,
+  onAddCities,
+}: AddBuilderCitiesModalProps) {
+  const [selectedIds, setSelectedIds] = React.useState<number[]>([]);
+
+  React.useEffect(() => {
+    if (builder) setSelectedIds([]);
+  }, [builder]);
+
+  const availableOptions = React.useMemo(() => {
+    if (!builder) return [];
+    const mapped = new Set(builder.cities.map((c) => c.id));
+    return CITY_OPTIONS.filter((opt) => !mapped.has(opt.value));
+  }, [builder]);
+
+  return (
+    <Dialog open={Boolean(builder)} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Add Cities — {builder?.name}</DialogTitle>
+          <DialogDescription>Select one or more active cities to map.</DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-3">
+          {availableOptions.length > 0 ? (
+            <StaticDropdown<number>
+              options={availableOptions}
+              value={selectedIds.length > 0 ? selectedIds : null}
+              multiple
+              onChange={(val) => {
+                const next = Array.isArray(val)
+                  ? val.map(Number)
+                  : typeof val === 'number'
+                    ? [val]
+                    : [];
+                setSelectedIds(next);
+              }}
+              placeholder="Choose cities..."
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">All active cities are already mapped.</p>
+          )}
+        </div>
+
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            disabled={selectedIds.length === 0}
+            onClick={() => {
+              if (builder) onAddCities(builder.id, selectedIds);
+              onOpenChange(false);
+            }}
+          >
+            Add Cities
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface DeleteBuilderBlockedModalProps {
+  blocked: { name: string; details: BuilderDeleteBlockDetails } | null;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function DeleteBuilderBlockedModal({
+  blocked,
+  onOpenChange,
+}: DeleteBuilderBlockedModalProps) {
+  return (
+    <Dialog open={Boolean(blocked)} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <AlertTriangle className="h-5 w-5 text-warning" />
+            Cannot Delete &ldquo;{blocked?.name}&rdquo;
+          </DialogTitle>
+          <DialogDescription>
+            Archive published projects and complete/cancel active bookings before deleting.
+          </DialogDescription>
+        </DialogHeader>
+
+        {blocked ? (
+          <div className="space-y-1.5 rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm tabular-nums">
+            {blocked.details.published_projects_count > 0 ? (
+              <p>
+                • <strong>{blocked.details.published_projects_count}</strong> published project(s)
+              </p>
+            ) : null}
+            {blocked.details.active_bookings_count > 0 ? (
+              <p>
+                • <strong>{blocked.details.active_bookings_count}</strong> active booking(s)
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+
+        <DialogFooter>
+          <Button type="button" onClick={() => onOpenChange(false)}>
+            Understood
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
