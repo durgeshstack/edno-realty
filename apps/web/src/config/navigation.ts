@@ -319,6 +319,18 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
             href: '/super-admin/projects/pending-approval',
             icon: CheckCircle2,
           },
+          {
+            id: 'sa-inventory-verification',
+            label: 'Inventory Verification',
+            href: '/super-admin/inventory/pending',
+            icon: Package,
+          },
+          {
+            id: 'sa-bookings',
+            label: 'Bookings',
+            href: '/super-admin/bookings',
+            icon: CheckCircle2,
+          },
           { id: 'partners', label: 'Partners', href: '/super-admin/partners', icon: Users },
           {
             id: 'partner-approvals',
