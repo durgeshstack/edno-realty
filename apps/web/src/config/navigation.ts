@@ -366,6 +366,48 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
         ],
       },
       {
+        id: 'finance',
+        label: 'Finance & Accounting',
+        items: [
+          {
+            id: 'sa-finance-overview',
+            label: 'Finance Overview',
+            href: '/super-admin/finance',
+            icon: Wallet,
+          },
+          {
+            id: 'sa-payouts',
+            label: 'Payout Requests',
+            href: '/super-admin/finance/payouts',
+            icon: Banknote,
+          },
+          {
+            id: 'sa-builder-commissions',
+            label: 'Builder Commissions',
+            href: '/super-admin/finance/builder-commissions',
+            icon: Building2,
+          },
+          {
+            id: 'sa-clawbacks',
+            label: 'Clawbacks',
+            href: '/super-admin/finance/clawbacks',
+            icon: ScrollText,
+          },
+          {
+            id: 'sa-transactions',
+            label: 'Transactions & COA',
+            href: '/super-admin/finance/transactions',
+            icon: Layers,
+          },
+          {
+            id: 'sa-financial-reports',
+            label: 'Financial Reports',
+            href: '/super-admin/finance/reports',
+            icon: BarChart3,
+          },
+        ],
+      },
+      {
         id: 'system',
         label: 'System',
         items: [
