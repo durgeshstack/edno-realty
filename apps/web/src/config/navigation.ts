@@ -312,6 +312,13 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
         items: [
           { id: 'cities', label: 'Cities', href: '/super-admin/cities', icon: MapPin },
           { id: 'builders', label: 'Builders', href: '/super-admin/builders', icon: Building2 },
+          { id: 'partners', label: 'Partners', href: '/super-admin/partners', icon: Users },
+          {
+            id: 'partner-approvals',
+            label: 'Partner Approvals',
+            href: '/super-admin/partners/pending',
+            icon: CheckCircle2,
+          },
           { id: 'roles', label: 'Roles & Permissions', href: '/super-admin/roles', icon: ShieldCheck },
           {
             id: 'city-admins',
