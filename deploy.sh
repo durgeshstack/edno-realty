@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+APP_DIR="/var/www/edno-realty"
+BRANCH="main"
+
+echo "Starting Edno Realty deployment..."
+
+cd "$APP_DIR"
+
+echo "Fetching latest code..."
+git fetch origin "$BRANCH"
+git reset --hard "origin/$BRANCH"
+
+echo "Installing dependencies..."
+pnpm install --frozen-lockfile
+
+echo "Building API and its workspace dependencies..."
+pnpm --filter '@real-estate/api...' run build
+
+echo "Building frontend and its workspace dependencies..."
+pnpm --filter '@real-estate/web...' run build
+
+echo "Running production database migrations..."
+NODE_ENV=production pnpm db:migrate
+
+echo "Restarting PM2 applications..."
+pm2 restart edno-api --update-env
+pm2 restart edno-web --update-env
+pm2 restart edno-worker --update-env
+
+pm2 save
+
+echo "Deployment completed successfully."
