@@ -2,8 +2,16 @@
 set -Eeuo pipefail
 
 export NVM_DIR="$HOME/.nvm"
+set +u
 source "$NVM_DIR/nvm.sh"
 nvm use 26.15.1
+set -u
+
+export PATH="$HOME/.local/share/pnpm:$(dirname "$(command -v node)"):$PATH"
+if ! command -v pnpm >/dev/null 2>&1; then
+  corepack enable
+  corepack prepare pnpm@10.26.0 --activate
+fi
 
 node -v
 pnpm -v
