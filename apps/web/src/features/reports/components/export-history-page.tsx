@@ -29,6 +29,11 @@ const REPORT_OPTIONS: DropdownOption<string>[] = [
 export function ExportHistoryPage(): React.JSX.Element {
   const activePersona = useReportsStore((s) => s.activePersona);
   const exportHistory = useReportsStore((s) => s.exportHistory);
+  const loadReportsState = useReportsStore((s) => s.loadReportsState);
+
+  React.useEffect(() => {
+    void loadReportsState(true);
+  }, [loadReportsState]);
 
   const [search, setSearch] = React.useState('');
   const [reportFilter, setReportFilter] = React.useState('all');

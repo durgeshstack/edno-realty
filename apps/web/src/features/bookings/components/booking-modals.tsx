@@ -16,6 +16,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { usePartnersStore } from '@/features/partners/stores/partners-store';
+import { useProjectsStore } from '@/features/projects/stores/projects-store';
 import {
   BOOKING_CALL_CENTER_EXECS,
   BOOKING_LEADS_CATALOG,
@@ -73,7 +75,18 @@ export function CreateBookingModal({
 }: CreateBookingModalProps): React.JSX.Element {
   const units = useBookingsStore((s) => s.units);
   const bookings = useBookingsStore((s) => s.bookings);
-  const createBooking = useBookingsStore((s) => s.createBooking);
+  const createBookingAsync = useBookingsStore((s) => s.createBookingAsync);
+  const liveProjects = useProjectsStore((s) => s.projects);
+  const loadProjects = useProjectsStore((s) => s.loadProjects);
+  const livePartners = usePartnersStore((s) => s.partners);
+  const loadPartners = usePartnersStore((s) => s.loadPartners);
+
+  React.useEffect(() => {
+    if (open) {
+      void loadProjects(true);
+      void loadPartners(true);
+    }
+  }, [open, loadProjects, loadPartners]);
 
   const [leadId, setLeadId] = React.useState<number | undefined>(undefined);
   const [projectId, setProjectId] = React.useState<number | undefined>(undefined);
@@ -83,7 +96,7 @@ export function CreateBookingModal({
   const [bookingAmount, setBookingAmount] = React.useState('200000');
   const [totalValue, setTotalValue] = React.useState('');
   const [agreementValue, setAgreementValue] = React.useState('');
-  const [salesExecId, setSalesExecId] = React.useState<number>(BOOKING_SALES_EXECS[0]!.id);
+  const [salesExecId, setSalesExecId] = React.useState<number | undefined>(BOOKING_SALES_EXECS[0]?.id);
   const [callCenterId, setCallCenterId] = React.useState<string>('none');
   const [notes, setNotes] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
@@ -98,7 +111,7 @@ export function CreateBookingModal({
       setBookingAmount('200000');
       setTotalValue('');
       setAgreementValue('');
-      setSalesExecId(BOOKING_SALES_EXECS[0]!.id);
+      setSalesExecId(BOOKING_SALES_EXECS[0]?.id);
       setCallCenterId('none');
       setNotes('');
       setError(null);
@@ -111,10 +124,17 @@ export function CreateBookingModal({
   );
 
   const projectOptions = React.useMemo<DropdownOption<number>[]>(() => {
-    return BOOKING_PROJECTS_CATALOG.filter((p) =>
-      scopedCityId ? p.city_id === scopedCityId : true,
-    ).map((p) => ({ value: p.id, label: `${p.name} (${p.project_code})` }));
-  }, [scopedCityId]);
+    const map = new Map<number, { id: number; label: string; city_id: number }>();
+    for (const p of BOOKING_PROJECTS_CATALOG) {
+      map.set(p.id, { id: p.id, label: `${p.name} (${p.project_code})`, city_id: p.city_id });
+    }
+    for (const p of liveProjects) {
+      map.set(p.id, { id: p.id, label: `${p.name} (${p.project_code})`, city_id: p.city.id });
+    }
+    return Array.from(map.values())
+      .filter((p) => (scopedCityId ? p.city_id === scopedCityId : true))
+      .map((p) => ({ value: p.id, label: p.label }));
+  }, [scopedCityId, liveProjects]);
 
   const unitOptions = React.useMemo<DropdownOption<number>[]>(() => {
     if (!projectId) return [];
@@ -137,15 +157,30 @@ export function CreateBookingModal({
   }, [projectId, units, bookings]);
 
   const partnerOptions = React.useMemo<DropdownOption<string>[]>(() => {
-    const proj = BOOKING_PROJECTS_CATALOG.find((p) => p.id === projectId);
-    const filtered = proj
-      ? BOOKING_PARTNERS_CATALOG.filter((pt) => pt.city_ids.includes(proj.city_id))
-      : BOOKING_PARTNERS_CATALOG;
+    const map = new Map<number, { id: number; name: string; partner_code: string; city_ids: number[] }>();
+    for (const pt of BOOKING_PARTNERS_CATALOG) {
+      map.set(pt.id, pt);
+    }
+    for (const pt of livePartners) {
+      map.set(pt.id, {
+        id: pt.id,
+        name: pt.name,
+        partner_code: pt.partner_code,
+        city_ids: pt.cities.map((c) => c.id),
+      });
+    }
+    const projCityId =
+      liveProjects.find((p) => p.id === projectId)?.city.id ??
+      BOOKING_PROJECTS_CATALOG.find((p) => p.id === projectId)?.city_id;
+    const all = Array.from(map.values());
+    const filtered = projCityId
+      ? all.filter((pt) => pt.city_ids.length === 0 || pt.city_ids.includes(projCityId))
+      : all;
     return [
       { value: 'none', label: 'Direct (No Partner)' },
       ...filtered.map((pt) => ({ value: String(pt.id), label: `${pt.name} (${pt.partner_code})` })),
     ];
-  }, [projectId]);
+  }, [projectId, liveProjects, livePartners]);
 
   function handleLeadChange(id: number | undefined): void {
     setLeadId(id);
@@ -168,14 +203,14 @@ export function CreateBookingModal({
     }
   }
 
-  function handleSubmit(e: React.FormEvent): void {
+  async function handleSubmit(e: React.FormEvent): Promise<void> {
     e.preventDefault();
     setError(null);
-    if (!leadId || !projectId || !unitId) {
-      setError('Lead, Project, and Unit are required.');
+    if (!leadId || !projectId || !unitId || !salesExecId) {
+      setError('Lead, Project, Unit, and Sales Executive are required.');
       return;
     }
-    const res = createBooking({
+    const res = await createBookingAsync({
       lead_id: leadId,
       project_id: projectId,
       unit_id: unitId,
@@ -316,7 +351,8 @@ export function CreateBookingModal({
               <StaticDropdown<number>
                 options={BOOKING_SALES_EXECS.map((s) => ({ value: s.id, label: s.name }))}
                 value={salesExecId}
-                onChange={(val) => setSalesExecId((val as number) ?? BOOKING_SALES_EXECS[0]!.id)}
+                onChange={(val) => setSalesExecId(typeof val === 'number' ? val : undefined)}
+                placeholder="Select sales executive..."
               />
             </div>
 
@@ -374,7 +410,7 @@ interface EditBookingModalProps {
       notes: string;
       call_center_exec_id: number | null;
     },
-  ) => { ok: boolean; error?: string };
+  ) => { ok: boolean; error?: string } | Promise<{ ok: boolean; error?: string }>;
 }
 
 export function EditBookingModal({
@@ -401,11 +437,11 @@ export function EditBookingModal({
 
   if (!booking) return <></>;
 
-  function handleSubmit(e: React.FormEvent): void {
+  async function handleSubmit(e: React.FormEvent): Promise<void> {
     e.preventDefault();
     if (!booking) return;
     setError(null);
-    const res = onSave(booking.id, {
+    const res = await onSave(booking.id, {
       booking_amount: Number(bookingAmount),
       agreement_value: Number(agreementValue),
       notes,

@@ -1,7 +1,7 @@
 import { Filter } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { formatNumber } from '../data/mock-dashboard-data';
+import { formatNumber } from '../utils/dashboard-utils';
 import type { LeadFunnelPayload } from '../types';
 import { DeltaBadge } from './delta-badge';
 

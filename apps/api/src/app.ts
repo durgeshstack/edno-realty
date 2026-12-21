@@ -10,7 +10,21 @@ import { env } from './config/env.js';
 import { checkDatabaseHealth } from './core/database/index.js';
 import { loggerOptions } from './core/logger/index.js';
 import { checkRedisHealth } from './core/redis/index.js';
+import { financeRoutes } from './modules/accounting/finance.routes.js';
+import { cityAdminsRoutes, externalUsersRoutes } from './modules/admin-users/admin-users.routes.js';
+import { auditRoutes } from './modules/audit/audit.routes.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
+import { bookingsRoutes } from './modules/bookings/bookings.routes.js';
+import { buildersRoutes } from './modules/builders/builders.routes.js';
+import { citiesRoutes } from './modules/cities/cities.routes.js';
+import { commissionRulesRoutes } from './modules/commission-rules/commission-rules.routes.js';
+import { dashboardRoutes } from './modules/dashboard/dashboard.routes.js';
+import { inventoryRoutes } from './modules/inventory/inventory.routes.js';
+import { partnersRoutes } from './modules/partners/partners.routes.js';
+import { projectsRoutes } from './modules/projects/projects.routes.js';
+import { reportsRoutes } from './modules/reports/reports.routes.js';
+import { rolesRoutes } from './modules/roles/roles.routes.js';
+import { settingsRoutes } from './modules/settings/settings.routes.js';
 import errorHandlerPlugin from './plugins/error-handler.js';
 import { sendSuccess } from './utils/response.js';
 
@@ -89,8 +103,23 @@ export async function buildApp(): Promise<FastifyInstance> {
     );
   });
 
-  // Foundation modules
+  // Foundation & Super Admin modules
   await app.register(authRoutes, { prefix: `${env.API_PREFIX}/auth` });
+  await app.register(dashboardRoutes, { prefix: `${env.API_PREFIX}/dashboard` });
+  await app.register(citiesRoutes, { prefix: `${env.API_PREFIX}/cities` });
+  await app.register(rolesRoutes, { prefix: `${env.API_PREFIX}/roles` });
+  await app.register(cityAdminsRoutes, { prefix: `${env.API_PREFIX}/city-admins` });
+  await app.register(externalUsersRoutes, { prefix: `${env.API_PREFIX}/external-users` });
+  await app.register(buildersRoutes, { prefix: `${env.API_PREFIX}/builders` });
+  await app.register(partnersRoutes, { prefix: `${env.API_PREFIX}/partners` });
+  await app.register(projectsRoutes, { prefix: `${env.API_PREFIX}/projects` });
+  await app.register(inventoryRoutes, { prefix: `${env.API_PREFIX}/inventory` });
+  await app.register(bookingsRoutes, { prefix: `${env.API_PREFIX}/bookings` });
+  await app.register(commissionRulesRoutes, { prefix: `${env.API_PREFIX}/commission-rules` });
+  await app.register(financeRoutes, { prefix: `${env.API_PREFIX}/finance` });
+  await app.register(reportsRoutes, { prefix: `${env.API_PREFIX}/reports` });
+  await app.register(auditRoutes, { prefix: `${env.API_PREFIX}/audit` });
+  await app.register(settingsRoutes, { prefix: `${env.API_PREFIX}/settings` });
 
   return app;
 }

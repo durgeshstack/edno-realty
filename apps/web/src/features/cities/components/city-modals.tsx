@@ -20,26 +20,23 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { INDIAN_STATES, checkCityActiveData } from '../data/mock-cities-data';
 import type { CityAdminUser, CityRecord, CityStatus } from '../types';
 
-const STATE_OPTIONS: DropdownOption<number>[] = INDIAN_STATES.map((s) => ({
-  value: s.id,
-  label: `${s.name} (${s.code})`,
-}));
-
 interface AddCityModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  states?: Array<{ id: number; name: string; code: string }>;
   unassignedAdmins: CityAdminUser[];
   onSubmit: (input: {
     state_id: number;
     name: string;
     city_admin_id: number | null;
     status: CityStatus;
-  }) => { ok: boolean; error?: string };
+  }) => { ok: boolean; error?: string } | Promise<{ ok: boolean; error?: string }>;
 }
 
 export function AddCityModal({
   open,
   onOpenChange,
+  states,
   unassignedAdmins,
   onSubmit,
 }: AddCityModalProps) {
@@ -48,6 +45,7 @@ export function AddCityModal({
   const [adminId, setAdminId] = React.useState<number | null>(null);
   const [status, setStatus] = React.useState<CityStatus>('active');
   const [error, setError] = React.useState<string | null>(null);
+  const [submitting, setSubmitting] = React.useState(false);
 
   React.useEffect(() => {
     if (open) {
@@ -56,8 +54,18 @@ export function AddCityModal({
       setAdminId(null);
       setStatus('active');
       setError(null);
+      setSubmitting(false);
     }
   }, [open]);
+
+  const stateOptions: DropdownOption<number>[] = React.useMemo(
+    () =>
+      (states && states.length > 0 ? states : INDIAN_STATES).map((s) => ({
+        value: s.id,
+        label: `${s.name} (${s.code})`,
+      })),
+    [states],
+  );
 
   const adminOptions: DropdownOption<number>[] = React.useMemo(
     () =>
@@ -68,23 +76,28 @@ export function AddCityModal({
     [unassignedAdmins],
   );
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!stateId) {
       setError('Please select a state.');
       return;
     }
-    const res = onSubmit({
-      state_id: stateId,
-      name,
-      city_admin_id: adminId,
-      status,
-    });
-    if (!res.ok) {
-      setError(res.error ?? 'Failed to create city.');
-      return;
+    setSubmitting(true);
+    try {
+      const res = await onSubmit({
+        state_id: stateId,
+        name,
+        city_admin_id: adminId,
+        status,
+      });
+      if (!res.ok) {
+        setError(res.error ?? 'Failed to create city.');
+        return;
+      }
+      onOpenChange(false);
+    } finally {
+      setSubmitting(false);
     }
-    onOpenChange(false);
   };
 
   return (
@@ -103,7 +116,7 @@ export function AddCityModal({
               State <span className="text-destructive">*</span>
             </Label>
             <StaticDropdown<number>
-              options={STATE_OPTIONS}
+              options={stateOptions}
               value={stateId}
               onChange={(val) => {
                 setStateId(typeof val === 'number' ? val : null);
@@ -143,7 +156,7 @@ export function AddCityModal({
             ) : (
               <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
                 No unassigned city_admin.{' '}
-                <Link href="/super-admin/users" className="font-medium text-primary hover:underline">
+                <Link href="/super-admin/users/city-admins" className="font-medium text-primary hover:underline">
                   Create one first
                 </Link>
                 .
@@ -179,7 +192,9 @@ export function AddCityModal({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit">Create City</Button>
+            <Button type="submit" disabled={submitting}>
+              {submitting ? 'Saving...' : 'Create City'}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -190,7 +205,10 @@ export function AddCityModal({
 interface EditCityModalProps {
   city: CityRecord | null;
   onOpenChange: (open: boolean) => void;
-  onSubmit: (cityId: number, input: { name: string }) => { ok: boolean; error?: string };
+  onSubmit: (
+    cityId: number,
+    input: { name: string },
+  ) => { ok: boolean; error?: string } | Promise<{ ok: boolean; error?: string }>;
 }
 
 export function EditCityModal({ city, onOpenChange, onSubmit }: EditCityModalProps) {
@@ -204,10 +222,10 @@ export function EditCityModal({ city, onOpenChange, onSubmit }: EditCityModalPro
     }
   }, [city]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!city) return;
-    const res = onSubmit(city.id, { name });
+    const res = await onSubmit(city.id, { name });
     if (!res.ok) {
       setError(res.error ?? 'Failed to update city.');
       return;
@@ -382,7 +400,10 @@ interface AssignAdminModalProps {
   currentAdmin: CityAdminUser | null;
   unassignedAdmins: CityAdminUser[];
   onOpenChange: (open: boolean) => void;
-  onAssign: (cityId: number, adminId: number) => { ok: boolean; error?: string };
+  onAssign: (
+    cityId: number,
+    adminId: number,
+  ) => { ok: boolean; error?: string } | Promise<{ ok: boolean; error?: string }>;
 }
 
 export function AssignAdminModal({
@@ -411,13 +432,13 @@ export function AssignAdminModal({
     [unassignedAdmins],
   );
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!city || !selectedAdminId) {
       setError('Please select a city admin.');
       return;
     }
-    const res = onAssign(city.id, selectedAdminId);
+    const res = await onAssign(city.id, selectedAdminId);
     if (!res.ok) {
       setError(res.error ?? 'Failed to assign admin.');
       return;
@@ -463,7 +484,7 @@ export function AssignAdminModal({
             ) : (
               <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
                 No unassigned city_admin.{' '}
-                <Link href="/super-admin/users" className="font-medium text-primary hover:underline">
+                <Link href="/super-admin/users/city-admins" className="font-medium text-primary hover:underline">
                   Create one first
                 </Link>
                 .

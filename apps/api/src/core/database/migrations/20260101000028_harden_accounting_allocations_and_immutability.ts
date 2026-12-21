@@ -101,10 +101,15 @@ export async function up(knex: Knex): Promise<void> {
     -- 3. Bug 2: Complete clawback recovery balance & duplicate prevention
     -- =========================================================================
     ALTER TABLE commission_clawbacks
+      ADD COLUMN IF NOT EXISTS clawback_amount DECIMAL(15,2) NOT NULL DEFAULT 0,
       ADD COLUMN IF NOT EXISTS recovered_amount DECIMAL(15,2) NOT NULL DEFAULT 0,
       ADD COLUMN IF NOT EXISTS outstanding_amount DECIMAL(15,2) NOT NULL DEFAULT 0,
       ADD COLUMN IF NOT EXISTS refund_ratio DECIMAL(10,6) NOT NULL DEFAULT 1,
       ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(160);
+
+    UPDATE commission_clawbacks
+      SET clawback_amount = amount
+      WHERE clawback_amount = 0 AND amount > 0;
 
     UPDATE commission_clawbacks
       SET outstanding_amount = clawback_amount - recovered_amount

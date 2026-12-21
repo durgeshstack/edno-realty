@@ -19,9 +19,14 @@ export function ProjectBuilderCommissionCard({
 }: ProjectBuilderCommissionCardProps): React.JSX.Element {
   const builderCommissions = useCommissionRulesStore((s) => s.builderCommissions);
   const projectOverrides = useCommissionRulesStore((s) => s.projectOverrides);
-  const updateProjectBuilderCommission = useCommissionRulesStore(
-    (s) => s.updateProjectBuilderCommission,
+  const loadCommissionRules = useCommissionRulesStore((s) => s.loadCommissionRules);
+  const updateProjectBuilderCommissionAsync = useCommissionRulesStore(
+    (s) => s.updateProjectBuilderCommissionAsync,
   );
+
+  React.useEffect(() => {
+    void loadCommissionRules(true);
+  }, [loadCommissionRules]);
 
   const builderCfg = builderCommissions.find((b) => b.builder_id === builderId);
   const override = projectOverrides.find((p) => p.project_id === projectId);
@@ -38,10 +43,10 @@ export function ProjectBuilderCommissionCard({
   const defaultPct = builderCfg?.default_commission_percent ?? 0;
   const effectivePct = override.builder_commission_percent ?? defaultPct;
 
-  function handleSave(): void {
+  async function handleSave(): Promise<void> {
     const raw = draft.trim();
     const val = raw === '' ? null : Number(raw);
-    const res = updateProjectBuilderCommission(projectId, val);
+    const res = await updateProjectBuilderCommissionAsync(projectId, val);
     setMessage(
       res.ok
         ? {

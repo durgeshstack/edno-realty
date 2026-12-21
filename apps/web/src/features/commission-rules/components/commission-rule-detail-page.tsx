@@ -48,9 +48,14 @@ export function CommissionRuleDetailPage({
   const builderCommissions = useCommissionRulesStore((s) => s.builderCommissions);
   const projectOverrides = useCommissionRulesStore((s) => s.projectOverrides);
   const auditLogs = useCommissionRulesStore((s) => s.auditLogs);
-  const cloneRule = useCommissionRulesStore((s) => s.cloneRule);
-  const deactivateRule = useCommissionRulesStore((s) => s.deactivateRule);
-  const toggleRuleStatus = useCommissionRulesStore((s) => s.toggleRuleStatus);
+  const loadCommissionRules = useCommissionRulesStore((s) => s.loadCommissionRules);
+  const cloneRuleAsync = useCommissionRulesStore((s) => s.cloneRuleAsync);
+  const deactivateRuleAsync = useCommissionRulesStore((s) => s.deactivateRuleAsync);
+  const toggleRuleStatusAsync = useCommissionRulesStore((s) => s.toggleRuleStatusAsync);
+
+  React.useEffect(() => {
+    void loadCommissionRules(true);
+  }, [loadCommissionRules]);
 
   const rule = React.useMemo(
     () => (ruleId !== null ? rules.find((r) => r.id === ruleId) ?? null : null),
@@ -139,12 +144,13 @@ export function CommissionRuleDetailPage({
                   <Button
                     size="sm"
                     onClick={() => {
-                      const res = toggleRuleStatus(rule.id);
-                      setNotice(
-                        res.ok
-                          ? { type: 'ok', text: 'Rule reactivated.' }
-                          : { type: 'error', text: res.error ?? 'Could not reactivate.' },
-                      );
+                      void toggleRuleStatusAsync(rule.id).then((res) => {
+                        setNotice(
+                          res.ok
+                            ? { type: 'ok', text: 'Rule reactivated.' }
+                            : { type: 'error', text: res.error ?? 'Could not reactivate.' },
+                        );
+                      });
                     }}
                   >
                     <Power className="mr-1.5 h-4 w-4" /> Reactivate
@@ -337,8 +343,8 @@ export function CommissionRuleDetailPage({
         rule={rule}
         open={cloneOpen}
         onOpenChange={setCloneOpen}
-        onConfirm={(input) => {
-          const res = cloneRule(rule.id, input);
+        onConfirm={async (input) => {
+          const res = await cloneRuleAsync(rule.id, input);
           if (res.ok) setNotice({ type: 'ok', text: 'Rule cloned successfully.' });
           return res;
         }}
@@ -349,8 +355,10 @@ export function CommissionRuleDetailPage({
         open={deactivateOpen}
         onOpenChange={setDeactivateOpen}
         onConfirm={(reason) => {
-          deactivateRule(rule.id, reason);
-          setNotice({ type: 'ok', text: 'Rule deactivated.' });
+          void deactivateRuleAsync(rule.id, reason).then((res) => {
+            if (res.ok) setNotice({ type: 'ok', text: 'Rule deactivated.' });
+            else setNotice({ type: 'error', text: res.error ?? 'Failed to deactivate rule.' });
+          });
         }}
       />
     </PageContainer>

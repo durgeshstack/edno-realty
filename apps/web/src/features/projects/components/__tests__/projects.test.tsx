@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { validateProjectReason } from '../../data/mock-projects-data';
 import { useProjectsStore } from '../../stores/projects-store';
+import { INITIAL_PROJECTS, INITIAL_PROJECT_HISTORY } from './fixtures';
 import { ProjectDetailPage } from '../project-detail-page';
 import { ProjectsListPage } from '../projects-list-page';
 import { ProjectsPendingQueuePage } from '../projects-pending-queue-page';
@@ -24,7 +25,10 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-  useProjectsStore.getState().resetDemoData();
+  useProjectsStore.setState({
+    projects: INITIAL_PROJECTS,
+    history: INITIAL_PROJECT_HISTORY,
+  });
   mockPush.mockClear();
 });
 

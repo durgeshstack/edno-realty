@@ -18,7 +18,7 @@ import { Card } from '@/components/ui/card';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
-import { getCascadedProjects } from '../data/mock-dashboard-data';
+import { getCascadedProjects } from '../utils/dashboard-utils';
 import type { DashboardFilterOptions, DashboardFiltersState, DateRangePreset } from '../types';
 import { ExportMenu, type ExportFormat, type ExportScope } from './export-menu';
 
@@ -105,8 +105,8 @@ export function DashboardFilters({
   }, [filters.from, filters.to, filters.preset]);
 
   const cascadedProjects = React.useMemo(
-    () => getCascadedProjects(filters.city, filters.builder),
-    [filters.city, filters.builder],
+    () => getCascadedProjects(options.projects, filters.city, filters.builder),
+    [options.projects, filters.city, filters.builder],
   );
 
   const activeFilterCount =
@@ -159,7 +159,7 @@ export function DashboardFilters({
     [options.projects],
   );
   const sourceLabelMap = React.useMemo(
-    () => new Map(options.sources.map((s) => [s.value, s.label])),
+    () => new Map<string, string>(options.sources.map((s) => [s.value, s.label])),
     [options.sources],
   );
 

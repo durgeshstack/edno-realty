@@ -25,9 +25,14 @@ const SMS_PROVIDER_OPTIONS: DropdownOption<string>[] = [
 
 export function IntegrationsPage(): React.JSX.Element {
   const values = useSettingsStore((s) => s.values);
-  const saveCategory = useSettingsStore((s) => s.saveCategory);
+  const loadSettings = useSettingsStore((s) => s.loadSettings);
+  const saveCategoryAsync = useSettingsStore((s) => s.saveCategoryAsync);
   const testStatus = useSettingsStore((s) => s.testStatus);
   const testConnection = useSettingsStore((s) => s.testConnection);
+
+  React.useEffect(() => {
+    void loadSettings(true);
+  }, [loadSettings]);
 
   const [emailProvider, setEmailProvider] = React.useState(
     String(values['integrations.email_provider'] ?? 'smtp'),
@@ -56,8 +61,9 @@ export function IntegrationsPage(): React.JSX.Element {
   const [testMobile, setTestMobile] = React.useState('9876543210');
   const [notice, setNotice] = React.useState<{ ok: boolean; text: string } | null>(null);
 
-  function handleSave(): void {
-    const res = saveCategory(
+  async function handleSave(): Promise<void> {
+    const res = await saveCategoryAsync(
+      'integrations',
       {
         'integrations.email_provider': emailProvider,
         'integrations.smtp_host': smtpHost,

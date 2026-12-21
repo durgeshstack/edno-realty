@@ -11,9 +11,9 @@ import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { encodeRouteId } from '@/lib/url-id';
+import { useBuildersStore } from '@/features/builders/stores/builders-store';
+import { useCitiesStore } from '@/features/cities/stores/cities-store';
 import {
-  PROJECT_BUILDERS_CATALOG,
-  PROJECT_CITIES_CATALOG,
   formatISTDateTime,
   formatRelativeTime,
 } from '../data/mock-projects-data';
@@ -27,16 +27,6 @@ const TYPE_OPTIONS: DropdownOption<string>[] = [
   { value: 'commercial', label: 'Commercial' },
 ];
 
-const CITY_OPTIONS: DropdownOption<string>[] = [
-  { value: 'all', label: 'All Cities' },
-  ...PROJECT_CITIES_CATALOG.map((c) => ({ value: String(c.id), label: `${c.name} (${c.state_code})` })),
-];
-
-const BUILDER_OPTIONS: DropdownOption<string>[] = [
-  { value: 'all', label: 'All Builders' },
-  ...PROJECT_BUILDERS_CATALOG.map((b) => ({ value: String(b.id), label: b.name })),
-];
-
 interface ProjectsPendingQueuePageProps {
   roleScope: 'super_admin' | 'city_admin';
   scopedCityId?: number;
@@ -47,6 +37,37 @@ export function ProjectsPendingQueuePage({
   scopedCityId = 1,
 }: ProjectsPendingQueuePageProps): React.JSX.Element {
   const projects = useProjectsStore((s) => s.projects);
+  const loadProjects = useProjectsStore((s) => s.loadProjects);
+  const cities = useCitiesStore((s) => s.cities);
+  const loadCities = useCitiesStore((s) => s.loadCities);
+  const builders = useBuildersStore((s) => s.builders);
+  const loadBuilders = useBuildersStore((s) => s.loadBuilders);
+
+  React.useEffect(() => {
+    void loadProjects(true);
+    void loadCities(true);
+    void loadBuilders(true);
+  }, [loadProjects, loadCities, loadBuilders]);
+
+  const cityOptions = React.useMemo<DropdownOption<string>[]>(() => {
+    const map = new Map<number, string>();
+    for (const c of cities) map.set(c.id, `${c.name} (${c.state.code})`);
+    for (const p of projects) map.set(p.city.id, `${p.city.name} (${p.city.state_code})`);
+    return [
+      { value: 'all', label: 'All Cities' },
+      ...Array.from(map.entries()).map(([id, label]) => ({ value: String(id), label })),
+    ];
+  }, [cities, projects]);
+
+  const builderOptions = React.useMemo<DropdownOption<string>[]>(() => {
+    const map = new Map<number, string>();
+    for (const b of builders) map.set(b.id, b.name);
+    for (const p of projects) map.set(p.builder.id, p.builder.name);
+    return [
+      { value: 'all', label: 'All Builders' },
+      ...Array.from(map.entries()).map(([id, label]) => ({ value: String(id), label })),
+    ];
+  }, [builders, projects]);
 
   const [search, setSearch] = React.useState('');
   const [cityFilter, setCityFilter] = React.useState('all');
@@ -215,7 +236,7 @@ export function ProjectsPendingQueuePage({
           {roleScope === 'super_admin' ? (
             <div className="w-44">
               <StaticDropdown<string>
-                options={CITY_OPTIONS}
+                options={cityOptions}
                 value={cityFilter}
                 onChange={(val) => setCityFilter((val as string) ?? 'all')}
                 placeholder="City"
@@ -224,7 +245,7 @@ export function ProjectsPendingQueuePage({
           ) : null}
           <div className="w-44">
             <StaticDropdown<string>
-              options={BUILDER_OPTIONS}
+              options={builderOptions}
               value={builderFilter}
               onChange={(val) => setBuilderFilter((val as string) ?? 'all')}
               placeholder="Builder"

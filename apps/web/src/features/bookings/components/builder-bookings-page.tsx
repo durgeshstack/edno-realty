@@ -22,8 +22,13 @@ import { BookingStatusBadge } from './booking-modals';
 
 export function BuilderBookingsPage(): React.JSX.Element {
   const bookings = useBookingsStore((s) => s.bookings);
-  const builderConfirm = useBookingsStore((s) => s.builderConfirm);
-  const builderReject = useBookingsStore((s) => s.builderReject);
+  const loadBookings = useBookingsStore((s) => s.loadBookings);
+  const builderConfirmAsync = useBookingsStore((s) => s.builderConfirmAsync);
+  const rejectAsync = useBookingsStore((s) => s.rejectAsync);
+
+  React.useEffect(() => {
+    void loadBookings(true);
+  }, [loadBookings]);
 
   const [confirmTarget, setConfirmTarget] = React.useState<BookingRecord | null>(null);
   const [confirmNotes, setConfirmNotes] = React.useState('');
@@ -162,9 +167,11 @@ export function BuilderBookingsPage(): React.JSX.Element {
             <Button
               onClick={() => {
                 if (!confirmTarget) return;
-                builderConfirm(confirmTarget.id, confirmNotes);
-                setNotice(`Confirmed ${confirmTarget.booking_code}. Sent to CRM for final verification.`);
-                setConfirmTarget(null);
+                void builderConfirmAsync(confirmTarget.id, confirmNotes).then((res) => {
+                  if (res.ok) setNotice(`Confirmed ${confirmTarget.booking_code}. Sent to CRM for final verification.`);
+                  else setNotice(res.error ?? 'Failed to confirm booking.');
+                  setConfirmTarget(null);
+                });
               }}
             >
               Confirm Booking
@@ -198,9 +205,11 @@ export function BuilderBookingsPage(): React.JSX.Element {
               variant="destructive"
               onClick={() => {
                 if (!rejectTarget) return;
-                builderReject(rejectTarget.id, rejectReason);
-                setNotice(`Rejected ${rejectTarget.booking_code}. Unit released.`);
-                setRejectTarget(null);
+                void rejectAsync(rejectTarget.id, rejectReason || 'Rejected by builder').then((res) => {
+                  if (res.ok) setNotice(`Rejected ${rejectTarget.booking_code}. Unit released.`);
+                  else setNotice(res.error ?? 'Failed to reject booking.');
+                  setRejectTarget(null);
+                });
               }}
             >
               Reject

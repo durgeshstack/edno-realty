@@ -51,12 +51,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { encodeRouteId } from '@/lib/url-id';
 import { cn } from '@/lib/utils';
+import { useBuildersStore } from '@/features/builders/stores/builders-store';
+import { useCitiesStore } from '@/features/cities/stores/cities-store';
+import { usePartnersStore } from '@/features/partners/stores/partners-store';
+import { useProjectsStore } from '@/features/projects/stores/projects-store';
 import {
-  REPORT_BUILDER_OPTIONS,
-  REPORT_CITY_OPTIONS,
   REPORT_EMPLOYEE_OPTIONS,
-  REPORT_PARTNER_OPTIONS,
-  REPORT_PROJECT_OPTIONS,
   REPORT_SOURCE_OPTIONS,
   buildReportDataPayload,
   getDefaultReportFilters,
@@ -116,12 +116,46 @@ export function ReportViewPage({ reportSlug }: { reportSlug: string }): React.JS
   const searchParams = useSearchParams();
   const activePersona = useReportsStore((s) => s.activePersona);
   const savedFilters = useReportsStore((s) => s.savedFilters);
-  const saveFilterPreset = useReportsStore((s) => s.saveFilterPreset);
-  const setDefaultFilterPreset = useReportsStore((s) => s.setDefaultFilterPreset);
-  const deleteFilterPreset = useReportsStore((s) => s.deleteFilterPreset);
-  const logExport = useReportsStore((s) => s.logExport);
+  const loadReportsState = useReportsStore((s) => s.loadReportsState);
+  const saveFilterPresetAsync = useReportsStore((s) => s.saveFilterPresetAsync);
+  const setDefaultFilterPresetAsync = useReportsStore((s) => s.setDefaultFilterPresetAsync);
+  const deleteFilterPresetAsync = useReportsStore((s) => s.deleteFilterPresetAsync);
+  const logExportAsync = useReportsStore((s) => s.logExportAsync);
   const cacheVersion = useReportsStore((s) => s.cacheVersion);
   const bustCache = useReportsStore((s) => s.bustCache);
+  const cities = useCitiesStore((s) => s.cities);
+  const loadCities = useCitiesStore((s) => s.loadCities);
+  const builders = useBuildersStore((s) => s.builders);
+  const loadBuilders = useBuildersStore((s) => s.loadBuilders);
+  const projects = useProjectsStore((s) => s.projects);
+  const loadProjects = useProjectsStore((s) => s.loadProjects);
+  const partners = usePartnersStore((s) => s.partners);
+  const loadPartners = usePartnersStore((s) => s.loadPartners);
+
+  React.useEffect(() => {
+    void loadReportsState(true);
+    void loadCities(true);
+    void loadBuilders(true);
+    void loadProjects(true);
+    void loadPartners(true);
+  }, [loadReportsState, loadCities, loadBuilders, loadProjects, loadPartners]);
+
+  const cityOptions = React.useMemo<DropdownOption<string>[]>(
+    () => cities.map((c) => ({ value: String(c.id), label: `${c.name} (${c.state.code})` })),
+    [cities],
+  );
+  const builderOptions = React.useMemo<DropdownOption<string>[]>(
+    () => builders.map((b) => ({ value: String(b.id), label: b.name })),
+    [builders],
+  );
+  const projectOptions = React.useMemo<DropdownOption<string>[]>(
+    () => projects.map((p) => ({ value: String(p.id), label: p.name })),
+    [projects],
+  );
+  const partnerOptions = React.useMemo<DropdownOption<string>[]>(
+    () => partners.map((p) => ({ value: String(p.id), label: p.name })),
+    [partners],
+  );
 
   const reportDef = React.useMemo(() => getReportBySlug(reportSlug), [reportSlug]);
 
@@ -250,25 +284,23 @@ export function ReportViewPage({ reportSlug }: { reportSlug: string }): React.JS
       });
       return;
     }
-    const today = '2026-12-21';
-    const logged = logExport({
+    void logExportAsync({
       report_code: reportDef.code,
-      report_name: reportDef.name,
       export_format: format,
       filters,
       row_count: payload.export_estimated_rows,
       file_size_bytes: 0,
-      export_date: today,
-    });
-    if (!logged.ok) {
-      setNotice({ ok: false, text: logged.error ?? 'Export failed.' });
-      return;
-    }
-    triggerDownload(payload, filters, format, logged.fileName!);
-    setPendingExport(null);
-    setNotice({
-      ok: true,
-      text: `Exported ${logged.fileName} (${payload.export_estimated_rows.toLocaleString('en-IN')} rows) and logged to Export History.`,
+    }).then((logged) => {
+      if (!logged.ok) {
+        setNotice({ ok: false, text: logged.error ?? 'Export failed.' });
+        return;
+      }
+      triggerDownload(payload, filters, format, logged.fileName!);
+      setPendingExport(null);
+      setNotice({
+        ok: true,
+        text: `Exported ${logged.fileName} (${payload.export_estimated_rows.toLocaleString('en-IN')} rows) and logged to Export History.`,
+      });
     });
   }
 
@@ -499,7 +531,7 @@ export function ReportViewPage({ reportSlug }: { reportSlug: string }): React.JS
             <div className="space-y-1">
               <Label className="text-xs">City</Label>
               <StaticDropdown<string>
-                options={[{ value: 'all', label: 'All Cities' }, ...REPORT_CITY_OPTIONS]}
+                options={[{ value: 'all', label: 'All Cities' }, ...cityOptions]}
                 value={filters.city_id ? String(filters.city_id) : 'all'}
                 onChange={(v) =>
                   setFilters((f) => ({
@@ -515,7 +547,7 @@ export function ReportViewPage({ reportSlug }: { reportSlug: string }): React.JS
             <div className="space-y-1">
               <Label className="text-xs">Builder</Label>
               <StaticDropdown<string>
-                options={[{ value: 'all', label: 'All Builders' }, ...REPORT_BUILDER_OPTIONS]}
+                options={[{ value: 'all', label: 'All Builders' }, ...builderOptions]}
                 value={filters.builder_id ? String(filters.builder_id) : 'all'}
                 onChange={(v) =>
                   setFilters((f) => ({
@@ -531,7 +563,7 @@ export function ReportViewPage({ reportSlug }: { reportSlug: string }): React.JS
             <div className="space-y-1">
               <Label className="text-xs">Project</Label>
               <StaticDropdown<string>
-                options={[{ value: 'all', label: 'All Projects' }, ...REPORT_PROJECT_OPTIONS]}
+                options={[{ value: 'all', label: 'All Projects' }, ...projectOptions]}
                 value={filters.project_id ? String(filters.project_id) : 'all'}
                 onChange={(v) =>
                   setFilters((f) => ({
@@ -547,7 +579,7 @@ export function ReportViewPage({ reportSlug }: { reportSlug: string }): React.JS
             <div className="space-y-1">
               <Label className="text-xs">Partner</Label>
               <StaticDropdown<string>
-                options={[{ value: 'all', label: 'All Partners' }, ...REPORT_PARTNER_OPTIONS]}
+                options={[{ value: 'all', label: 'All Partners' }, ...partnerOptions]}
                 value={filters.partner_id ? String(filters.partner_id) : 'all'}
                 onChange={(v) =>
                   setFilters((f) => ({
@@ -627,7 +659,7 @@ export function ReportViewPage({ reportSlug }: { reportSlug: string }): React.JS
         {reportDef.filters.includes('cities') ? (
           <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
             <span className="text-xs font-medium text-muted-foreground">Compare Cities (2–5):</span>
-            {REPORT_CITY_OPTIONS.map((opt) => {
+            {cityOptions.map((opt) => {
               const id = Number(opt.value);
               const selected = filters.cities.includes(id);
               return (
@@ -727,8 +759,13 @@ export function ReportViewPage({ reportSlug }: { reportSlug: string }): React.JS
                       className="h-6 w-6"
                       aria-label={`Set ${sf.filter_name} as default`}
                       onClick={() => {
-                        setDefaultFilterPreset(sf.id);
-                        setNotice({ ok: true, text: `"${sf.filter_name}" set as default.` });
+                        void setDefaultFilterPresetAsync(sf.id).then((res) => {
+                          setNotice(
+                            res.ok
+                              ? { ok: true, text: `"${sf.filter_name}" set as default.` }
+                              : { ok: false, text: res.error ?? 'Failed to update default.' },
+                          );
+                        });
                       }}
                     >
                       <Star className="h-3 w-3" />
@@ -739,8 +776,13 @@ export function ReportViewPage({ reportSlug }: { reportSlug: string }): React.JS
                       className="h-6 w-6 text-destructive"
                       aria-label={`Delete ${sf.filter_name}`}
                       onClick={() => {
-                        deleteFilterPreset(sf.id);
-                        setNotice({ ok: true, text: `Deleted preset "${sf.filter_name}".` });
+                        void deleteFilterPresetAsync(sf.id).then((res) => {
+                          setNotice(
+                            res.ok
+                              ? { ok: true, text: `Deleted preset "${sf.filter_name}".` }
+                              : { ok: false, text: res.error ?? 'Failed to delete preset.' },
+                          );
+                        });
                       }}
                     >
                       <Trash2 className="h-3 w-3" />
@@ -813,18 +855,19 @@ export function ReportViewPage({ reportSlug }: { reportSlug: string }): React.JS
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              const res = saveFilterPreset({
+              void saveFilterPresetAsync({
                 report_code: reportDef.code,
                 filter_name: filterName,
                 filter_config: filters,
                 is_default: isDefault,
+              }).then((res) => {
+                if (res.ok) {
+                  setNotice({ ok: true, text: `Filter "${filterName}" saved.` });
+                  setSaveOpen(false);
+                } else {
+                  setNotice({ ok: false, text: res.error ?? 'Failed to save filter.' });
+                }
               });
-              if (res.ok) {
-                setNotice({ ok: true, text: `Filter "${filterName}" saved.` });
-                setSaveOpen(false);
-              } else {
-                setNotice({ ok: false, text: res.error ?? 'Failed to save filter.' });
-              }
             }}
             className="space-y-4"
           >

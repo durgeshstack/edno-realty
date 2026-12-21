@@ -30,8 +30,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { encodeRouteId } from '@/lib/url-id';
+import { useProjectsStore } from '@/features/projects/stores/projects-store';
 import {
-  COMMISSION_PROJECTS_CATALOG,
   formatISTDate,
   getBaseTypeLabel,
   getRuleDisplayStatus,
@@ -46,11 +46,6 @@ import {
 } from './commission-rule-badges';
 import { CloneRuleModal, DeactivateRuleModal } from './commission-rule-modals';
 import { CommissionSimulatorModal } from './commission-simulator-panel';
-
-const PROJECT_OPTIONS: DropdownOption<string>[] = [
-  { value: 'all', label: 'All Projects' },
-  ...COMMISSION_PROJECTS_CATALOG.map((p) => ({ value: String(p.id), label: p.name })),
-];
 
 const CATEGORY_OPTIONS: DropdownOption<string>[] = [
   { value: 'all', label: 'All Categories' },
@@ -80,9 +75,27 @@ export function CommissionRulesListPage({
   viewOnly = false,
 }: CommissionRulesListPageProps): React.JSX.Element {
   const rules = useCommissionRulesStore((s) => s.rules);
-  const toggleRuleStatus = useCommissionRulesStore((s) => s.toggleRuleStatus);
-  const deactivateRule = useCommissionRulesStore((s) => s.deactivateRule);
-  const cloneRule = useCommissionRulesStore((s) => s.cloneRule);
+  const loadCommissionRules = useCommissionRulesStore((s) => s.loadCommissionRules);
+  const toggleRuleStatusAsync = useCommissionRulesStore((s) => s.toggleRuleStatusAsync);
+  const deactivateRuleAsync = useCommissionRulesStore((s) => s.deactivateRuleAsync);
+  const cloneRuleAsync = useCommissionRulesStore((s) => s.cloneRuleAsync);
+  const projects = useProjectsStore((s) => s.projects);
+  const loadProjects = useProjectsStore((s) => s.loadProjects);
+
+  React.useEffect(() => {
+    void loadCommissionRules(true);
+    void loadProjects(true);
+  }, [loadCommissionRules, loadProjects]);
+
+  const projectOptions = React.useMemo<DropdownOption<string>[]>(() => {
+    const map = new Map<number, string>();
+    for (const p of projects) map.set(p.id, p.name);
+    for (const r of rules) map.set(r.project.id, r.project.name);
+    return [
+      { value: 'all', label: 'All Projects' },
+      ...Array.from(map.entries()).map(([id, name]) => ({ value: String(id), label: name })),
+    ];
+  }, [projects, rules]);
 
   const [search, setSearch] = React.useState('');
   const [projectFilter, setProjectFilter] = React.useState('all');
@@ -253,12 +266,13 @@ export function CommissionRulesListPage({
                   ) : (
                     <DropdownMenuItem
                       onClick={() => {
-                        const res = toggleRuleStatus(row.id);
-                        if (res.ok) {
-                          showNotice('ok', `${row.rule_code} reactivated.`);
-                        } else {
-                          showNotice('error', res.error ?? 'Could not reactivate.');
-                        }
+                        void toggleRuleStatusAsync(row.id).then((res) => {
+                          if (res.ok) {
+                            showNotice('ok', `${row.rule_code} reactivated.`);
+                          } else {
+                            showNotice('error', res.error ?? 'Could not reactivate.');
+                          }
+                        });
                       }}
                     >
                       <Power className="mr-2 h-4 w-4" /> Reactivate
@@ -335,7 +349,7 @@ export function CommissionRulesListPage({
           </div>
           <div className="w-44">
             <StaticDropdown<string>
-              options={PROJECT_OPTIONS}
+              options={projectOptions}
               value={projectFilter}
               onChange={(v) => setProjectFilter((v as string) ?? 'all')}
             />
@@ -392,9 +406,9 @@ export function CommissionRulesListPage({
         rule={cloneTarget}
         open={Boolean(cloneTarget)}
         onOpenChange={(o) => !o && setCloneTarget(null)}
-        onConfirm={(input) => {
+        onConfirm={async (input) => {
           if (!cloneTarget) return { ok: false };
-          const res = cloneRule(cloneTarget.id, input);
+          const res = await cloneRuleAsync(cloneTarget.id, input);
           if (res.ok) showNotice('ok', 'Rule cloned with new effective dates.');
           return res;
         }}
@@ -406,8 +420,10 @@ export function CommissionRulesListPage({
         onOpenChange={(o) => !o && setDeactivateTarget(null)}
         onConfirm={(reason) => {
           if (!deactivateTarget) return;
-          deactivateRule(deactivateTarget.id, reason);
-          showNotice('ok', `${deactivateTarget.rule_code} deactivated.`);
+          void deactivateRuleAsync(deactivateTarget.id, reason).then((res) => {
+            if (res.ok) showNotice('ok', `${deactivateTarget.rule_code} deactivated.`);
+            else showNotice('error', res.error ?? 'Failed to deactivate rule.');
+          });
         }}
       />
     </PageContainer>

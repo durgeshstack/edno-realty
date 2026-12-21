@@ -6,6 +6,7 @@ import {
   calculatePermissionDiff,
 } from '../../data/permission-catalog';
 import { useRolesStore } from '../../stores/roles-store';
+import { INITIAL_ROLES, INITIAL_ROLE_AUDIT_LOGS } from './fixtures';
 import { RoleDetailPage } from '../role-detail-page';
 import { RolesListPage } from '../roles-list-page';
 
@@ -37,7 +38,10 @@ describe('Roles & Permissions (RESPONSIBILITY-04)', () => {
     pushMock.mockClear();
     replaceMock.mockClear();
     currentSearchParams = new URLSearchParams();
-    useRolesStore.getState().resetDemoData();
+    useRolesStore.setState({
+      roles: INITIAL_ROLES,
+      auditLogs: INITIAL_ROLE_AUDIT_LOGS,
+    });
   });
 
   it('seeds all 19 curated permission modules (83 permissions)', () => {

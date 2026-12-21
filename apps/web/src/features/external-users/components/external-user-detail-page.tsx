@@ -32,9 +32,14 @@ interface ExternalUserDetailPageProps {
 export function ExternalUserDetailPage({ userId }: ExternalUserDetailPageProps) {
   const records = useExternalUsersStore((s) => s.records);
   const auditLogs = useExternalUsersStore((s) => s.auditLogs);
-  const updateExternalUser = useExternalUsersStore((s) => s.updateExternalUser);
-  const resendInvite = useExternalUsersStore((s) => s.resendInvite);
-  const forceLogout = useExternalUsersStore((s) => s.forceLogout);
+  const loadExternalUsers = useExternalUsersStore((s) => s.loadExternalUsers);
+  const updateExternalUserAsync = useExternalUsersStore((s) => s.updateExternalUserAsync);
+  const resendInviteAsync = useExternalUsersStore((s) => s.resendInviteAsync);
+  const forceLogoutAsync = useExternalUsersStore((s) => s.forceLogoutAsync);
+
+  React.useEffect(() => {
+    void loadExternalUsers(true);
+  }, [loadExternalUsers]);
 
   const [editOpen, setEditOpen] = React.useState(false);
   const [notice, setNotice] = React.useState<string | null>(null);
@@ -195,8 +200,10 @@ export function ExternalUserDetailPage({ userId }: ExternalUserDetailPageProps) 
                   size="sm"
                   variant="outline"
                   onClick={() => {
-                    const res = resendInvite(record.id);
-                    if (res.ok) showNotice(`Invite resent to ${record.email}`);
+                    void resendInviteAsync(record.id).then((res) => {
+                      if (res.ok) showNotice(`Invite resent to ${record.email}`);
+                      else showNotice(res.error ?? 'Could not resend invite');
+                    });
                   }}
                 >
                   Resend Invite
@@ -248,8 +255,10 @@ export function ExternalUserDetailPage({ userId }: ExternalUserDetailPageProps) 
                   variant="destructive"
                   className="gap-1.5"
                   onClick={() => {
-                    const res = forceLogout(record.id);
-                    if (res.ok) showNotice(`Revoked ${res.sessionsRevoked ?? 0} session(s)`);
+                    void forceLogoutAsync(record.id).then((res) => {
+                      if (res.ok) showNotice(`Revoked ${res.sessionsRevoked ?? 0} session(s)`);
+                      else showNotice(res.error ?? 'Could not revoke sessions');
+                    });
                   }}
                 >
                   <LogOut className="h-3.5 w-3.5" />
@@ -307,8 +316,8 @@ export function ExternalUserDetailPage({ userId }: ExternalUserDetailPageProps) 
       <EditExternalUserModal
         record={editOpen ? record : null}
         onOpenChange={setEditOpen}
-        onSubmit={(id, input) => {
-          const res = updateExternalUser(id, input);
+        onSubmit={async (id, input) => {
+          const res = await updateExternalUserAsync(id, input);
           if (res.ok) showNotice('User updated');
           return res;
         }}

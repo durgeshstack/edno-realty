@@ -36,7 +36,8 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import { encodeRouteId } from '@/lib/url-id';
-import { ACTIVE_CITIES_LIST, formatBuilderType } from '../data/mock-builders-data';
+import { useCitiesStore } from '@/features/cities/stores/cities-store';
+import { formatBuilderType } from '../data/mock-builders-data';
 import { useBuildersStore } from '../stores/builders-store';
 import type { BuilderDeleteBlockDetails, BuilderRecord, BuilderStatus } from '../types';
 import {
@@ -44,6 +45,7 @@ import {
   AddBuilderModal,
   DeleteBuilderBlockedModal,
   EditBuilderModal,
+  mergeBuilderCities,
 } from './builder-modals';
 
 const TYPE_FILTER_OPTIONS: DropdownOption<string>[] = [
@@ -51,11 +53,6 @@ const TYPE_FILTER_OPTIONS: DropdownOption<string>[] = [
   { value: 'regional', label: 'Regional' },
   { value: 'local', label: 'Local' },
 ];
-
-const CITY_FILTER_OPTIONS: DropdownOption<string>[] = ACTIVE_CITIES_LIST.map((c) => ({
-  value: String(c.id),
-  label: `${c.name} (${c.state_code})`,
-}));
 
 const STATUS_FILTER_OPTIONS: DropdownOption<string>[] = [
   { value: 'active', label: 'Active' },
@@ -87,14 +84,30 @@ export function BuildersListPage() {
   const searchParams = useSearchParams();
 
   const builders = useBuildersStore((s) => s.builders);
-  const createBuilder = useBuildersStore((s) => s.createBuilder);
-  const updateBuilder = useBuildersStore((s) => s.updateBuilder);
-  const changeStatus = useBuildersStore((s) => s.changeStatus);
-  const softDelete = useBuildersStore((s) => s.softDelete);
-  const restore = useBuildersStore((s) => s.restore);
-  const addCities = useBuildersStore((s) => s.addCities);
-  const resendInvite = useBuildersStore((s) => s.resendInvite);
-  const forceLogout = useBuildersStore((s) => s.forceLogout);
+  const isLoading = useBuildersStore((s) => s.isLoading);
+  const loadError = useBuildersStore((s) => s.error);
+  const isUnauthorized = useBuildersStore((s) => s.isUnauthorized);
+  const loadBuilders = useBuildersStore((s) => s.loadBuilders);
+  const createBuilderAsync = useBuildersStore((s) => s.createBuilderAsync);
+  const updateBuilderAsync = useBuildersStore((s) => s.updateBuilderAsync);
+  const changeStatusAsync = useBuildersStore((s) => s.changeStatusAsync);
+  const softDeleteAsync = useBuildersStore((s) => s.softDeleteAsync);
+  const restoreAsync = useBuildersStore((s) => s.restoreAsync);
+  const addCitiesAsync = useBuildersStore((s) => s.addCitiesAsync);
+  const resendInviteAsync = useBuildersStore((s) => s.resendInviteAsync);
+  const forceLogoutAsync = useBuildersStore((s) => s.forceLogoutAsync);
+  const storeCities = useCitiesStore((s) => s.cities);
+  const loadCities = useCitiesStore((s) => s.loadCities);
+
+  React.useEffect(() => {
+    void loadCities(true);
+    void loadBuilders(true);
+  }, [loadCities, loadBuilders]);
+
+  const CITY_FILTER_OPTIONS = React.useMemo<DropdownOption<string>[]>(
+    () => mergeBuilderCities(storeCities).map((c) => ({ value: String(c.value), label: c.label })),
+    [storeCities],
+  );
 
   const search = searchParams.get('search') ?? '';
   const typeFilter = searchParams.get('type');
@@ -298,8 +311,10 @@ export function BuildersListPage() {
               {row.status === 'deleted' ? (
                 <DropdownMenuItem
                   onClick={() => {
-                    const res = restore(row.id);
-                    if (res.ok) showNotice(`${row.name} restored as deactivated`);
+                    void restoreAsync(row.id).then((res) => {
+                      if (res.ok) showNotice(`${row.name} restored`);
+                      else showNotice(res.error ?? 'Failed to restore', 'error');
+                    });
                   }}
                 >
                   <RotateCcw className="mr-2 h-4 w-4" />
@@ -319,8 +334,10 @@ export function BuildersListPage() {
                     <>
                       <DropdownMenuItem
                         onClick={() => {
-                          const res = resendInvite(row.id);
-                          if (res.ok) showNotice(`Invite resent to ${row.login_email}`);
+                          void resendInviteAsync(row.id).then((res) => {
+                            if (res.ok) showNotice(`Invite resent to ${row.login_email}`);
+                            else showNotice(res.error ?? 'Failed to resend invite', 'error');
+                          });
                         }}
                       >
                         <Mail className="mr-2 h-4 w-4" />
@@ -337,10 +354,13 @@ export function BuildersListPage() {
                   {row.status === 'active' ? (
                     <DropdownMenuItem
                       onClick={() => {
-                        const res = forceLogout(row.id);
-                        if (res.ok) {
-                          showNotice(`Force logout: ${res.sessionsRevoked ?? 0} session(s) revoked`);
-                        }
+                        void forceLogoutAsync(row.id).then((res) => {
+                          if (res.ok) {
+                            showNotice(`Force logout: ${res.sessionsRevoked ?? 0} session(s) revoked`);
+                          } else {
+                            showNotice(res.error ?? 'Failed to revoke sessions', 'error');
+                          }
+                        });
                       }}
                     >
                       <LogOut className="mr-2 h-4 w-4" />
@@ -352,14 +372,17 @@ export function BuildersListPage() {
                     <DropdownMenuItem
                       onClick={() => {
                         const next = row.status === 'active' ? 'deactivated' : 'active';
-                        const res = changeStatus(row.id, next);
-                        if (res.ok) {
-                          showNotice(
-                            next === 'deactivated' && (res.projectsArchived ?? 0) > 0
-                              ? `${row.name} deactivated (${res.projectsArchived} project(s) auto-archived)`
-                              : `${row.name} status updated to ${next}`,
-                          );
-                        }
+                        void changeStatusAsync(row.id, next).then((res) => {
+                          if (res.ok) {
+                            showNotice(
+                              next === 'deactivated' && (res.projectsArchived ?? 0) > 0
+                                ? `${row.name} deactivated (${res.projectsArchived} project(s) auto-archived)`
+                                : `${row.name} status updated to ${next}`,
+                            );
+                          } else {
+                            showNotice(res.error ?? 'Failed to update status', 'error');
+                          }
+                        });
                       }}
                     >
                       <Power className="mr-2 h-4 w-4" />
@@ -369,12 +392,14 @@ export function BuildersListPage() {
                   <DropdownMenuItem
                     className="text-destructive focus:text-destructive"
                     onClick={() => {
-                      const res = softDelete(row.id);
-                      if (!res.ok && res.deleteBlocked) {
-                        setDeleteBlocked({ name: row.name, details: res.deleteBlocked });
-                        return;
-                      }
-                      if (res.ok) showNotice(`${row.name} deleted`);
+                      void softDeleteAsync(row.id).then((res) => {
+                        if (!res.ok && res.deleteBlocked) {
+                          setDeleteBlocked({ name: row.name, details: res.deleteBlocked });
+                          return;
+                        }
+                        if (res.ok) showNotice(`${row.name} deleted`);
+                        else showNotice(res.error ?? 'Cannot delete builder', 'error');
+                      });
                     }}
                   >
                     <Trash2 className="mr-2 h-4 w-4" />
@@ -387,7 +412,7 @@ export function BuildersListPage() {
         ),
       },
     ],
-    [changeStatus, forceLogout, resendInvite, restore, showNotice, softDelete],
+    [changeStatusAsync, forceLogoutAsync, resendInviteAsync, restoreAsync, showNotice, softDeleteAsync],
   );
 
   return (
@@ -417,6 +442,24 @@ export function BuildersListPage() {
           </div>
         }
       />
+
+      {loadError ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-xs font-medium text-destructive"
+        >
+          <span>{loadError}</span>
+          {isUnauthorized ? (
+            <Link href="/login" className="underline">
+              Sign in
+            </Link>
+          ) : (
+            <Button type="button" variant="outline" size="sm" onClick={() => void loadBuilders(true)}>
+              Retry
+            </Button>
+          )}
+        </div>
+      ) : null}
 
       {notice ? (
         <div
@@ -506,6 +549,7 @@ export function BuildersListPage() {
           columns={columns}
           data={paginatedBuilders}
           rowKey={(row) => row.id}
+          isLoading={isLoading && builders.length === 0}
           sortBy={sortBy}
           sortOrder={sortOrder}
           onSortChange={(col) => {
@@ -537,8 +581,8 @@ export function BuildersListPage() {
       <AddBuilderModal
         open={addOpen}
         onOpenChange={setAddOpen}
-        onSubmit={(input) => {
-          const res = createBuilder(input);
+        onSubmit={async (input) => {
+          const res = await createBuilderAsync(input);
           if (res.ok) showNotice(`Invite sent to ${input.login_email}`);
           return res;
         }}
@@ -549,8 +593,8 @@ export function BuildersListPage() {
         onOpenChange={(open) => {
           if (!open) setEditBuilder(null);
         }}
-        onSubmit={(id, input) => {
-          const res = updateBuilder(id, input);
+        onSubmit={async (id, input) => {
+          const res = await updateBuilderAsync(id, input);
           if (res.ok) showNotice('Builder updated');
           return res;
         }}
@@ -562,8 +606,10 @@ export function BuildersListPage() {
           if (!open) setCitiesBuilder(null);
         }}
         onAddCities={(id, cityIds) => {
-          addCities(id, cityIds);
-          showNotice('Cities added');
+          void addCitiesAsync(id, cityIds).then((res) => {
+            if (res.ok) showNotice('Cities added');
+            else showNotice(res.error ?? 'Failed to add cities', 'error');
+          });
         }}
       />
 

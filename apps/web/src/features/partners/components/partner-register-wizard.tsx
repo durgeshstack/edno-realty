@@ -19,6 +19,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { useCitiesStore } from '@/features/cities/stores/cities-store';
 import { PARTNER_CITIES_CATALOG, isValidIFSC, isValidPAN } from '../data/mock-partners-data';
 import type { PartnerCategory } from '../types';
 
@@ -32,6 +33,24 @@ const STEPS = [
 ];
 
 export function PartnerRegisterWizard(): React.JSX.Element {
+  const storeCities = useCitiesStore((s) => s.cities);
+  const loadCities = useCitiesStore((s) => s.loadCities);
+
+  React.useEffect(() => {
+    void loadCities(true);
+  }, [loadCities]);
+
+  const availableCities = React.useMemo(() => {
+    const byId = new Map<number, { id: number; name: string; state_code: string }>();
+    for (const c of PARTNER_CITIES_CATALOG) byId.set(c.id, c);
+    for (const c of storeCities) {
+      if (c.status === 'active') {
+        byId.set(c.id, { id: c.id, name: c.name, state_code: c.state.code });
+      }
+    }
+    return Array.from(byId.values());
+  }, [storeCities]);
+
   const [step, setStep] = React.useState(1);
   const [submittedRef, setSubmittedRef] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -487,7 +506,7 @@ export function PartnerRegisterWizard(): React.JSX.Element {
               Select the active cities where you want to source buyers and submit leads.
             </p>
             <div className="grid gap-2 sm:grid-cols-2">
-              {PARTNER_CITIES_CATALOG.map((city) => {
+              {availableCities.map((city) => {
                 const checked = cityIds.includes(city.id);
                 return (
                   <label
@@ -544,7 +563,7 @@ export function PartnerRegisterWizard(): React.JSX.Element {
                 <dt className="text-xs text-muted-foreground">Preferred Cities</dt>
                 <dd className="font-medium text-foreground">
                   {cityIds
-                    .map((id) => PARTNER_CITIES_CATALOG.find((c) => c.id === id)?.name)
+                    .map((id) => availableCities.find((c) => c.id === id)?.name)
                     .filter(Boolean)
                     .join(', ')}
                 </dd>

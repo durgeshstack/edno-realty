@@ -38,12 +38,17 @@ function ClawbackBadge({ status }: { status: ClawbackStatus }): React.JSX.Elemen
 
 export function ClawbacksPage(): React.JSX.Element {
   const clawbacks = useFinanceStore((s) => s.clawbacks);
-  const markClawbackManualInvoice = useFinanceStore((s) => s.markClawbackManualInvoice);
+  const loadFinanceState = useFinanceStore((s) => s.loadFinanceState);
+  const markClawbackManualInvoiceAsync = useFinanceStore((s) => s.markClawbackManualInvoiceAsync);
+
+  React.useEffect(() => {
+    void loadFinanceState(true);
+  }, [loadFinanceState]);
 
   const [invoiceTarget, setInvoiceTarget] = React.useState<ClawbackItem | null>(null);
   const [invoiceNum, setInvoiceNum] = React.useState('');
   const [notes, setNotes] = React.useState('');
-  const [notice, setNotice] = React.useState<string | null>(null);
+  const [notice, setNotice] = React.useState<{ ok: boolean; text: string } | null>(null);
 
   const columns: DataTableColumn<ClawbackItem>[] = [
     {
@@ -127,7 +132,7 @@ export function ClawbacksPage(): React.JSX.Element {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setNotice('Clawbacks_2026-12-21.xlsx export queued.')}
+            onClick={() => setNotice({ ok: true, text: 'Clawbacks_2026-12-21.xlsx export queued.' })}
           >
             <FileSpreadsheet className="mr-1.5 h-4 w-4" /> Export Excel
           </Button>
@@ -135,8 +140,14 @@ export function ClawbacksPage(): React.JSX.Element {
       />
 
       {notice ? (
-        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-700 dark:text-emerald-400">
-          {notice}
+        <div
+          className={
+            notice.ok
+              ? 'rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-700 dark:text-emerald-400'
+              : 'rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive'
+          }
+        >
+          {notice.text}
         </div>
       ) : null}
 
@@ -160,11 +171,14 @@ export function ClawbacksPage(): React.JSX.Element {
             onSubmit={(e) => {
               e.preventDefault();
               if (!invoiceTarget) return;
-              const res = markClawbackManualInvoice(invoiceTarget.id, invoiceNum, notes);
-              if (res.ok) {
-                setNotice(`Clawback marked manual invoice (${invoiceNum}).`);
-                setInvoiceTarget(null);
-              }
+              void markClawbackManualInvoiceAsync(invoiceTarget.id, invoiceNum, notes).then((res) => {
+                if (res.ok) {
+                  setNotice({ ok: true, text: `Clawback marked manual invoice (${invoiceNum}).` });
+                  setInvoiceTarget(null);
+                } else {
+                  setNotice({ ok: false, text: res.error ?? 'Failed to update clawback.' });
+                }
+              });
             }}
             className="space-y-4"
           >

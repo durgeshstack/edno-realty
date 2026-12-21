@@ -69,13 +69,21 @@ export function ExternalUsersListPage() {
   const searchParams = useSearchParams();
 
   const records = useExternalUsersStore((s) => s.records);
-  const createExternalUser = useExternalUsersStore((s) => s.createExternalUser);
-  const updateExternalUser = useExternalUsersStore((s) => s.updateExternalUser);
-  const changeStatus = useExternalUsersStore((s) => s.changeStatus);
-  const softDelete = useExternalUsersStore((s) => s.softDelete);
-  const restore = useExternalUsersStore((s) => s.restore);
-  const resendInvite = useExternalUsersStore((s) => s.resendInvite);
-  const forceLogout = useExternalUsersStore((s) => s.forceLogout);
+  const isLoading = useExternalUsersStore((s) => s.isLoading);
+  const loadError = useExternalUsersStore((s) => s.error);
+  const isUnauthorized = useExternalUsersStore((s) => s.isUnauthorized);
+  const loadExternalUsers = useExternalUsersStore((s) => s.loadExternalUsers);
+  const createExternalUserAsync = useExternalUsersStore((s) => s.createExternalUserAsync);
+  const updateExternalUserAsync = useExternalUsersStore((s) => s.updateExternalUserAsync);
+  const changeStatusAsync = useExternalUsersStore((s) => s.changeStatusAsync);
+  const softDeleteAsync = useExternalUsersStore((s) => s.softDeleteAsync);
+  const restoreAsync = useExternalUsersStore((s) => s.restoreAsync);
+  const resendInviteAsync = useExternalUsersStore((s) => s.resendInviteAsync);
+  const forceLogoutAsync = useExternalUsersStore((s) => s.forceLogoutAsync);
+
+  React.useEffect(() => {
+    void loadExternalUsers(true);
+  }, [loadExternalUsers]);
 
   const activeTab: ExternalUserRole =
     searchParams.get('role') === 'marketing' ? 'marketing' : 'accountant';
@@ -252,8 +260,10 @@ export function ExternalUsersListPage() {
                 {row.status === 'deleted' ? (
                   <DropdownMenuItem
                     onClick={() => {
-                      const res = restore(row.id);
-                      if (res.ok) showNotice(`${fullName} restored as inactive`);
+                      void restoreAsync(row.id).then((res) => {
+                        if (res.ok) showNotice(`${fullName} restored`);
+                        else showNotice(res.error ?? 'Could not restore', 'error');
+                      });
                     }}
                   >
                     <RotateCcw className="mr-2 h-4 w-4" />
@@ -269,8 +279,10 @@ export function ExternalUsersListPage() {
                       <>
                         <DropdownMenuItem
                           onClick={() => {
-                            const res = resendInvite(row.id);
-                            if (res.ok) showNotice(`Invite resent to ${row.email}`);
+                            void resendInviteAsync(row.id).then((res) => {
+                              if (res.ok) showNotice(`Invite resent to ${row.email}`);
+                              else showNotice(res.error ?? 'Could not resend invite', 'error');
+                            });
                           }}
                         >
                           <Mail className="mr-2 h-4 w-4" />
@@ -287,10 +299,13 @@ export function ExternalUsersListPage() {
                     {row.status === 'active' ? (
                       <DropdownMenuItem
                         onClick={() => {
-                          const res = forceLogout(row.id);
-                          if (res.ok) {
-                            showNotice(`Force logout: ${res.sessionsRevoked ?? 0} session(s) revoked`);
-                          }
+                          void forceLogoutAsync(row.id).then((res) => {
+                            if (res.ok) {
+                              showNotice(`Force logout: ${res.sessionsRevoked ?? 0} session(s) revoked`);
+                            } else {
+                              showNotice(res.error ?? 'Could not revoke sessions', 'error');
+                            }
+                          });
                         }}
                       >
                         <LogOut className="mr-2 h-4 w-4" />
@@ -302,8 +317,10 @@ export function ExternalUsersListPage() {
                       <DropdownMenuItem
                         onClick={() => {
                           const next = row.status === 'active' ? 'inactive' : 'active';
-                          const res = changeStatus(row.id, next);
-                          if (res.ok) showNotice(`Status updated to ${next}`);
+                          void changeStatusAsync(row.id, next).then((res) => {
+                            if (res.ok) showNotice(`Status updated to ${next}`);
+                            else showNotice(res.error ?? 'Could not update status', 'error');
+                          });
                         }}
                       >
                         <Power className="mr-2 h-4 w-4" />
@@ -313,8 +330,10 @@ export function ExternalUsersListPage() {
                     <DropdownMenuItem
                       className="text-destructive focus:text-destructive"
                       onClick={() => {
-                        const res = softDelete(row.id);
-                        if (res.ok) showNotice(`${fullName} deleted`);
+                        void softDeleteAsync(row.id).then((res) => {
+                          if (res.ok) showNotice(`${fullName} deleted`);
+                          else showNotice(res.error ?? 'Could not delete', 'error');
+                        });
                       }}
                     >
                       <Trash2 className="mr-2 h-4 w-4" />
@@ -328,7 +347,7 @@ export function ExternalUsersListPage() {
         },
       },
     ],
-    [changeStatus, forceLogout, resendInvite, restore, showNotice, softDelete],
+    [changeStatusAsync, forceLogoutAsync, resendInviteAsync, restoreAsync, showNotice, softDeleteAsync],
   );
 
   return (
@@ -358,6 +377,24 @@ export function ExternalUsersListPage() {
           </div>
         }
       />
+
+      {loadError ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-xs font-medium text-destructive"
+        >
+          <span>{loadError}</span>
+          {isUnauthorized ? (
+            <Link href="/login" className="underline">
+              Sign in
+            </Link>
+          ) : (
+            <Button type="button" variant="outline" size="sm" onClick={() => void loadExternalUsers(true)}>
+              Retry
+            </Button>
+          )}
+        </div>
+      ) : null}
 
       {notice ? (
         <div
@@ -447,6 +484,7 @@ export function ExternalUsersListPage() {
           columns={columns}
           data={paginatedRecords}
           rowKey={(row) => row.id}
+          isLoading={isLoading && records.length === 0}
           sortBy={sortBy}
           sortOrder={sortOrder}
           onSortChange={(col) => {
@@ -485,8 +523,8 @@ export function ExternalUsersListPage() {
         open={addOpen}
         defaultRole={activeTab}
         onOpenChange={setAddOpen}
-        onSubmit={(input) => {
-          const res = createExternalUser(input);
+        onSubmit={async (input) => {
+          const res = await createExternalUserAsync(input);
           if (res.ok) {
             showNotice(`Invite sent to ${input.email}`);
             if (input.role !== activeTab) {
@@ -502,8 +540,8 @@ export function ExternalUsersListPage() {
         onOpenChange={(open) => {
           if (!open) setEditRecord(null);
         }}
-        onSubmit={(id, input) => {
-          const res = updateExternalUser(id, input);
+        onSubmit={async (id, input) => {
+          const res = await updateExternalUserAsync(id, input);
           if (res.ok) showNotice('User updated');
           return res;
         }}

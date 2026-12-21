@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { ApiClientError } from '@/lib/api-client';
+import { projectsApi } from '../api/projects-api';
 import {
   INITIAL_PROJECTS,
   INITIAL_PROJECT_HISTORY,
@@ -20,6 +22,21 @@ export interface ProjectMutationResult {
 interface ProjectsStoreState {
   projects: ProjectRecord[];
   history: ProjectReviewHistoryEntry[];
+  isLoading: boolean;
+  hasLoaded: boolean;
+  error: string | null;
+  isUnauthorized: boolean;
+
+  // Live API-backed methods (persist in PostgreSQL)
+  loadProjects: (force?: boolean) => Promise<void>;
+  approveProjectAsync: (
+    projectId: number,
+    internalNotes?: string,
+  ) => Promise<ProjectMutationResult>;
+  rejectProjectAsync: (projectId: number, reason: string) => Promise<ProjectMutationResult>;
+  unpublishProjectAsync: (projectId: number, reason: string) => Promise<ProjectMutationResult>;
+  archiveProjectAsync: (projectId: number, reason: string) => Promise<ProjectMutationResult>;
+  saveInternalNotesAsync: (projectId: number, notes: string) => Promise<ProjectMutationResult>;
 
   approveProject: (
     projectId: number,
@@ -58,9 +75,94 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
+function getApiError(err: unknown): { message: string; isUnauthorized: boolean } {
+  if (err instanceof ApiClientError) {
+    return {
+      message: err.status === 401 ? 'Please sign in as Super Admin to manage projects.' : err.message,
+      isUnauthorized: err.status === 401,
+    };
+  }
+  return { message: err instanceof Error ? err.message : 'Request failed.', isUnauthorized: false };
+}
+
 export const useProjectsStore = create<ProjectsStoreState>((set, get) => ({
   projects: INITIAL_PROJECTS,
   history: INITIAL_PROJECT_HISTORY,
+  isLoading: false,
+  hasLoaded: false,
+  error: null,
+  isUnauthorized: false,
+
+  loadProjects: async (force = false) => {
+    const state = get();
+    if (state.isLoading) return;
+    if (!force && state.hasLoaded && !state.error) return;
+    set({ isLoading: true, error: null, isUnauthorized: false });
+    try {
+      const data = await projectsApi.list();
+      set({
+        projects: data.projects,
+        history: data.history,
+        isLoading: false,
+        hasLoaded: true,
+        error: null,
+        isUnauthorized: false,
+      });
+    } catch (err) {
+      const parsed = getApiError(err);
+      set({ isLoading: false, hasLoaded: false, error: parsed.message, isUnauthorized: parsed.isUnauthorized });
+    }
+  },
+
+  approveProjectAsync: async (projectId, internalNotes) => {
+    try {
+      await projectsApi.approve(projectId, internalNotes);
+      await get().loadProjects(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  rejectProjectAsync: async (projectId, reason) => {
+    try {
+      await projectsApi.reject(projectId, reason);
+      await get().loadProjects(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  unpublishProjectAsync: async (projectId, reason) => {
+    try {
+      await projectsApi.unpublish(projectId, reason);
+      await get().loadProjects(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  archiveProjectAsync: async (projectId, reason) => {
+    try {
+      await projectsApi.archive(projectId, reason);
+      await get().loadProjects(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  saveInternalNotesAsync: async (projectId, notes) => {
+    try {
+      await projectsApi.saveNotes(projectId, notes);
+      await get().loadProjects(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
 
   approveProject: (projectId, actor, internalNotes) => {
     const { projects, history } = get();

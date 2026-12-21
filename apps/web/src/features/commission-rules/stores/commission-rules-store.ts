@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { ApiClientError } from '@/lib/api-client';
+import { commissionRulesApi } from '../api/commission-rules-api';
 import {
   COMMISSION_PROJECTS_CATALOG,
   INITIAL_BUILDER_COMMISSIONS,
@@ -41,6 +43,65 @@ interface CommissionRulesStoreState {
   projectOverrides: ProjectCommissionOverride[];
   settings: CommissionSettings;
   auditLogs: CommissionAuditLog[];
+  isLoading: boolean;
+  hasLoaded: boolean;
+  error: string | null;
+  isUnauthorized: boolean;
+
+  loadCommissionRules: (force?: boolean) => Promise<void>;
+  createRuleAsync: (input: {
+    rule_name: string;
+    project_id: number;
+    partner_category: PartnerCategoryScope;
+    commission_base_type: CommissionBaseType;
+    custom_commission_base: number | null;
+    evaluation_period: EvaluationPeriod;
+    slab_calculation_type: SlabCalculationType;
+    effective_from: string;
+    effective_to: string | null;
+    notes: string;
+    slabs: Omit<CommissionSlab, 'id'>[];
+  }) => Promise<CommissionMutationResult>;
+  updateRuleAsync: (
+    ruleId: number,
+    input: { rule_name: string; effective_to: string | null; notes: string },
+  ) => Promise<CommissionMutationResult>;
+  toggleRuleStatusAsync: (ruleId: number) => Promise<CommissionMutationResult>;
+  deactivateRuleAsync: (ruleId: number, reason: string) => Promise<CommissionMutationResult>;
+  cloneRuleAsync: (
+    ruleId: number,
+    input: { rule_name: string; effective_from: string; effective_to: string | null },
+  ) => Promise<CommissionMutationResult>;
+  createCampaignAsync: (input: {
+    name: string;
+    description: string;
+    start_date: string;
+    end_date: string;
+    project_id: number | null;
+    partner_category: PartnerCategoryScope | null;
+    property_type: string | null;
+    min_units: number;
+    bonus_type: CampaignBonusType;
+    bonus_value: number;
+    applicability: CampaignApplicability;
+  }) => Promise<CommissionMutationResult>;
+  updateCampaignAsync: (
+    campaignId: number,
+    input: Record<string, unknown>,
+  ) => Promise<CommissionMutationResult>;
+  deactivateCampaignAsync: (
+    campaignId: number,
+    reason: string,
+  ) => Promise<CommissionMutationResult>;
+  updateSettingsAsync: (next: CommissionSettings) => Promise<CommissionMutationResult>;
+  updateBuilderDefaultCommissionAsync: (
+    builderId: number,
+    percent: number,
+  ) => Promise<CommissionMutationResult>;
+  updateProjectBuilderCommissionAsync: (
+    projectId: number,
+    percent: number | null,
+  ) => Promise<CommissionMutationResult>;
 
   createRule: (input: {
     rule_name: string;
@@ -131,6 +192,167 @@ export const useCommissionRulesStore = create<CommissionRulesStoreState>((set, g
   projectOverrides: INITIAL_PROJECT_COMMISSION_OVERRIDES,
   settings: INITIAL_COMMISSION_SETTINGS,
   auditLogs: INITIAL_COMMISSION_AUDIT_LOGS,
+  isLoading: false,
+  hasLoaded: false,
+  error: null,
+  isUnauthorized: false,
+
+  loadCommissionRules: async (force = false) => {
+    const s = get();
+    if (s.isLoading || (!force && s.hasLoaded && !s.error)) return;
+    set({ isLoading: true, error: null, isUnauthorized: false });
+    try {
+      const data = await commissionRulesApi.list();
+      set({
+        rules: data.rules,
+        campaigns: data.campaigns,
+        settings: data.settings,
+        builderCommissions: data.builder_commissions,
+        projectOverrides: data.project_overrides,
+        auditLogs: data.audit_logs,
+        isLoading: false,
+        hasLoaded: true,
+        error: null,
+        isUnauthorized: false,
+      });
+    } catch (err) {
+      const isUnauthorized = err instanceof ApiClientError && err.status === 401;
+      set({
+        isLoading: false,
+        hasLoaded: false,
+        isUnauthorized,
+        error: isUnauthorized
+          ? 'Please sign in as Super Admin to manage commission rules.'
+          : err instanceof Error
+            ? err.message
+            : 'Failed to load commission rules.',
+      });
+    }
+  },
+
+  createRuleAsync: async (input) => {
+    try {
+      const data = await commissionRulesApi.create(input);
+      set({
+        rules: data.rules,
+        campaigns: data.campaigns,
+        settings: data.settings,
+        builderCommissions: data.builder_commissions,
+        projectOverrides: data.project_overrides,
+        auditLogs: data.audit_logs,
+      });
+      return { ok: true, createdId: data.created.id };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to create rule.' };
+    }
+  },
+
+  updateRuleAsync: async (ruleId, input) => {
+    try {
+      const data = await commissionRulesApi.update(ruleId, input);
+      set({
+        rules: data.rules,
+        campaigns: data.campaigns,
+        settings: data.settings,
+        builderCommissions: data.builder_commissions,
+        projectOverrides: data.project_overrides,
+        auditLogs: data.audit_logs,
+      });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to update rule.' };
+    }
+  },
+
+  toggleRuleStatusAsync: async (ruleId) => {
+    try {
+      const data = await commissionRulesApi.toggle(ruleId);
+      set({ rules: data.rules, auditLogs: data.audit_logs });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to toggle rule.' };
+    }
+  },
+
+  deactivateRuleAsync: async (ruleId, reason) => {
+    try {
+      const data = await commissionRulesApi.deactivate(ruleId, reason);
+      set({ rules: data.rules, auditLogs: data.audit_logs });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to deactivate rule.' };
+    }
+  },
+
+  cloneRuleAsync: async (ruleId, input) => {
+    try {
+      const data = await commissionRulesApi.clone(ruleId, input);
+      set({ rules: data.rules, auditLogs: data.audit_logs });
+      return { ok: true, createdId: data.created.id };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to clone rule.' };
+    }
+  },
+
+  createCampaignAsync: async (input) => {
+    try {
+      const data = await commissionRulesApi.createCampaign(input);
+      set({ campaigns: data.campaigns, auditLogs: data.audit_logs });
+      return { ok: true, createdId: data.createdId };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to create campaign.' };
+    }
+  },
+
+  updateCampaignAsync: async (campaignId, input) => {
+    try {
+      const data = await commissionRulesApi.updateCampaign(campaignId, input);
+      set({ campaigns: data.campaigns, auditLogs: data.audit_logs });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to update campaign.' };
+    }
+  },
+
+  deactivateCampaignAsync: async (campaignId, reason) => {
+    try {
+      const data = await commissionRulesApi.deactivateCampaign(campaignId, reason);
+      set({ campaigns: data.campaigns, auditLogs: data.audit_logs });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to deactivate campaign.' };
+    }
+  },
+
+  updateSettingsAsync: async (next) => {
+    try {
+      const data = await commissionRulesApi.saveSettings(next);
+      set({ settings: data.settings });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to save settings.' };
+    }
+  },
+
+  updateBuilderDefaultCommissionAsync: async (builderId, percent) => {
+    try {
+      const data = await commissionRulesApi.updateBuilderDefault(builderId, percent);
+      set({ builderCommissions: data.builder_commissions });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to save builder commission.' };
+    }
+  },
+
+  updateProjectBuilderCommissionAsync: async (projectId, percent) => {
+    try {
+      const data = await commissionRulesApi.updateProjectOverride(projectId, percent);
+      set({ projectOverrides: data.project_overrides });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to save project override.' };
+    }
+  },
 
   createRule: (input) => {
     const { rules, auditLogs } = get();

@@ -186,11 +186,13 @@ export async function createSavedReportFilterTransactional(
       .returning(['id', 'filter_name', 'is_default']);
 
     await trx('audit_logs').insert({
+      user_type: 'user',
+      user_id: user.id,
       entity_type: 'saved_filter',
       entity_id: Number(created!.id),
       action: 'create',
-      actor_id: user.id,
-      new_values: JSON.stringify({
+      old_value: null,
+      new_value: JSON.stringify({
         report_code: input.report_code,
         filter_name: input.filter_name,
         is_default: input.is_default,
@@ -244,15 +246,16 @@ export async function updateSavedReportFilterTransactional(
       });
 
     await trx('audit_logs').insert({
+      user_type: 'user',
+      user_id: user.id,
       entity_type: 'saved_filter',
       entity_id: filterId,
       action: 'update',
-      actor_id: user.id,
-      old_values: JSON.stringify({
+      old_value: JSON.stringify({
         filter_name: existing.filter_name,
         is_default: existing.is_default,
       }),
-      new_values: JSON.stringify(input),
+      new_value: JSON.stringify(input),
     });
   }, existingTrx);
 }
@@ -273,14 +276,16 @@ export async function deleteSavedReportFilterTransactional(
 
     await trx('saved_report_filters').where({ id: filterId }).delete();
     await trx('audit_logs').insert({
+      user_type: 'user',
+      user_id: user.id,
       entity_type: 'saved_filter',
       entity_id: filterId,
       action: 'delete',
-      actor_id: user.id,
-      old_values: JSON.stringify({
+      old_value: JSON.stringify({
         report_code: existing.report_code,
         filter_name: existing.filter_name,
       }),
+      new_value: null,
     });
   }, existingTrx);
 }
@@ -344,11 +349,13 @@ export async function recordReportExportTransactional(
       .returning(['id', 'file_name', 'export_format', 'row_count']);
 
     await trx('audit_logs').insert({
+      user_type: 'user',
+      user_id: params.user.id,
       entity_type: 'report_export',
       entity_id: Number(created!.id),
       action: 'export',
-      actor_id: params.user.id,
-      new_values: JSON.stringify({
+      old_value: null,
+      new_value: JSON.stringify({
         report_code: report.code,
         format,
         row_count: params.row_count,

@@ -24,7 +24,7 @@ interface CsvUploadModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   existingCities: CityRecord[];
-  onConfirm: (rows: CsvValidRow[]) => { created: number };
+  onConfirm: (rows: CsvValidRow[]) => { created: number } | Promise<{ created: number }>;
 }
 
 export function CsvUploadModal({
@@ -89,9 +89,9 @@ export function CsvUploadModal({
     setStep('preview');
   };
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     if (!preview || preview.valid_rows.length === 0) return;
-    onConfirm(preview.valid_rows);
+    await onConfirm(preview.valid_rows);
     onOpenChange(false);
   };
 

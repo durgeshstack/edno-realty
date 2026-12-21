@@ -6,6 +6,11 @@ import {
   validateCitiesCsv,
 } from '../../data/mock-cities-data';
 import { useCitiesStore } from '../../stores/cities-store';
+import {
+  INITIAL_CITIES,
+  INITIAL_CITY_ADMINS,
+  INITIAL_CITY_AUDIT_LOGS,
+} from './fixtures';
 import { CitiesListPage } from '../cities-list-page';
 import { CityDetailPage } from '../city-detail-page';
 
@@ -35,7 +40,11 @@ describe('Cities Management (RESPONSIBILITY-03)', () => {
   beforeEach(() => {
     replaceMock.mockClear();
     currentSearchParams = new URLSearchParams();
-    useCitiesStore.getState().resetDemoData();
+    useCitiesStore.setState({
+      cities: INITIAL_CITIES,
+      admins: INITIAL_CITY_ADMINS,
+      auditLogs: INITIAL_CITY_AUDIT_LOGS,
+    });
   });
 
   it('has all 36 Indian states and UTs seeded for dropdown', () => {

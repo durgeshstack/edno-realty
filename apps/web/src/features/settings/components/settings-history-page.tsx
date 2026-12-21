@@ -24,8 +24,13 @@ const CATEGORY_OPTIONS: DropdownOption<string>[] = [
 
 export function SettingsHistoryPage(): React.JSX.Element {
   const history = useSettingsStore((s) => s.history);
+  const loadSettings = useSettingsStore((s) => s.loadSettings);
   const [search, setSearch] = React.useState('');
   const [category, setCategory] = React.useState('all');
+
+  React.useEffect(() => {
+    void loadSettings(true);
+  }, [loadSettings]);
 
   const filtered = React.useMemo(
     () =>

@@ -56,9 +56,14 @@ export function PayoutStatusBadge({ status }: { status: PayoutStatus }): React.J
 export function PartnerPayoutsPage(): React.JSX.Element {
   const payouts = useFinanceStore((s) => s.payouts);
   const payoutAllocations = useFinanceStore((s) => s.payoutAllocations);
-  const approvePayout = useFinanceStore((s) => s.approvePayout);
-  const markPayoutPaid = useFinanceStore((s) => s.markPayoutPaid);
-  const cancelPayoutRequest = useFinanceStore((s) => s.cancelPayoutRequest);
+  const loadFinanceState = useFinanceStore((s) => s.loadFinanceState);
+  const approvePayoutAsync = useFinanceStore((s) => s.approvePayoutAsync);
+  const markPayoutPaidAsync = useFinanceStore((s) => s.markPayoutPaidAsync);
+  const cancelPayoutRequestAsync = useFinanceStore((s) => s.cancelPayoutRequestAsync);
+
+  React.useEffect(() => {
+    void loadFinanceState(true);
+  }, [loadFinanceState]);
 
   const [payTarget, setPayTarget] = React.useState<PartnerPayoutItem | null>(null);
   const [receiptTarget, setReceiptTarget] = React.useState<PartnerPayoutItem | null>(null);
@@ -120,8 +125,13 @@ export function PartnerPayoutsPage(): React.JSX.Element {
               <Button
                 size="sm"
                 onClick={() => {
-                  approvePayout(row.id, 'Accountant');
-                  setNotice({ ok: true, text: `${row.payout_code} approved.` });
+                  void approvePayoutAsync(row.id).then((res) => {
+                    setNotice(
+                      res.ok
+                        ? { ok: true, text: `${row.payout_code} approved.` }
+                        : { ok: false, text: res.error ?? 'Failed to approve payout.' },
+                    );
+                  });
                 }}
               >
                 <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Approve
@@ -130,8 +140,13 @@ export function PartnerPayoutsPage(): React.JSX.Element {
                 size="sm"
                 variant="outline"
                 onClick={() => {
-                  cancelPayoutRequest(row.id, 'Cancelled before approval');
-                  setNotice({ ok: true, text: `${row.payout_code} cancelled.` });
+                  void cancelPayoutRequestAsync(row.id, 'Cancelled before approval').then((res) => {
+                    setNotice(
+                      res.ok
+                        ? { ok: true, text: `${row.payout_code} cancelled.` }
+                        : { ok: false, text: res.error ?? 'Failed to cancel payout.' },
+                    );
+                  });
                 }}
               >
                 <XCircle className="mr-1 h-3.5 w-3.5" /> Cancel
@@ -218,25 +233,22 @@ export function PartnerPayoutsPage(): React.JSX.Element {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                const res = markPayoutPaid(
-                  payTarget.id,
-                  {
-                    payment_mode: paymentMode,
-                    payment_reference: paymentRef,
-                    payout_date: payoutDate,
-                    notes: payNotes,
-                  },
-                  'Accountant',
-                );
-                if (res.ok) {
-                  setNotice({
-                    ok: true,
-                    text: `Payout marked paid. Posted balanced transaction ${res.transactionCode}.`,
-                  });
-                  setPayTarget(null);
-                } else {
-                  setNotice({ ok: false, text: res.error ?? 'Failed to post payout.' });
-                }
+                void markPayoutPaidAsync(payTarget.id, {
+                  payment_mode: paymentMode,
+                  payment_reference: paymentRef,
+                  payout_date: payoutDate,
+                  notes: payNotes,
+                }).then((res) => {
+                  if (res.ok) {
+                    setNotice({
+                      ok: true,
+                      text: `Payout ${payTarget.payout_code} marked paid.`,
+                    });
+                    setPayTarget(null);
+                  } else {
+                    setNotice({ ok: false, text: res.error ?? 'Failed to post payout.' });
+                  }
+                });
               }}
               className="space-y-4"
             >

@@ -19,12 +19,9 @@ import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import {
-  AVAILABLE_CITIES_CATALOG,
-  formatISTDateTime,
-  formatRelativeLogin,
-} from '../data/mock-city-admins-data';
-import { useCityAdminsStore } from '../stores/city-admins-store';
+import { useCitiesStore } from '@/features/cities/stores/cities-store';
+import { formatISTDateTime, formatRelativeLogin } from '../data/mock-city-admins-data';
+import { mergeAvailableCities, useCityAdminsStore } from '../stores/city-admins-store';
 import type { CityAdminBlockedDetails } from '../types';
 import {
   AssignCityModal,
@@ -41,11 +38,12 @@ export function CityAdminDetailPage({ userId }: CityAdminDetailPageProps) {
   const router = useRouter();
   const records = useCityAdminsStore((s) => s.records);
   const auditLogs = useCityAdminsStore((s) => s.auditLogs);
-  const updateCityAdmin = useCityAdminsStore((s) => s.updateCityAdmin);
-  const assignCity = useCityAdminsStore((s) => s.assignCity);
-  const unassignCity = useCityAdminsStore((s) => s.unassignCity);
-  const resendInvite = useCityAdminsStore((s) => s.resendInvite);
-  const forceLogout = useCityAdminsStore((s) => s.forceLogout);
+  const loadCityAdmins = useCityAdminsStore((s) => s.loadCityAdmins);
+  const updateCityAdminAsync = useCityAdminsStore((s) => s.updateCityAdminAsync);
+  const assignCityAsync = useCityAdminsStore((s) => s.assignCityAsync);
+  const unassignCityAsync = useCityAdminsStore((s) => s.unassignCityAsync);
+  const resendInviteAsync = useCityAdminsStore((s) => s.resendInviteAsync);
+  const forceLogoutAsync = useCityAdminsStore((s) => s.forceLogoutAsync);
   const startImpersonation = useCityAdminsStore((s) => s.startImpersonation);
 
   const [editOpen, setEditOpen] = React.useState(false);
@@ -67,12 +65,23 @@ export function CityAdminDetailPage({ userId }: CityAdminDetailPageProps) {
     () => auditLogs.filter((l) => l.user_id === userId).slice(0, 15),
     [auditLogs, userId],
   );
+  const storeCities = useCitiesStore((s) => s.cities);
+  const loadCities = useCitiesStore((s) => s.loadCities);
+
+  React.useEffect(() => {
+    void loadCities(true);
+    void loadCityAdmins(true);
+  }, [loadCities, loadCityAdmins]);
+  const availableCities = React.useMemo(
+    () => mergeAvailableCities(storeCities),
+    [storeCities],
+  );
   const unassignedCities = React.useMemo(() => {
     const taken = new Set(
       records.filter((r) => r.status !== 'deleted' && r.city).map((r) => r.city!.id),
     );
-    return AVAILABLE_CITIES_CATALOG.filter((c) => !taken.has(c.id));
-  }, [records]);
+    return availableCities.filter((c) => !taken.has(c.id));
+  }, [availableCities, records]);
 
   if (!record) {
     return (
@@ -184,8 +193,10 @@ export function CityAdminDetailPage({ userId }: CityAdminDetailPageProps) {
                   <button
                     type="button"
                     onClick={() => {
-                      const res = unassignCity(record.id);
-                      if (res.ok) showNotice('City unassigned');
+                      void unassignCityAsync(record.id).then((res) => {
+                        if (res.ok) showNotice('City unassigned');
+                        else showNotice(res.error ?? 'Could not unassign city');
+                      });
                     }}
                     className="text-xs font-medium text-muted-foreground hover:text-destructive"
                   >
@@ -257,8 +268,10 @@ export function CityAdminDetailPage({ userId }: CityAdminDetailPageProps) {
                   size="sm"
                   variant="outline"
                   onClick={() => {
-                    const res = resendInvite(record.id);
-                    if (res.ok) showNotice(`Invite resent to ${record.email}`);
+                    void resendInviteAsync(record.id).then((res) => {
+                      if (res.ok) showNotice(`Invite resent to ${record.email}`);
+                      else showNotice(res.error ?? 'Could not resend invite');
+                    });
                   }}
                 >
                   Resend Invite
@@ -310,8 +323,10 @@ export function CityAdminDetailPage({ userId }: CityAdminDetailPageProps) {
                   variant="destructive"
                   className="gap-1.5"
                   onClick={() => {
-                    const res = forceLogout(record.id);
-                    if (res.ok) showNotice(`Revoked ${res.sessionsRevoked ?? 0} session(s)`);
+                    void forceLogoutAsync(record.id).then((res) => {
+                      if (res.ok) showNotice(`Revoked ${res.sessionsRevoked ?? 0} session(s)`);
+                      else showNotice(res.error ?? 'Could not revoke sessions');
+                    });
                   }}
                 >
                   <LogOut className="h-3.5 w-3.5" />
@@ -370,8 +385,8 @@ export function CityAdminDetailPage({ userId }: CityAdminDetailPageProps) {
       <EditCityAdminModal
         record={editOpen ? record : null}
         onOpenChange={setEditOpen}
-        onSubmit={(id, input) => {
-          const res = updateCityAdmin(id, input);
+        onSubmit={async (id, input) => {
+          const res = await updateCityAdminAsync(id, input);
           if (res.ok) showNotice('City Admin updated');
           return res;
         }}
@@ -381,8 +396,8 @@ export function CityAdminDetailPage({ userId }: CityAdminDetailPageProps) {
         record={assignOpen ? record : null}
         unassignedCities={unassignedCities}
         onOpenChange={setAssignOpen}
-        onAssign={(id, cityId) => {
-          const res = assignCity(id, cityId);
+        onAssign={async (id, cityId) => {
+          const res = await assignCityAsync(id, cityId);
           if (res.ok) showNotice('City assignment updated');
           return res;
         }}

@@ -46,12 +46,17 @@ export function BookingDetailPage({
   scopedCityId = 1,
 }: BookingDetailPageProps): React.JSX.Element {
   const bookings = useBookingsStore((s) => s.bookings);
-  const editBooking = useBookingsStore((s) => s.editBooking);
-  const crmVerify = useBookingsStore((s) => s.crmVerify);
-  const crmReject = useBookingsStore((s) => s.crmReject);
-  const cancelBooking = useBookingsStore((s) => s.cancelBooking);
-  const uploadDocument = useBookingsStore((s) => s.uploadDocument);
-  const deleteDocument = useBookingsStore((s) => s.deleteDocument);
+  const loadBookings = useBookingsStore((s) => s.loadBookings);
+  const editBookingAsync = useBookingsStore((s) => s.editBookingAsync);
+  const crmVerifyAsync = useBookingsStore((s) => s.crmVerifyAsync);
+  const rejectAsync = useBookingsStore((s) => s.rejectAsync);
+  const cancelBookingAsync = useBookingsStore((s) => s.cancelBookingAsync);
+  const uploadDocumentAsync = useBookingsStore((s) => s.uploadDocumentAsync);
+  const deleteDocumentAsync = useBookingsStore((s) => s.deleteDocumentAsync);
+
+  React.useEffect(() => {
+    void loadBookings(true);
+  }, [loadBookings]);
 
   const booking = React.useMemo(
     () => (bookingId !== null ? bookings.find((b) => b.id === bookingId) ?? null : null),
@@ -68,13 +73,6 @@ export function BookingDetailPage({
 
   const listPath =
     roleScope === 'city_admin' ? '/city-admin/bookings/verification' : '/super-admin/bookings';
-  const actor = React.useMemo(
-    () =>
-      roleScope === 'city_admin'
-        ? { type: 'city_admin' as const, name: 'City Admin' }
-        : { type: 'super_admin' as const, name: 'Super Admin' },
-    [roleScope],
-  );
 
   if (!booking) {
     return (
@@ -283,7 +281,9 @@ export function BookingDetailPage({
                       variant="ghost"
                       size="sm"
                       className="text-destructive hover:text-destructive"
-                      onClick={() => deleteDocument(booking.id, doc.id)}
+                      onClick={() => {
+                        void deleteDocumentAsync(booking.id, doc.id);
+                      }}
                     >
                       Delete
                     </Button>
@@ -311,11 +311,14 @@ export function BookingDetailPage({
                 size="sm"
                 disabled={!selectedFileName}
                 onClick={() => {
-                  const res = uploadDocument(booking.id, docType, selectedFileName, actor.name);
-                  if (res.ok) {
-                    setSelectedFileName('');
-                    setFeedback({ type: 'ok', text: 'Document uploaded.' });
-                  }
+                  void uploadDocumentAsync(booking.id, docType, selectedFileName).then((res) => {
+                    if (res.ok) {
+                      setSelectedFileName('');
+                      setFeedback({ type: 'ok', text: 'Document uploaded.' });
+                    } else {
+                      setFeedback({ type: 'error', text: res.error ?? 'Upload failed.' });
+                    }
+                  });
                 }}
               >
                 <Upload className="mr-1.5 h-3.5 w-3.5" /> Upload
@@ -370,8 +373,8 @@ export function BookingDetailPage({
         booking={booking}
         open={editOpen}
         onOpenChange={setEditOpen}
-        onSave={(id, input) => {
-          const res = editBooking(id, input, actor.name);
+        onSave={async (id, input) => {
+          const res = await editBookingAsync(id, input);
           if (res.ok) setFeedback({ type: 'ok', text: 'Booking updated and builder notified.' });
           return res;
         }}
@@ -382,13 +385,16 @@ export function BookingDetailPage({
         open={verifyOpen}
         onOpenChange={setVerifyOpen}
         onConfirm={(notes) => {
-          const res = crmVerify(booking.id, actor, notes);
-          if (res.ok) {
-            setFeedback({
-              type: 'ok',
-              text: 'Booking verified & confirmed. Unit marked booked and commission triggered.',
-            });
-          }
+          void crmVerifyAsync(booking.id, notes).then((res) => {
+            if (res.ok) {
+              setFeedback({
+                type: 'ok',
+                text: 'Booking verified & confirmed. Unit marked booked and commission triggered.',
+              });
+            } else {
+              setFeedback({ type: 'error', text: res.error ?? 'Failed to verify booking.' });
+            }
+          });
         }}
       />
 
@@ -397,10 +403,13 @@ export function BookingDetailPage({
         open={rejectOpen}
         onOpenChange={setRejectOpen}
         onConfirm={(reason) => {
-          const res = crmReject(booking.id, reason, actor);
-          if (res.ok) {
-            setFeedback({ type: 'ok', text: 'Booking rejected and unit released.' });
-          }
+          void rejectAsync(booking.id, reason).then((res) => {
+            if (res.ok) {
+              setFeedback({ type: 'ok', text: 'Booking rejected and unit released.' });
+            } else {
+              setFeedback({ type: 'error', text: res.error ?? 'Failed to reject booking.' });
+            }
+          });
         }}
       />
 
@@ -409,16 +418,19 @@ export function BookingDetailPage({
         open={cancelOpen}
         onOpenChange={setCancelOpen}
         onConfirm={(category, reason) => {
-          const res = cancelBooking(booking.id, category, reason, actor);
-          if (res.ok) {
-            setFeedback({
-              type: 'ok',
-              text:
-                res.clawbackStatus === 'triggered'
-                  ? 'Booking cancelled, unit released, and commission clawback triggered.'
-                  : 'Booking cancelled and unit released.',
-            });
-          }
+          void cancelBookingAsync(booking.id, category, reason).then((res) => {
+            if (res.ok) {
+              setFeedback({
+                type: 'ok',
+                text:
+                  res.clawbackStatus === 'triggered'
+                    ? 'Booking cancelled, unit released, and commission clawback triggered.'
+                    : 'Booking cancelled and unit released.',
+              });
+            } else {
+              setFeedback({ type: 'error', text: res.error ?? 'Failed to cancel booking.' });
+            }
+          });
         }}
       />
     </PageContainer>

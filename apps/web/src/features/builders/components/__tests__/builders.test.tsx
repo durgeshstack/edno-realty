@@ -2,6 +2,8 @@ import { render, screen } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isValidGSTIN, isValidPAN } from '../../data/mock-builders-data';
 import { useBuildersStore } from '../../stores/builders-store';
+
+vi.mock('../../data/mock-builders-data', () => import('./fixtures'));
 import { BuilderDetailPage } from '../builder-detail-page';
 import { BuildersListPage } from '../builders-list-page';
 

@@ -1,7 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useCitiesStore } from '@/features/cities/stores/cities-store';
 import { validatePasswordPolicy } from '../../data/mock-city-admins-data';
-import { useCityAdminsStore } from '../../stores/city-admins-store';
+import { mergeAvailableCities, useCityAdminsStore } from '../../stores/city-admins-store';
+
+vi.mock('../../data/mock-city-admins-data', () => import('./fixtures'));
 import { CityAdminDetailPage } from '../city-admin-detail-page';
 import { CityAdminsListPage } from '../city-admins-list-page';
 import { PublicInviteFlow } from '../public-invite-flow';
@@ -122,5 +125,34 @@ describe('City Admin Creation & Impersonation (RESPONSIBILITY-05)', () => {
     expect(screen.getByText(/welcome to edno realty/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /continue/i }));
     expect(screen.getByText(/step 1 of 3: set password/i)).toBeInTheDocument();
+  });
+
+  it('shows active cities created in Cities store inside City Admin dropdown and allows assignment', () => {
+    useCitiesStore.setState({ cities: [], admins: [], auditLogs: [] });
+    useCityAdminsStore.setState({ records: [], auditLogs: [] });
+    const createdCity = useCitiesStore.getState().createCity({
+      state_id: 1,
+      name: 'Visakhapatnam',
+      city_admin_id: null,
+      status: 'active',
+    });
+    expect(createdCity.ok).toBe(true);
+
+    const available = mergeAvailableCities(useCitiesStore.getState().cities);
+    expect(available.some((c) => c.id === createdCity.createdId && c.name === 'Visakhapatnam')).toBe(
+      true,
+    );
+
+    const adminRes = useCityAdminsStore.getState().createCityAdmin({
+      first_name: 'Meera',
+      last_name: 'Nair',
+      email: 'meera.nair@test.local',
+      mobile: '9876501234',
+      city_id: createdCity.createdId ?? null,
+      invite_expiry_hours: 48,
+    });
+    expect(adminRes.ok).toBe(true);
+    const createdAdmin = useCityAdminsStore.getState().records.find((r) => r.id === adminRes.createdId);
+    expect(createdAdmin?.city?.name).toBe('Visakhapatnam');
   });
 });

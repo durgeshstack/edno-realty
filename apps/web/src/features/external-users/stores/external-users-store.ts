@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { ApiClientError } from '@/lib/api-client';
+import { externalUsersApi } from '../api/external-users-api';
 import {
   INITIAL_EXTERNAL_AUDIT_LOGS,
   INITIAL_EXTERNAL_USERS,
@@ -20,6 +22,34 @@ export interface ExternalUserMutationResult {
 interface ExternalUsersStoreState {
   records: ExternalUserRecord[];
   auditLogs: ExternalUserAuditLog[];
+  isLoading: boolean;
+  hasLoaded: boolean;
+  error: string | null;
+  isUnauthorized: boolean;
+
+  // Live API-backed methods (persist in PostgreSQL)
+  loadExternalUsers: (force?: boolean) => Promise<void>;
+  createExternalUserAsync: (input: {
+    first_name: string;
+    last_name: string;
+    email: string;
+    mobile: string;
+    role: ExternalUserRole;
+    invite_expiry_hours: number;
+  }) => Promise<ExternalUserMutationResult>;
+  updateExternalUserAsync: (
+    userId: number,
+    input: { first_name: string; last_name: string; email: string; mobile: string },
+  ) => Promise<ExternalUserMutationResult>;
+  changeStatusAsync: (
+    userId: number,
+    nextStatus: Extract<ExternalUserStatus, 'active' | 'inactive' | 'suspended'>,
+  ) => Promise<ExternalUserMutationResult>;
+  softDeleteAsync: (userId: number) => Promise<ExternalUserMutationResult>;
+  restoreAsync: (userId: number) => Promise<ExternalUserMutationResult>;
+  resendInviteAsync: (userId: number) => Promise<ExternalUserMutationResult>;
+  forceLogoutAsync: (userId: number) => Promise<ExternalUserMutationResult>;
+
   createExternalUser: (input: {
     first_name: string;
     last_name: string;
@@ -47,9 +77,125 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
+function getApiError(err: unknown): { message: string; isUnauthorized: boolean } {
+  if (err instanceof ApiClientError) {
+    return {
+      message:
+        err.status === 401
+          ? 'Please sign in as Super Admin to manage external users.'
+          : err.message,
+      isUnauthorized: err.status === 401,
+    };
+  }
+  return {
+    message: err instanceof Error ? err.message : 'Request failed. Please try again.',
+    isUnauthorized: false,
+  };
+}
+
 export const useExternalUsersStore = create<ExternalUsersStoreState>((set, get) => ({
   records: INITIAL_EXTERNAL_USERS,
   auditLogs: INITIAL_EXTERNAL_AUDIT_LOGS,
+  isLoading: false,
+  hasLoaded: false,
+  error: null,
+  isUnauthorized: false,
+
+  loadExternalUsers: async (force = false) => {
+    const state = get();
+    if (state.isLoading) return;
+    if (!force && state.hasLoaded && !state.error) return;
+    set({ isLoading: true, error: null, isUnauthorized: false });
+    try {
+      const data = await externalUsersApi.list();
+      set({
+        records: data.records,
+        auditLogs: data.audit_logs,
+        isLoading: false,
+        hasLoaded: true,
+        error: null,
+        isUnauthorized: false,
+      });
+    } catch (err) {
+      const parsed = getApiError(err);
+      set({
+        isLoading: false,
+        hasLoaded: false,
+        error: parsed.message,
+        isUnauthorized: parsed.isUnauthorized,
+      });
+    }
+  },
+
+  createExternalUserAsync: async (input) => {
+    try {
+      const created = await externalUsersApi.create(input);
+      await get().loadExternalUsers(true);
+      return { ok: true, createdId: created.id };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  updateExternalUserAsync: async (userId, input) => {
+    try {
+      await externalUsersApi.update(userId, input);
+      await get().loadExternalUsers(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  changeStatusAsync: async (userId, nextStatus) => {
+    try {
+      await externalUsersApi.changeStatus(userId, nextStatus);
+      await get().loadExternalUsers(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  softDeleteAsync: async (userId) => {
+    try {
+      await externalUsersApi.softDelete(userId);
+      await get().loadExternalUsers(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  restoreAsync: async (userId) => {
+    try {
+      await externalUsersApi.restore(userId);
+      await get().loadExternalUsers(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  resendInviteAsync: async (userId) => {
+    try {
+      await externalUsersApi.resendInvite(userId);
+      await get().loadExternalUsers(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  forceLogoutAsync: async (userId) => {
+    try {
+      const res = await externalUsersApi.forceLogout(userId);
+      await get().loadExternalUsers(true);
+      return { ok: true, sessionsRevoked: res.sessions_revoked };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
 
   createExternalUser: ({ first_name, last_name, email, mobile, role, invite_expiry_hours }) => {
     const fName = first_name.trim();

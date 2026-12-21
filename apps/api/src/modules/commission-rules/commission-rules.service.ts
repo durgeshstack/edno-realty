@@ -151,11 +151,13 @@ export async function createCommissionRuleTransactional(
       );
 
       await trx('audit_logs').insert({
+        user_type: 'user',
+        user_id: actorUserId,
         entity_type: 'commission_rule',
         entity_id: created.id,
         action: 'create',
-        actor_id: actorUserId,
-        new_values: JSON.stringify({ rule_code: ruleCode, ...input }),
+        old_value: null,
+        new_value: JSON.stringify({ rule_code: ruleCode, ...input }),
       });
 
       return { id: Number(created.id), rule_code: String(created.rule_code) };
@@ -252,12 +254,13 @@ export async function updateCommissionRuleTransactional(
         });
 
       await trx('audit_logs').insert({
+        user_type: 'user',
+        user_id: actorUserId,
         entity_type: 'commission_rule',
         entity_id: ruleId,
         action: 'update',
-        actor_id: actorUserId,
-        old_values: JSON.stringify({ rule_name: existing.rule_name, effective_to: existing.effective_to }),
-        new_values: JSON.stringify(input),
+        old_value: JSON.stringify({ rule_name: existing.rule_name, effective_to: existing.effective_to }),
+        new_value: JSON.stringify(input),
       });
     }, existingTrx);
   } catch (error) {

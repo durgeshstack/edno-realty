@@ -7,6 +7,8 @@ import {
   validateSlabs,
 } from '../../data/mock-commission-rules-data';
 import { useCommissionRulesStore } from '../../stores/commission-rules-store';
+
+vi.mock('../../data/mock-commission-rules-data', () => import('./fixtures'));
 import { CampaignBonusesPage } from '../campaign-bonuses-page';
 import { CommissionRuleDetailPage } from '../commission-rule-detail-page';
 import { CommissionRuleEditorPage } from '../commission-rule-editor-page';

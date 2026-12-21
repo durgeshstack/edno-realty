@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { maskSensitiveData } from '@real-estate/shared';
+import { ApiClientError } from '@/lib/api-client';
+import { auditApi } from '../api/audit-api';
 import {
   AUDIT_ROLE_PERSONAS,
   INITIAL_AUDIT_LOGS,
@@ -11,7 +13,17 @@ interface AuditStoreState {
   activePersona: AuditRolePersona;
   auditLogs: AuditLogItem[];
   loginHistory: LoginHistoryItem[];
+  isLoading: boolean;
+  hasLoaded: boolean;
+  error: string | null;
+  isUnauthorized: boolean;
 
+  loadAudit: (force?: boolean) => Promise<void>;
+  recordExportAuditAsync: (
+    entityType: 'audit_log' | 'login_history',
+    fileName: string,
+    rowCount: number,
+  ) => Promise<{ ok: boolean; error?: string }>;
   setActivePersona: (role: AuditRolePersona['role']) => void;
   recordExportAudit: (entityType: 'audit_log' | 'login_history', fileName: string, rowCount: number) => void;
   resetDemoData: () => void;
@@ -21,10 +33,53 @@ export const useAuditStore = create<AuditStoreState>((set, get) => ({
   activePersona: AUDIT_ROLE_PERSONAS[0]!,
   auditLogs: INITIAL_AUDIT_LOGS,
   loginHistory: INITIAL_LOGIN_HISTORY,
+  isLoading: false,
+  hasLoaded: false,
+  error: null,
+  isUnauthorized: false,
+
+  loadAudit: async (force = false) => {
+    const s = get();
+    if (s.isLoading || (!force && s.hasLoaded && !s.error)) return;
+    set({ isLoading: true, error: null, isUnauthorized: false });
+    try {
+      const data = await auditApi.list();
+      set({
+        auditLogs: data.audit_logs,
+        loginHistory: data.login_history,
+        isLoading: false,
+        hasLoaded: true,
+        error: null,
+        isUnauthorized: false,
+      });
+    } catch (err) {
+      const isUnauthorized = err instanceof ApiClientError && err.status === 401;
+      set({
+        isLoading: false,
+        hasLoaded: false,
+        isUnauthorized,
+        error: isUnauthorized
+          ? 'Please sign in as Super Admin to view audit logs.'
+          : err instanceof Error
+            ? err.message
+            : 'Failed to load audit logs.',
+      });
+    }
+  },
 
   setActivePersona: (role) => {
     const found = AUDIT_ROLE_PERSONAS.find((p) => p.role === role);
     if (found) set({ activePersona: found });
+  },
+
+  recordExportAuditAsync: async (entityType, fileName, rowCount) => {
+    try {
+      await auditApi.recordExport({ entity_type: entityType, file_name: fileName, row_count: rowCount });
+      await get().loadAudit(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to log export.' };
+    }
   },
 
   recordExportAudit: (entityType, fileName, rowCount) => {

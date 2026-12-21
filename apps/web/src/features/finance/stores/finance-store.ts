@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { ApiClientError } from '@/lib/api-client';
+import { financeApi } from '../api/finance-api';
 import {
   allocateClawbacksForPayout,
   assertBalancedJournal,
@@ -67,6 +69,59 @@ interface FinanceStoreState {
   payoutClawbackAllocations: PayoutClawbackAllocationItem[];
   clawbacks: ClawbackItem[];
   settings: FinanceSettings;
+  isLoading: boolean;
+  hasLoaded: boolean;
+  error: string | null;
+  isUnauthorized: boolean;
+
+  loadFinanceState: (force?: boolean) => Promise<void>;
+  requestPayoutAsync: (
+    partnerId: number,
+    notes: string,
+    options?: RequestPayoutOptions,
+  ) => Promise<FinanceMutationResult>;
+  approvePayoutAsync: (payoutId: number) => Promise<FinanceMutationResult>;
+  markPayoutPaidAsync: (
+    payoutId: number,
+    input: {
+      payment_mode: PayoutPaymentMode;
+      payment_reference: string;
+      payout_date: string;
+      notes: string;
+      idempotency_key?: string;
+    },
+  ) => Promise<FinanceMutationResult>;
+  cancelPayoutRequestAsync: (payoutId: number, reason: string) => Promise<FinanceMutationResult>;
+  receiveBuilderCommissionAsync: (
+    id: number,
+    input: {
+      received_amount: number;
+      tds_deducted: number;
+      received_date: string;
+      payment_reference: string;
+    },
+  ) => Promise<FinanceMutationResult>;
+  reverseBuilderCommissionAsync: (id: number, reason: string) => Promise<FinanceMutationResult>;
+  markClawbackManualInvoiceAsync: (
+    id: number,
+    invoiceNumber: string,
+    notes: string,
+  ) => Promise<FinanceMutationResult>;
+  reverseTransactionAsync: (txnId: number, reason: string) => Promise<FinanceMutationResult>;
+  createManualAdjustmentAsync: (input: {
+    description: string;
+    debit_account_code: string;
+    credit_account_code: string;
+    amount: number;
+    date: string;
+  }) => Promise<FinanceMutationResult>;
+  createAccountAsync: (input: {
+    account_code: string;
+    account_name: string;
+    account_type: AccountType;
+    account_subtype: string;
+  }) => Promise<FinanceMutationResult>;
+  updateSettingsAsync: (next: FinanceSettings) => Promise<FinanceMutationResult>;
 
   requestPayout: (
     partnerId: number,
@@ -265,6 +320,201 @@ const seed = buildInitialFinanceSeed();
 
 export const useFinanceStore = create<FinanceStoreState>((set, get) => ({
   ...seed,
+  isLoading: false,
+  hasLoaded: false,
+  error: null,
+  isUnauthorized: false,
+
+  loadFinanceState: async (force = false) => {
+    const s = get();
+    if (s.isLoading || (!force && s.hasLoaded && !s.error)) return;
+    set({ isLoading: true, error: null, isUnauthorized: false });
+    try {
+      const data = await financeApi.getState();
+      set({
+        accounts: data.accounts,
+        transactions: data.transactions,
+        entries: data.entries,
+        partnerCommissions: data.partner_commissions,
+        quarterlyTrueUps: data.quarterly_true_ups,
+        builderCommissions: data.builder_commissions,
+        payouts: data.payouts,
+        payoutAllocations: data.payout_allocations,
+        payoutClawbackAllocations: data.payout_clawback_allocations,
+        clawbacks: data.clawbacks,
+        settings: data.settings,
+        isLoading: false,
+        hasLoaded: true,
+        error: null,
+        isUnauthorized: false,
+      });
+    } catch (err) {
+      const isUnauthorized = err instanceof ApiClientError && err.status === 401;
+      set({
+        isLoading: false,
+        hasLoaded: false,
+        isUnauthorized,
+        error: isUnauthorized
+          ? 'Please sign in as Super Admin to view finance ledger.'
+          : err instanceof Error
+            ? err.message
+            : 'Failed to load finance state.',
+      });
+    }
+  },
+
+  requestPayoutAsync: async (partnerId, notes, options) => {
+    try {
+      const data = await financeApi.requestPayout({
+        partner_id: partnerId,
+        notes,
+        selected_commission_ids: options?.selectedCommissionIds,
+        selected_true_up_ids: options?.selectedTrueUpIds,
+        idempotency_key: options?.idempotencyKey,
+      });
+      set({
+        accounts: data.accounts,
+        transactions: data.transactions,
+        entries: data.entries,
+        partnerCommissions: data.partner_commissions,
+        quarterlyTrueUps: data.quarterly_true_ups,
+        builderCommissions: data.builder_commissions,
+        payouts: data.payouts,
+        payoutAllocations: data.payout_allocations,
+        payoutClawbackAllocations: data.payout_clawback_allocations,
+        clawbacks: data.clawbacks,
+        settings: data.settings,
+      });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to request payout.' };
+    }
+  },
+
+  approvePayoutAsync: async (payoutId) => {
+    try {
+      const data = await financeApi.approvePayout(payoutId);
+      set({ payouts: data.payouts, payoutAllocations: data.payout_allocations });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to approve payout.' };
+    }
+  },
+
+  markPayoutPaidAsync: async (payoutId, input) => {
+    try {
+      const data = await financeApi.markPaid(payoutId, input);
+      set({
+        accounts: data.accounts,
+        transactions: data.transactions,
+        entries: data.entries,
+        partnerCommissions: data.partner_commissions,
+        quarterlyTrueUps: data.quarterly_true_ups,
+        payouts: data.payouts,
+        payoutAllocations: data.payout_allocations,
+        payoutClawbackAllocations: data.payout_clawback_allocations,
+        clawbacks: data.clawbacks,
+      });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to mark payout paid.' };
+    }
+  },
+
+  cancelPayoutRequestAsync: async (payoutId, reason) => {
+    try {
+      const data = await financeApi.cancelPayout(payoutId, reason);
+      set({
+        partnerCommissions: data.partner_commissions,
+        quarterlyTrueUps: data.quarterly_true_ups,
+        payouts: data.payouts,
+        payoutAllocations: data.payout_allocations,
+        payoutClawbackAllocations: data.payout_clawback_allocations,
+        clawbacks: data.clawbacks,
+      });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to cancel payout.' };
+    }
+  },
+
+  receiveBuilderCommissionAsync: async (id, input) => {
+    try {
+      const data = await financeApi.receiveBuilderCommission(id, input);
+      set({
+        transactions: data.transactions,
+        entries: data.entries,
+        builderCommissions: data.builder_commissions,
+      });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to receive commission.' };
+    }
+  },
+
+  reverseBuilderCommissionAsync: async (id, reason) => {
+    try {
+      const data = await financeApi.reverseBuilderCommission(id, reason);
+      set({
+        transactions: data.transactions,
+        entries: data.entries,
+        builderCommissions: data.builder_commissions,
+      });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to reverse commission.' };
+    }
+  },
+
+  markClawbackManualInvoiceAsync: async (id, invoiceNumber, notes) => {
+    try {
+      const data = await financeApi.markClawbackManualInvoice(id, invoiceNumber, notes);
+      set({ clawbacks: data.clawbacks });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to update clawback.' };
+    }
+  },
+
+  reverseTransactionAsync: async (txnId, reason) => {
+    try {
+      const data = await financeApi.reverseTransaction(txnId, reason);
+      set({ transactions: data.transactions, entries: data.entries });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to reverse transaction.' };
+    }
+  },
+
+  createManualAdjustmentAsync: async (input) => {
+    try {
+      const data = await financeApi.createManualAdjustment(input);
+      set({ transactions: data.transactions, entries: data.entries });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to post adjustment.' };
+    }
+  },
+
+  createAccountAsync: async (input) => {
+    try {
+      const data = await financeApi.createAccount(input);
+      set({ accounts: data.accounts });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to create account.' };
+    }
+  },
+
+  updateSettingsAsync: async (next) => {
+    try {
+      const data = await financeApi.saveSettings(next);
+      set({ settings: data.settings });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to save settings.' };
+    }
+  },
 
   requestPayout: (partnerId, notes, options) => {
     const state = get();

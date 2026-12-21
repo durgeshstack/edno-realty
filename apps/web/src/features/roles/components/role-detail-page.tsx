@@ -55,11 +55,16 @@ export function RoleDetailPage({ roleId }: RoleDetailPageProps) {
   const router = useRouter();
   const roles = useRolesStore((s) => s.roles);
   const auditLogs = useRolesStore((s) => s.auditLogs);
-  const updateRoleInfo = useRolesStore((s) => s.updateRoleInfo);
-  const updateRolePermissions = useRolesStore((s) => s.updateRolePermissions);
-  const toggleRoleStatus = useRolesStore((s) => s.toggleRoleStatus);
-  const cloneRole = useRolesStore((s) => s.cloneRole);
-  const deleteRole = useRolesStore((s) => s.deleteRole);
+  const loadRoleDetail = useRolesStore((s) => s.loadRoleDetail);
+  const updateRoleInfoAsync = useRolesStore((s) => s.updateRoleInfoAsync);
+  const updateRolePermissionsAsync = useRolesStore((s) => s.updateRolePermissionsAsync);
+  const toggleRoleStatusAsync = useRolesStore((s) => s.toggleRoleStatusAsync);
+  const cloneRoleAsync = useRolesStore((s) => s.cloneRoleAsync);
+  const deleteRoleAsync = useRolesStore((s) => s.deleteRoleAsync);
+
+  React.useEffect(() => {
+    void loadRoleDetail(roleId);
+  }, [loadRoleDetail, roleId]);
 
   const role = roles.find((r) => r.id === roleId);
   const roleLogs = React.useMemo(
@@ -143,18 +148,24 @@ export function RoleDetailPage({ roleId }: RoleDetailPageProps) {
       setConfirmSaveOpen(true);
       return;
     }
-    const res = updateRolePermissions(role.id, draftPermissions);
-    if (res.ok) {
-      showNotice("Changes applied. Users' next API call will use new permissions.");
-    }
+    void updateRolePermissionsAsync(role.id, draftPermissions).then((res) => {
+      if (res.ok) {
+        showNotice("Changes applied. Users' next API call will use new permissions.");
+      } else {
+        showNotice(res.error ?? 'Failed to save permissions.');
+      }
+    });
   };
 
   const handleConfirmSave = () => {
-    const res = updateRolePermissions(role.id, draftPermissions);
-    setConfirmSaveOpen(false);
-    if (res.ok) {
-      showNotice("Changes applied. Users' next API call will use new permissions.");
-    }
+    void updateRolePermissionsAsync(role.id, draftPermissions).then((res) => {
+      setConfirmSaveOpen(false);
+      if (res.ok) {
+        showNotice("Changes applied. Users' next API call will use new permissions.");
+      } else {
+        showNotice(res.error ?? 'Failed to save permissions.');
+      }
+    });
   };
 
   return (
@@ -205,8 +216,10 @@ export function RoleDetailPage({ roleId }: RoleDetailPageProps) {
                 size="sm"
                 className="gap-1.5"
                 onClick={() => {
-                  const res = toggleRoleStatus(role.id, !role.is_active);
-                  if (res.ok) showNotice(role.is_active ? 'Role deactivated' : 'Role reactivated');
+                  void toggleRoleStatusAsync(role.id, !role.is_active).then((res) => {
+                    if (res.ok) showNotice(role.is_active ? 'Role deactivated' : 'Role reactivated');
+                    else showNotice(res.error ?? 'Could not update role status');
+                  });
                 }}
               >
                 <Power className="h-3.5 w-3.5" />
@@ -528,8 +541,8 @@ export function RoleDetailPage({ roleId }: RoleDetailPageProps) {
       <EditRoleModal
         role={editOpen ? role : null}
         onOpenChange={setEditOpen}
-        onSubmit={(id, input) => {
-          const res = updateRoleInfo(id, input);
+        onSubmit={async (id, input) => {
+          const res = await updateRoleInfoAsync(id, input);
           if (res.ok) showNotice('Role updated');
           return res;
         }}
@@ -538,8 +551,8 @@ export function RoleDetailPage({ roleId }: RoleDetailPageProps) {
       <CloneRoleModal
         sourceRole={cloneOpen ? role : null}
         onOpenChange={setCloneOpen}
-        onClone={(id, input) => {
-          const res = cloneRole(id, input);
+        onClone={async (id, input) => {
+          const res = await cloneRoleAsync(id, input);
           if (res.ok && res.createdId) {
             showNotice('Role cloned');
             router.push(`/super-admin/roles/${encodeRouteId(res.createdId)}`);
@@ -552,10 +565,13 @@ export function RoleDetailPage({ roleId }: RoleDetailPageProps) {
         role={deleteOpen ? role : null}
         onOpenChange={setDeleteOpen}
         onConfirmDelete={(id) => {
-          const res = deleteRole(id);
-          if (res.ok) {
-            router.push('/super-admin/roles');
-          }
+          void deleteRoleAsync(id).then((res) => {
+            if (res.ok) {
+              router.push('/super-admin/roles');
+            } else {
+              showNotice(res.error ?? 'Could not delete role');
+            }
+          });
         }}
       />
     </PageContainer>

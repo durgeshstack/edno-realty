@@ -23,8 +23,13 @@ import { useSettingsStore } from '../stores/settings-store';
 
 export function TemplateEditorPage({ encodedId }: { encodedId: string }): React.JSX.Element {
   const templates = useSettingsStore((s) => s.templates);
-  const updateTemplate = useSettingsStore((s) => s.updateTemplate);
-  const resetTemplate = useSettingsStore((s) => s.resetTemplate);
+  const loadSettings = useSettingsStore((s) => s.loadSettings);
+  const updateTemplateAsync = useSettingsStore((s) => s.updateTemplateAsync);
+  const resetTemplateAsync = useSettingsStore((s) => s.resetTemplateAsync);
+
+  React.useEffect(() => {
+    void loadSettings(true);
+  }, [loadSettings]);
 
   const id = decodeRouteId(encodedId);
   const template = templates.find((t) => t.id === id);
@@ -166,12 +171,13 @@ export function TemplateEditorPage({ encodedId }: { encodedId: string }): React.
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  const res = resetTemplate(template.id);
-                  setNotice(
-                    res.ok
-                      ? { ok: true, text: 'Template reset to default.' }
-                      : { ok: false, text: res.error ?? 'Reset failed.' },
-                  );
+                  void resetTemplateAsync(template.id).then((res) => {
+                    setNotice(
+                      res.ok
+                        ? { ok: true, text: 'Template reset to default.' }
+                        : { ok: false, text: res.error ?? 'Reset failed.' },
+                    );
+                  });
                 }}
               >
                 <RotateCcw className="mr-1.5 h-4 w-4" /> Reset to Default
@@ -179,16 +185,17 @@ export function TemplateEditorPage({ encodedId }: { encodedId: string }): React.
               <Button
                 size="sm"
                 onClick={() => {
-                  const res = updateTemplate(template.id, {
+                  void updateTemplateAsync(template.id, {
                     subject: template.channel === 'email' ? subject : null,
                     body,
                     is_active: isActive,
+                  }).then((res) => {
+                    setNotice(
+                      res.ok
+                        ? { ok: true, text: 'Template updated.' }
+                        : { ok: false, text: res.error ?? 'Failed to update template.' },
+                    );
                   });
-                  setNotice(
-                    res.ok
-                      ? { ok: true, text: 'Template updated.' }
-                      : { ok: false, text: res.error ?? 'Failed to update template.' },
-                  );
                 }}
               >
                 <Save className="mr-1.5 h-4 w-4" /> Save

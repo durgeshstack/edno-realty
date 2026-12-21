@@ -69,16 +69,25 @@ export function CitiesListPage() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
+  const states = useCitiesStore((s) => s.states);
   const cities = useCitiesStore((s) => s.cities);
   const admins = useCitiesStore((s) => s.admins);
-  const createCity = useCitiesStore((s) => s.createCity);
-  const updateCity = useCitiesStore((s) => s.updateCity);
-  const changeCityStatus = useCitiesStore((s) => s.changeCityStatus);
-  const softDeleteCity = useCitiesStore((s) => s.softDeleteCity);
-  const restoreCity = useCitiesStore((s) => s.restoreCity);
-  const assignCityAdmin = useCitiesStore((s) => s.assignCityAdmin);
-  const unassignCityAdmin = useCitiesStore((s) => s.unassignCityAdmin);
-  const bulkCreateCities = useCitiesStore((s) => s.bulkCreateCities);
+  const isLoading = useCitiesStore((s) => s.isLoading);
+  const loadError = useCitiesStore((s) => s.error);
+  const isUnauthorized = useCitiesStore((s) => s.isUnauthorized);
+  const loadCities = useCitiesStore((s) => s.loadCities);
+  const createCityAsync = useCitiesStore((s) => s.createCityAsync);
+  const updateCityAsync = useCitiesStore((s) => s.updateCityAsync);
+  const changeCityStatusAsync = useCitiesStore((s) => s.changeCityStatusAsync);
+  const softDeleteCityAsync = useCitiesStore((s) => s.softDeleteCityAsync);
+  const restoreCityAsync = useCitiesStore((s) => s.restoreCityAsync);
+  const assignCityAdminAsync = useCitiesStore((s) => s.assignCityAdminAsync);
+  const unassignCityAdminAsync = useCitiesStore((s) => s.unassignCityAdminAsync);
+  const bulkCreateCitiesAsync = useCitiesStore((s) => s.bulkCreateCitiesAsync);
+
+  React.useEffect(() => {
+    void loadCities(true);
+  }, [loadCities]);
 
   // URL-synced filters
   const search = searchParams.get('search') ?? '';
@@ -179,9 +188,9 @@ export function CitiesListPage() {
   };
 
   const handleToggleStatus = React.useCallback(
-    (city: CityRecord) => {
+    async (city: CityRecord) => {
       const nextStatus = city.status === 'active' ? 'inactive' : 'active';
-      const res = changeCityStatus(city.id, nextStatus);
+      const res = await changeCityStatusAsync(city.id, nextStatus);
       if (!res.ok) {
         if (res.blocked) {
           setStatusBlockedCity(city);
@@ -192,7 +201,7 @@ export function CitiesListPage() {
       }
       showNotice(`Status updated to ${nextStatus}`);
     },
-    [changeCityStatus, showNotice],
+    [changeCityStatusAsync, showNotice],
   );
 
   const columns: DataTableColumn<CityRecord>[] = React.useMemo(
@@ -318,8 +327,10 @@ export function CitiesListPage() {
               {row.is_deleted ? (
                 <DropdownMenuItem
                   onClick={() => {
-                    const res = restoreCity(row.id);
-                    if (res.ok) showNotice(`City "${row.name}" restored`);
+                    void restoreCityAsync(row.id).then((res) => {
+                      if (res.ok) showNotice(`City "${row.name}" restored`);
+                      else showNotice(res.error ?? 'Could not restore city', 'error');
+                    });
                   }}
                 >
                   <RotateCcw className="mr-2 h-4 w-4" />
@@ -343,8 +354,10 @@ export function CitiesListPage() {
                   {row.city_admin_id ? (
                     <DropdownMenuItem
                       onClick={() => {
-                        const res = unassignCityAdmin(row.id);
-                        if (res.ok) showNotice('Admin unassigned');
+                        void unassignCityAdminAsync(row.id).then((res) => {
+                          if (res.ok) showNotice('Admin unassigned');
+                          else showNotice(res.error ?? 'Could not unassign admin', 'error');
+                        });
                       }}
                     >
                       <UserMinus className="mr-2 h-4 w-4" />
@@ -366,7 +379,7 @@ export function CitiesListPage() {
         ),
       },
     ],
-    [adminById, handleToggleStatus, restoreCity, showNotice, unassignCityAdmin],
+    [adminById, handleToggleStatus, restoreCityAsync, showNotice, unassignCityAdminAsync],
   );
 
   return (
@@ -523,10 +536,29 @@ export function CitiesListPage() {
       </Card>
 
       {/* Cities Table */}
+      {loadError ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-xs text-destructive"
+        >
+          <span>{loadError}</span>
+          {isUnauthorized ? (
+            <Button asChild size="sm" variant="default">
+              <Link href="/login">Sign in</Link>
+            </Button>
+          ) : (
+            <Button type="button" size="sm" variant="outline" onClick={() => void loadCities(true)}>
+              Retry
+            </Button>
+          )}
+        </div>
+      ) : null}
+
       <Card className="p-4 md:p-5">
         <DataTable
           columns={columns}
           data={paginatedCities}
+          isLoading={isLoading && cities.length === 0}
           rowKey={(row) => row.id}
           sortBy={sortBy}
           sortOrder={sortOrder}
@@ -554,10 +586,11 @@ export function CitiesListPage() {
       <AddCityModal
         open={addOpen}
         onOpenChange={setAddOpen}
+        states={states}
         unassignedAdmins={unassignedAdmins}
-        onSubmit={(input) => {
-          const res = createCity(input);
-          if (res.ok) showNotice('City created');
+        onSubmit={async (input) => {
+          const res = await createCityAsync(input);
+          if (res.ok) showNotice('City created and saved to database');
           return res;
         }}
       />
@@ -567,8 +600,8 @@ export function CitiesListPage() {
         onOpenChange={(open) => {
           if (!open) setEditCity(null);
         }}
-        onSubmit={(cityId, input) => {
-          const res = updateCity(cityId, input);
+        onSubmit={async (cityId, input) => {
+          const res = await updateCityAsync(cityId, input);
           if (res.ok) showNotice('City updated');
           return res;
         }}
@@ -580,9 +613,10 @@ export function CitiesListPage() {
           if (!open) setDeleteCity(null);
         }}
         onConfirmDelete={(cityId) => {
-          const res = softDeleteCity(cityId);
-          if (res.ok) showNotice('City deleted');
-          else showNotice(res.error ?? 'Could not delete city', 'error');
+          void softDeleteCityAsync(cityId).then((res) => {
+            if (res.ok) showNotice('City deleted');
+            else showNotice(res.error ?? 'Could not delete city', 'error');
+          });
         }}
       />
 
@@ -602,8 +636,8 @@ export function CitiesListPage() {
         onOpenChange={(open) => {
           if (!open) setAssignCity(null);
         }}
-        onAssign={(cityId, adminId) => {
-          const res = assignCityAdmin(cityId, adminId);
+        onAssign={async (cityId, adminId) => {
+          const res = await assignCityAdminAsync(cityId, adminId);
           if (res.ok) showNotice('Admin reassigned');
           return res;
         }}
@@ -613,10 +647,14 @@ export function CitiesListPage() {
         open={csvOpen}
         onOpenChange={setCsvOpen}
         existingCities={cities}
-        onConfirm={(rows) => {
-          const res = bulkCreateCities(rows);
-          showNotice(`${res.created} cities created`);
-          return res;
+        onConfirm={async (rows) => {
+          const res = await bulkCreateCitiesAsync(rows);
+          if (res.ok) {
+            showNotice(`${res.created} cities created${res.skipped ? ` (${res.skipped} skipped)` : ''}`);
+          } else {
+            showNotice(res.error ?? 'Bulk upload failed', 'error');
+          }
+          return { created: res.created };
         }}
       />
     </PageContainer>

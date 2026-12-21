@@ -23,7 +23,7 @@ interface CloneRuleModalProps {
     rule_name: string;
     effective_from: string;
     effective_to: string | null;
-  }) => { ok: boolean; error?: string };
+  }) => { ok: boolean; error?: string } | Promise<{ ok: boolean; error?: string }>;
 }
 
 export function CloneRuleModal({
@@ -48,10 +48,10 @@ export function CloneRuleModal({
 
   if (!rule) return <></>;
 
-  function handleSubmit(e: React.FormEvent): void {
+  async function handleSubmit(e: React.FormEvent): Promise<void> {
     e.preventDefault();
     setError(null);
-    const res = onConfirm({
+    const res = await onConfirm({
       rule_name: name,
       effective_from: from,
       effective_to: to || null,

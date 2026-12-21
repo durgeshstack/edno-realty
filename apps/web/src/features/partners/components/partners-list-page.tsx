@@ -36,7 +36,8 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { encodeRouteId } from '@/lib/url-id';
 import { cn } from '@/lib/utils';
-import { PARTNER_CITIES_CATALOG, formatINR } from '../data/mock-partners-data';
+import { useCitiesStore } from '@/features/cities/stores/cities-store';
+import { formatINR } from '../data/mock-partners-data';
 import { usePartnersStore } from '../stores/partners-store';
 import type {
   PartnerCategory,
@@ -49,6 +50,7 @@ import {
   DeletePartnerBlockedModal,
   DirectCreatePartnerModal,
   EditPartnerModal,
+  mergePartnerCities,
 } from './partner-modals';
 
 const CATEGORY_OPTIONS: DropdownOption<string>[] = [
@@ -63,11 +65,6 @@ const STATUS_OPTIONS: DropdownOption<string>[] = [
   { value: 'pending_password_setup', label: 'Pending Setup' },
   { value: 'suspended', label: 'Suspended' },
   { value: 'deactivated', label: 'Deactivated' },
-];
-
-const CITY_FILTER_OPTIONS: DropdownOption<string>[] = [
-  { value: 'all', label: 'All Cities' },
-  ...PARTNER_CITIES_CATALOG.map((c) => ({ value: String(c.id), label: c.name })),
 ];
 
 export function PartnerStatusBadge({ status }: { status: PartnerStatus }): React.JSX.Element {
@@ -114,14 +111,33 @@ export function PartnersListPage(): React.JSX.Element {
 
   const partners = usePartnersStore((s) => s.partners);
   const pendingRequests = usePartnersStore((s) => s.pendingRequests);
-  const directCreatePartner = usePartnersStore((s) => s.directCreatePartner);
-  const updatePartner = usePartnersStore((s) => s.updatePartner);
-  const changeStatus = usePartnersStore((s) => s.changeStatus);
-  const softDelete = usePartnersStore((s) => s.softDelete);
-  const restore = usePartnersStore((s) => s.restore);
-  const addCities = usePartnersStore((s) => s.addCities);
-  const resendInvite = usePartnersStore((s) => s.resendInvite);
-  const forceLogout = usePartnersStore((s) => s.forceLogout);
+  const isLoading = usePartnersStore((s) => s.isLoading);
+  const loadError = usePartnersStore((s) => s.error);
+  const isUnauthorized = usePartnersStore((s) => s.isUnauthorized);
+  const loadPartners = usePartnersStore((s) => s.loadPartners);
+  const directCreatePartnerAsync = usePartnersStore((s) => s.directCreatePartnerAsync);
+  const updatePartnerAsync = usePartnersStore((s) => s.updatePartnerAsync);
+  const changeStatusAsync = usePartnersStore((s) => s.changeStatusAsync);
+  const softDeleteAsync = usePartnersStore((s) => s.softDeleteAsync);
+  const restoreAsync = usePartnersStore((s) => s.restoreAsync);
+  const addCitiesAsync = usePartnersStore((s) => s.addCitiesAsync);
+  const resendInviteAsync = usePartnersStore((s) => s.resendInviteAsync);
+  const forceLogoutAsync = usePartnersStore((s) => s.forceLogoutAsync);
+  const storeCities = useCitiesStore((s) => s.cities);
+  const loadCities = useCitiesStore((s) => s.loadCities);
+
+  React.useEffect(() => {
+    void loadCities(true);
+    void loadPartners(true);
+  }, [loadCities, loadPartners]);
+
+  const CITY_FILTER_OPTIONS = React.useMemo<DropdownOption<string>[]>(
+    () => [
+      { value: 'all', label: 'All Cities' },
+      ...mergePartnerCities(storeCities).map((c) => ({ value: String(c.id), label: c.name })),
+    ],
+    [storeCities],
+  );
 
   const pendingCount = React.useMemo(
     () => pendingRequests.filter((r) => r.status === 'pending').length,
@@ -194,12 +210,14 @@ export function PartnersListPage(): React.JSX.Element {
   }
 
   function handleDelete(row: PartnerRecord): void {
-    const res = softDelete(row.id);
-    if (!res.ok && res.deleteBlocked) {
-      setDeleteBlocked({ name: row.name, details: res.deleteBlocked });
-      return;
-    }
-    if (res.ok) showNotice(`${row.name} moved to deleted.`);
+    void softDeleteAsync(row.id).then((res) => {
+      if (!res.ok && res.deleteBlocked) {
+        setDeleteBlocked({ name: row.name, details: res.deleteBlocked });
+        return;
+      }
+      if (res.ok) showNotice(`${row.name} moved to deleted.`);
+      else showNotice(res.error ?? 'Could not delete partner.');
+    });
   }
 
   const columns: DataTableColumn<PartnerRecord>[] = [
@@ -308,8 +326,10 @@ export function PartnersListPage(): React.JSX.Element {
                   {row.status === 'pending_password_setup' ? (
                     <DropdownMenuItem
                       onClick={() => {
-                        resendInvite(row.id);
-                        showNotice(`Setup email resent to ${row.email}.`);
+                        void resendInviteAsync(row.id).then((res) => {
+                          if (res.ok) showNotice(`Setup email resent to ${row.email}.`);
+                          else showNotice(res.error ?? 'Could not resend link.');
+                        });
                       }}
                     >
                       <Mail className="mr-2 h-4 w-4" /> Resend Setup Link
@@ -318,8 +338,10 @@ export function PartnersListPage(): React.JSX.Element {
                   {row.active_sessions.length > 0 ? (
                     <DropdownMenuItem
                       onClick={() => {
-                        const res = forceLogout(row.id);
-                        showNotice(`Revoked ${res.sessionsRevoked ?? 0} session(s) for ${row.name}.`);
+                        void forceLogoutAsync(row.id).then((res) => {
+                          if (res.ok) showNotice(`Revoked ${res.sessionsRevoked ?? 0} session(s) for ${row.name}.`);
+                          else showNotice(res.error ?? 'Could not revoke sessions.');
+                        });
                       }}
                     >
                       <LogOut className="mr-2 h-4 w-4" /> Force Logout
@@ -329,8 +351,10 @@ export function PartnersListPage(): React.JSX.Element {
                   {row.status === 'active' ? (
                     <DropdownMenuItem
                       onClick={() => {
-                        changeStatus(row.id, 'suspended');
-                        showNotice(`${row.name} suspended.`);
+                        void changeStatusAsync(row.id, 'suspended').then((res) => {
+                          if (res.ok) showNotice(`${row.name} suspended.`);
+                          else showNotice(res.error ?? 'Failed to suspend.');
+                        });
                       }}
                     >
                       <Power className="mr-2 h-4 w-4" /> Suspend
@@ -338,8 +362,10 @@ export function PartnersListPage(): React.JSX.Element {
                   ) : (
                     <DropdownMenuItem
                       onClick={() => {
-                        changeStatus(row.id, 'active');
-                        showNotice(`${row.name} activated.`);
+                        void changeStatusAsync(row.id, 'active').then((res) => {
+                          if (res.ok) showNotice(`${row.name} activated.`);
+                          else showNotice(res.error ?? 'Failed to activate.');
+                        });
                       }}
                     >
                       <CheckCircle2 className="mr-2 h-4 w-4" /> Activate
@@ -355,8 +381,10 @@ export function PartnersListPage(): React.JSX.Element {
               ) : (
                 <DropdownMenuItem
                   onClick={() => {
-                    restore(row.id);
-                    showNotice(`${row.name} restored as deactivated.`);
+                    void restoreAsync(row.id).then((res) => {
+                      if (res.ok) showNotice(`${row.name} restored.`);
+                      else showNotice(res.error ?? 'Failed to restore.');
+                    });
                   }}
                 >
                   <RotateCcw className="mr-2 h-4 w-4" /> Restore
@@ -402,6 +430,24 @@ export function PartnersListPage(): React.JSX.Element {
           </div>
         }
       />
+
+      {loadError ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive"
+        >
+          <span>{loadError}</span>
+          {isUnauthorized ? (
+            <Link href="/login" className="underline">
+              Sign in
+            </Link>
+          ) : (
+            <Button type="button" variant="outline" size="sm" onClick={() => void loadPartners(true)}>
+              Retry
+            </Button>
+          )}
+        </div>
+      ) : null}
 
       {notice ? (
         <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-700 dark:text-emerald-400">
@@ -459,6 +505,7 @@ export function PartnersListPage(): React.JSX.Element {
         columns={columns}
         data={filtered}
         rowKey={(row) => String(row.id)}
+        isLoading={isLoading && partners.length === 0}
         sortBy={sortBy}
         sortOrder={sortOrder}
         onSortChange={handleSort}
@@ -469,8 +516,8 @@ export function PartnersListPage(): React.JSX.Element {
       <DirectCreatePartnerModal
         open={createOpen}
         onOpenChange={setCreateOpen}
-        onSubmit={(input) => {
-          const res = directCreatePartner(input);
+        onSubmit={async (input) => {
+          const res = await directCreatePartnerAsync(input);
           if (res.ok) showNotice('Partner created and password setup email sent.');
           return res;
         }}
@@ -482,8 +529,8 @@ export function PartnersListPage(): React.JSX.Element {
         onOpenChange={(open) => {
           if (!open) setEditTarget(null);
         }}
-        onSubmit={(id, input) => {
-          const res = updatePartner(id, input);
+        onSubmit={async (id, input) => {
+          const res = await updatePartnerAsync(id, input);
           if (res.ok) showNotice('Partner updated successfully.');
           return res;
         }}
@@ -495,8 +542,8 @@ export function PartnersListPage(): React.JSX.Element {
         onOpenChange={(open) => {
           if (!open) setCitiesTarget(null);
         }}
-        onSubmit={(id, cityIds) => {
-          const res = addCities(id, cityIds);
+        onSubmit={async (id, cityIds) => {
+          const res = await addCitiesAsync(id, cityIds);
           if (res.ok) showNotice('Cities added to partner.');
           return res;
         }}

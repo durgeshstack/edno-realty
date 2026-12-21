@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { ApiClientError } from '@/lib/api-client';
+import { inventoryApi } from '../api/inventory-api';
 import {
   INITIAL_CHANGE_REQUESTS,
   INITIAL_VERIFIED_UNITS,
@@ -24,6 +26,24 @@ export interface InventoryMutationResult {
 interface InventoryStoreState {
   units: VerifiedUnitRecord[];
   requests: UnitChangeRequest[];
+  isLoading: boolean;
+  hasLoaded: boolean;
+  error: string | null;
+  isUnauthorized: boolean;
+
+  // Live API-backed methods (persist in PostgreSQL)
+  loadInventory: (force?: boolean) => Promise<void>;
+  verifySingleAsync: (requestId: number) => Promise<InventoryMutationResult>;
+  rejectSingleAsync: (requestId: number, reason: string) => Promise<InventoryMutationResult>;
+  bulkVerifyAsync: (
+    ids: number[],
+  ) => Promise<{ ok: boolean; error?: string; result?: BulkVerifyResult }>;
+  proposeChangeAsync: (input: {
+    unitId: number;
+    changeType: Extract<InventoryChangeType, 'price' | 'status'>;
+    newPrice?: number;
+    newStatus?: UnitStatus;
+  }) => Promise<InventoryMutationResult>;
 
   verifySingle: (requestId: number, reviewerName: string) => InventoryMutationResult;
   rejectSingle: (requestId: number, reason: string, reviewerName: string) => InventoryMutationResult;
@@ -44,9 +64,89 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
+function getApiError(err: unknown): { message: string; isUnauthorized: boolean } {
+  if (err instanceof ApiClientError) {
+    return {
+      message: err.status === 401 ? 'Please sign in as Super Admin to manage inventory.' : err.message,
+      isUnauthorized: err.status === 401,
+    };
+  }
+  return { message: err instanceof Error ? err.message : 'Request failed.', isUnauthorized: false };
+}
+
 export const useInventoryStore = create<InventoryStoreState>((set, get) => ({
   units: INITIAL_VERIFIED_UNITS,
   requests: INITIAL_CHANGE_REQUESTS,
+  isLoading: false,
+  hasLoaded: false,
+  error: null,
+  isUnauthorized: false,
+
+  loadInventory: async (force = false) => {
+    const state = get();
+    if (state.isLoading) return;
+    if (!force && state.hasLoaded && !state.error) return;
+    set({ isLoading: true, error: null, isUnauthorized: false });
+    try {
+      const data = await inventoryApi.list();
+      set({
+        units: data.units,
+        requests: data.requests,
+        isLoading: false,
+        hasLoaded: true,
+        error: null,
+        isUnauthorized: false,
+      });
+    } catch (err) {
+      const parsed = getApiError(err);
+      set({ isLoading: false, hasLoaded: false, error: parsed.message, isUnauthorized: parsed.isUnauthorized });
+    }
+  },
+
+  verifySingleAsync: async (requestId) => {
+    try {
+      const data = await inventoryApi.verifySingle(requestId);
+      set({ units: data.units, requests: data.requests });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  rejectSingleAsync: async (requestId, reason) => {
+    try {
+      const data = await inventoryApi.rejectSingle(requestId, reason);
+      set({ units: data.units, requests: data.requests });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  bulkVerifyAsync: async (ids) => {
+    try {
+      const result = await inventoryApi.bulkVerify(ids);
+      await get().loadInventory(true);
+      return { ok: true, result };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  proposeChangeAsync: async (input) => {
+    try {
+      await inventoryApi.propose({
+        unit_id: input.unitId,
+        change_type: input.changeType,
+        new_price: input.newPrice,
+        new_status: input.newStatus,
+      });
+      await get().loadInventory(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
 
   verifySingle: (requestId, reviewerName) => {
     const { requests, units } = get();

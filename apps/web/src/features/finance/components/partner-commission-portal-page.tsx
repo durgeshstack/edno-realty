@@ -32,7 +32,12 @@ export function PartnerCommissionPortalPage({
   const transactions = useFinanceStore((s) => s.transactions);
   const entries = useFinanceStore((s) => s.entries);
   const settings = useFinanceStore((s) => s.settings);
-  const requestPayout = useFinanceStore((s) => s.requestPayout);
+  const loadFinanceState = useFinanceStore((s) => s.loadFinanceState);
+  const requestPayoutAsync = useFinanceStore((s) => s.requestPayoutAsync);
+
+  React.useEffect(() => {
+    void loadFinanceState(true);
+  }, [loadFinanceState]);
 
   const [requestOpen, setRequestOpen] = React.useState(false);
   const [notes, setNotes] = React.useState('');
@@ -253,13 +258,14 @@ export function PartnerCommissionPortalPage({
             </Button>
             <Button
               onClick={() => {
-                const res = requestPayout(partnerId, notes);
-                setNotice(
-                  res.ok
-                    ? { ok: true, text: 'Payout request submitted for Accountant approval.' }
-                    : { ok: false, text: res.error ?? 'Failed to request payout.' },
-                );
-                setRequestOpen(false);
+                void requestPayoutAsync(partnerId, notes).then((res) => {
+                  setNotice(
+                    res.ok
+                      ? { ok: true, text: 'Payout request submitted for Accountant approval.' }
+                      : { ok: false, text: res.error ?? 'Failed to request payout.' },
+                  );
+                  setRequestOpen(false);
+                });
               }}
             >
               Request Payout

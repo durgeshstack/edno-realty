@@ -1,4 +1,8 @@
 import { create } from 'zustand';
+import { ApiClientError } from '@/lib/api-client';
+import { useCitiesStore } from '@/features/cities/stores/cities-store';
+import type { CityRecord } from '@/features/cities/types';
+import { cityAdminsApi } from '../api/city-admins-api';
 import {
   AVAILABLE_CITIES_CATALOG,
   INITIAL_CITY_ADMIN_AUDIT_LOGS,
@@ -8,10 +12,30 @@ import type {
   ActiveImpersonation,
   CityAdminAuditLog,
   CityAdminBlockedDetails,
+  CityAdminCityRef,
   CityAdminRecord,
   CityAdminStatus,
   ImpersonationMode,
 } from '../types';
+
+export function mergeAvailableCities(storeCities: CityRecord[]): CityAdminCityRef[] {
+  const byId = new Map<number, CityAdminCityRef>();
+  for (const c of AVAILABLE_CITIES_CATALOG) {
+    byId.set(c.id, c);
+  }
+  for (const c of storeCities) {
+    if (c.is_deleted || c.status !== 'active') continue;
+    byId.set(c.id, {
+      id: c.id,
+      name: c.name,
+      state_code: c.state.code,
+      active_partners: c.stats.active_partners,
+      active_builders: c.stats.active_builders,
+      active_projects: c.stats.active_projects,
+    });
+  }
+  return Array.from(byId.values()).sort((a, b) => a.name.localeCompare(b.name));
+}
 
 export interface CityAdminMutationResult {
   ok: boolean;
@@ -26,6 +50,35 @@ interface CityAdminsStoreState {
   records: CityAdminRecord[];
   auditLogs: CityAdminAuditLog[];
   activeImpersonation: ActiveImpersonation | null;
+  isLoading: boolean;
+  hasLoaded: boolean;
+  error: string | null;
+  isUnauthorized: boolean;
+
+  // Live API-backed methods (persist in PostgreSQL)
+  loadCityAdmins: (force?: boolean) => Promise<void>;
+  createCityAdminAsync: (input: {
+    first_name: string;
+    last_name: string;
+    email: string;
+    mobile: string;
+    city_id: number | null;
+    invite_expiry_hours: number;
+  }) => Promise<CityAdminMutationResult>;
+  updateCityAdminAsync: (
+    userId: number,
+    input: { first_name: string; last_name: string; email: string; mobile: string },
+  ) => Promise<CityAdminMutationResult>;
+  changeStatusAsync: (
+    userId: number,
+    nextStatus: Extract<CityAdminStatus, 'active' | 'inactive' | 'suspended'>,
+  ) => Promise<CityAdminMutationResult>;
+  softDeleteAsync: (userId: number) => Promise<CityAdminMutationResult>;
+  restoreAsync: (userId: number) => Promise<CityAdminMutationResult>;
+  assignCityAsync: (userId: number, cityId: number) => Promise<CityAdminMutationResult>;
+  unassignCityAsync: (userId: number) => Promise<CityAdminMutationResult>;
+  resendInviteAsync: (userId: number) => Promise<CityAdminMutationResult>;
+  forceLogoutAsync: (userId: number) => Promise<CityAdminMutationResult>;
 
   createCityAdmin: (input: {
     first_name: string;
@@ -66,10 +119,180 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
+function getApiError(err: unknown): { message: string; isUnauthorized: boolean } {
+  if (err instanceof ApiClientError) {
+    return {
+      message:
+        err.status === 401
+          ? 'Please sign in as Super Admin to manage city admins.'
+          : err.message,
+      isUnauthorized: err.status === 401,
+    };
+  }
+  return {
+    message: err instanceof Error ? err.message : 'Request failed. Please try again.',
+    isUnauthorized: false,
+  };
+}
+
 export const useCityAdminsStore = create<CityAdminsStoreState>((set, get) => ({
   records: INITIAL_CITY_ADMIN_RECORDS,
   auditLogs: INITIAL_CITY_ADMIN_AUDIT_LOGS,
   activeImpersonation: null,
+  isLoading: false,
+  hasLoaded: false,
+  error: null,
+  isUnauthorized: false,
+
+  loadCityAdmins: async (force = false) => {
+    const state = get();
+    if (state.isLoading) return;
+    if (!force && state.hasLoaded && !state.error) return;
+    set({ isLoading: true, error: null, isUnauthorized: false });
+    try {
+      const data = await cityAdminsApi.list();
+      set({
+        records: data.records,
+        auditLogs: data.audit_logs,
+        isLoading: false,
+        hasLoaded: true,
+        error: null,
+        isUnauthorized: false,
+      });
+    } catch (err) {
+      const parsed = getApiError(err);
+      set({
+        isLoading: false,
+        hasLoaded: false,
+        error: parsed.message,
+        isUnauthorized: parsed.isUnauthorized,
+      });
+    }
+  },
+
+  createCityAdminAsync: async (input) => {
+    try {
+      const created = await cityAdminsApi.create(input);
+      await Promise.all([get().loadCityAdmins(true), useCitiesStore.getState().loadCities(true)]);
+      return { ok: true, createdId: created.id };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  updateCityAdminAsync: async (userId, input) => {
+    try {
+      await cityAdminsApi.update(userId, input);
+      await get().loadCityAdmins(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  changeStatusAsync: async (userId, nextStatus) => {
+    const target = get().records.find((r) => r.id === userId);
+    if (
+      target?.status === 'active' &&
+      (nextStatus === 'inactive' || nextStatus === 'suspended') &&
+      target.city &&
+      (target.city.active_partners > 0 ||
+        target.city.active_builders > 0 ||
+        target.city.active_projects > 0)
+    ) {
+      return {
+        ok: false,
+        error: 'Cannot deactivate: assigned city has active data.',
+        blocked: {
+          reason: 'active_data_block',
+          city_id: target.city.id,
+          city_name: target.city.name,
+          active_partners: target.city.active_partners,
+          active_builders: target.city.active_builders,
+          active_projects: target.city.active_projects,
+        },
+      };
+    }
+    try {
+      const updated = await cityAdminsApi.changeStatus(userId, nextStatus);
+      await Promise.all([get().loadCityAdmins(true), useCitiesStore.getState().loadCities(true)]);
+      return { ok: true, cityUnassigned: Boolean(target?.city && !updated.city) };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  softDeleteAsync: async (userId) => {
+    const target = get().records.find((r) => r.id === userId);
+    if (target?.city) {
+      return {
+        ok: false,
+        error: 'Cannot delete: city admin is assigned to a city. Unassign city first.',
+        blocked: {
+          reason: 'city_assigned',
+          city_id: target.city.id,
+          city_name: target.city.name,
+        },
+      };
+    }
+    try {
+      await cityAdminsApi.softDelete(userId);
+      await get().loadCityAdmins(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  restoreAsync: async (userId) => {
+    try {
+      await cityAdminsApi.restore(userId);
+      await get().loadCityAdmins(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  assignCityAsync: async (userId, cityId) => {
+    try {
+      await cityAdminsApi.assignCity(userId, cityId);
+      await Promise.all([get().loadCityAdmins(true), useCitiesStore.getState().loadCities(true)]);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  unassignCityAsync: async (userId) => {
+    try {
+      await cityAdminsApi.unassignCity(userId);
+      await Promise.all([get().loadCityAdmins(true), useCitiesStore.getState().loadCities(true)]);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  resendInviteAsync: async (userId) => {
+    try {
+      await cityAdminsApi.resendInvite(userId);
+      await get().loadCityAdmins(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  forceLogoutAsync: async (userId) => {
+    try {
+      const res = await cityAdminsApi.forceLogout(userId);
+      await get().loadCityAdmins(true);
+      return { ok: true, sessionsRevoked: res.sessions_revoked };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
 
   createCityAdmin: ({ first_name, last_name, email, mobile, city_id, invite_expiry_hours }) => {
     const fName = first_name.trim();
@@ -100,7 +323,9 @@ export const useCityAdminsStore = create<CityAdminsStoreState>((set, get) => ({
 
     let cityRef = null;
     if (city_id !== null) {
-      const targetCity = AVAILABLE_CITIES_CATALOG.find((c) => c.id === city_id);
+      const targetCity = mergeAvailableCities(useCitiesStore.getState().cities).find(
+        (c) => c.id === city_id,
+      );
       if (!targetCity) {
         return { ok: false, error: 'Selected city does not exist.' };
       }
@@ -363,7 +588,9 @@ export const useCityAdminsStore = create<CityAdminsStoreState>((set, get) => ({
     const target = records.find((r) => r.id === userId);
     if (!target) return { ok: false, error: 'City Admin not found.' };
 
-    const cityRef = AVAILABLE_CITIES_CATALOG.find((c) => c.id === cityId);
+    const cityRef = mergeAvailableCities(useCitiesStore.getState().cities).find(
+      (c) => c.id === cityId,
+    );
     if (!cityRef) return { ok: false, error: 'City not found.' };
 
     const takenBy = records.find(

@@ -42,13 +42,25 @@ export function FinanceOverviewPage(): React.JSX.Element {
   const payouts = useFinanceStore((s) => s.payouts);
   const clawbacks = useFinanceStore((s) => s.clawbacks);
   const settings = useFinanceStore((s) => s.settings);
-  const updateSettings = useFinanceStore((s) => s.updateSettings);
+  const loadFinanceState = useFinanceStore((s) => s.loadFinanceState);
+  const updateSettingsAsync = useFinanceStore((s) => s.updateSettingsAsync);
+
+  React.useEffect(() => {
+    void loadFinanceState(true);
+  }, [loadFinanceState]);
 
   const [minPayout, setMinPayout] = React.useState(String(settings.min_payout_threshold));
   const [partnerTds, setPartnerTds] = React.useState(String(settings.partner_tds_percent));
   const [builderTds, setBuilderTds] = React.useState(String(settings.builder_tds_percent));
   const [trueUpDays, setTrueUpDays] = React.useState(String(settings.true_up_window_days));
   const [notice, setNotice] = React.useState<{ ok: boolean; text: string } | null>(null);
+
+  React.useEffect(() => {
+    setMinPayout(String(settings.min_payout_threshold));
+    setPartnerTds(String(settings.partner_tds_percent));
+    setBuilderTds(String(settings.builder_tds_percent));
+    setTrueUpDays(String(settings.true_up_window_days));
+  }, [settings]);
 
   const tb = React.useMemo(
     () => computeTrialBalance({ accounts, transactions, entries }),
@@ -97,18 +109,19 @@ export function FinanceOverviewPage(): React.JSX.Element {
 
   function handleSaveSettings(e: React.FormEvent): void {
     e.preventDefault();
-    const res = updateSettings({
+    void updateSettingsAsync({
       min_payout_threshold: Number(minPayout),
       partner_tds_percent: Number(partnerTds),
       builder_tds_percent: Number(builderTds),
       true_up_window_days: Number(trueUpDays),
       timezone: settings.timezone,
+    }).then((res) => {
+      setNotice(
+        res.ok
+          ? { ok: true, text: 'Finance settings saved.' }
+          : { ok: false, text: res.error ?? 'Failed to save settings.' },
+      );
     });
-    setNotice(
-      res.ok
-        ? { ok: true, text: 'Finance settings saved.' }
-        : { ok: false, text: res.error ?? 'Failed to save settings.' },
-    );
   }
 
   return (

@@ -36,12 +36,17 @@ export function CityDetailPage({ cityId }: CityDetailPageProps) {
   const cities = useCitiesStore((s) => s.cities);
   const admins = useCitiesStore((s) => s.admins);
   const auditLogs = useCitiesStore((s) => s.auditLogs);
-  const updateCity = useCitiesStore((s) => s.updateCity);
-  const changeCityStatus = useCitiesStore((s) => s.changeCityStatus);
-  const softDeleteCity = useCitiesStore((s) => s.softDeleteCity);
-  const restoreCity = useCitiesStore((s) => s.restoreCity);
-  const assignCityAdmin = useCitiesStore((s) => s.assignCityAdmin);
-  const unassignCityAdmin = useCitiesStore((s) => s.unassignCityAdmin);
+  const loadCityDetail = useCitiesStore((s) => s.loadCityDetail);
+  const updateCityAsync = useCitiesStore((s) => s.updateCityAsync);
+  const changeCityStatusAsync = useCitiesStore((s) => s.changeCityStatusAsync);
+  const softDeleteCityAsync = useCitiesStore((s) => s.softDeleteCityAsync);
+  const restoreCityAsync = useCitiesStore((s) => s.restoreCityAsync);
+  const assignCityAdminAsync = useCitiesStore((s) => s.assignCityAdminAsync);
+  const unassignCityAdminAsync = useCitiesStore((s) => s.unassignCityAdminAsync);
+
+  React.useEffect(() => {
+    void loadCityDetail(cityId);
+  }, [cityId, loadCityDetail]);
 
   const [editOpen, setEditOpen] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
@@ -116,8 +121,9 @@ export function CityDetailPage({ cityId }: CityDetailPageProps) {
                 size="sm"
                 className="gap-1.5"
                 onClick={() => {
-                  const res = restoreCity(city.id);
-                  if (res.ok) showNotice('City restored');
+                  void restoreCityAsync(city.id).then((res) => {
+                    if (res.ok) showNotice('City restored');
+                  });
                 }}
               >
                 <RotateCcw className="h-3.5 w-3.5" />
@@ -142,12 +148,13 @@ export function CityDetailPage({ cityId }: CityDetailPageProps) {
                   className="gap-1.5"
                   onClick={() => {
                     const nextStatus = city.status === 'active' ? 'inactive' : 'active';
-                    const res = changeCityStatus(city.id, nextStatus);
-                    if (!res.ok && res.blocked) {
-                      setStatusBlockedOpen(true);
-                      return;
-                    }
-                    if (res.ok) showNotice(`Status updated to ${nextStatus}`);
+                    void changeCityStatusAsync(city.id, nextStatus).then((res) => {
+                      if (!res.ok && res.blocked) {
+                        setStatusBlockedOpen(true);
+                        return;
+                      }
+                      if (res.ok) showNotice(`Status updated to ${nextStatus}`);
+                    });
                   }}
                 >
                   <Power className="h-3.5 w-3.5" />
@@ -269,8 +276,9 @@ export function CityDetailPage({ cityId }: CityDetailPageProps) {
                     size="sm"
                     className="gap-1.5"
                     onClick={() => {
-                      const res = unassignCityAdmin(city.id);
-                      if (res.ok) showNotice('Admin unassigned');
+                      void unassignCityAdminAsync(city.id).then((res) => {
+                        if (res.ok) showNotice('Admin unassigned');
+                      });
                     }}
                   >
                     <UserMinus className="h-3.5 w-3.5" />
@@ -328,8 +336,8 @@ export function CityDetailPage({ cityId }: CityDetailPageProps) {
       <EditCityModal
         city={editOpen ? city : null}
         onOpenChange={setEditOpen}
-        onSubmit={(id, input) => {
-          const res = updateCity(id, input);
+        onSubmit={async (id, input) => {
+          const res = await updateCityAsync(id, input);
           if (res.ok) showNotice('City updated');
           return res;
         }}
@@ -339,8 +347,9 @@ export function CityDetailPage({ cityId }: CityDetailPageProps) {
         city={deleteOpen ? city : null}
         onOpenChange={setDeleteOpen}
         onConfirmDelete={(id) => {
-          const res = softDeleteCity(id);
-          if (res.ok) showNotice('City deleted');
+          void softDeleteCityAsync(id).then((res) => {
+            if (res.ok) showNotice('City deleted');
+          });
         }}
       />
 
@@ -354,8 +363,8 @@ export function CityDetailPage({ cityId }: CityDetailPageProps) {
         currentAdmin={currentAdmin}
         unassignedAdmins={unassignedAdmins}
         onOpenChange={setAssignOpen}
-        onAssign={(id, adminId) => {
-          const res = assignCityAdmin(id, adminId);
+        onAssign={async (id, adminId) => {
+          const res = await assignCityAdminAsync(id, adminId);
           if (res.ok) showNotice('Admin reassigned');
           return res;
         }}

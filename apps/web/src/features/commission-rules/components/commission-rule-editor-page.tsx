@@ -20,9 +20,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { encodeRouteId } from '@/lib/url-id';
 import { cn } from '@/lib/utils';
+import { useProjectsStore } from '@/features/projects/stores/projects-store';
 import {
   COMMISSION_BASE_TYPE_OPTIONS,
-  COMMISSION_PROJECTS_CATALOG,
   validateSlabs,
 } from '../data/mock-commission-rules-data';
 import { useCommissionRulesStore } from '../stores/commission-rules-store';
@@ -44,11 +44,6 @@ interface DraftSlab {
   extra_rate_percent: number;
 }
 
-const PROJECT_OPTIONS: DropdownOption<number>[] = COMMISSION_PROJECTS_CATALOG.map((p) => ({
-  value: p.id,
-  label: `${p.name} (${p.city_name})`,
-}));
-
 const BASE_TYPE_OPTIONS: DropdownOption<CommissionBaseType>[] = COMMISSION_BASE_TYPE_OPTIONS.map(
   (o) => ({ value: o.value, label: `${o.label} — ${o.description}` }),
 );
@@ -63,8 +58,31 @@ export function CommissionRuleEditorPage({
   const router = useRouter();
   const rules = useCommissionRulesStore((s) => s.rules);
   const settings = useCommissionRulesStore((s) => s.settings);
-  const createRule = useCommissionRulesStore((s) => s.createRule);
-  const updateRule = useCommissionRulesStore((s) => s.updateRule);
+  const loadCommissionRules = useCommissionRulesStore((s) => s.loadCommissionRules);
+  const createRuleAsync = useCommissionRulesStore((s) => s.createRuleAsync);
+  const updateRuleAsync = useCommissionRulesStore((s) => s.updateRuleAsync);
+  const projects = useProjectsStore((s) => s.projects);
+  const loadProjects = useProjectsStore((s) => s.loadProjects);
+
+  React.useEffect(() => {
+    void loadCommissionRules(true);
+    void loadProjects(true);
+  }, [loadCommissionRules, loadProjects]);
+
+  const projectOptions = React.useMemo<DropdownOption<number>[]>(() => {
+    const map = new Map<number, string>();
+    for (const p of projects) {
+      if (p.status === 'published' || (ruleId !== null && p.id)) {
+        map.set(p.id, `${p.name} (${p.city.name})`);
+      }
+    }
+    for (const r of rules) {
+      if (!map.has(r.project.id)) {
+        map.set(r.project.id, `${r.project.name} (${r.project.city_name})`);
+      }
+    }
+    return Array.from(map.entries()).map(([id, label]) => ({ value: id, label }));
+  }, [projects, rules, ruleId]);
 
   const isEdit = ruleId !== null;
   const existing = React.useMemo(
@@ -78,9 +96,15 @@ export function CommissionRuleEditorPage({
   );
 
   const [ruleName, setRuleName] = React.useState(existing?.rule_name ?? '');
-  const [projectId, setProjectId] = React.useState<number>(
-    existing?.project.id ?? COMMISSION_PROJECTS_CATALOG[0]!.id,
+  const [projectId, setProjectId] = React.useState<number | undefined>(
+    existing?.project.id,
   );
+
+  React.useEffect(() => {
+    if (projectId === undefined && projectOptions.length > 0 && !isEdit) {
+      setProjectId(projectOptions[0]!.value);
+    }
+  }, [projectId, projectOptions, isEdit]);
   const [partnerCategory, setPartnerCategory] = React.useState<PartnerCategoryScope>(
     existing?.partner_category ?? 'professional',
   );
@@ -153,16 +177,15 @@ export function CommissionRuleEditorPage({
     setSlabs((prev) => prev.filter((_, i) => i !== index));
   }
 
-  function handleSave(e: React.FormEvent): void {
+  async function handleSave(e: React.FormEvent): Promise<void> {
     e.preventDefault();
     setError(null);
 
     if (isEdit && existing) {
-      const res = updateRule(existing.id, {
+      const res = await updateRuleAsync(existing.id, {
         rule_name: ruleName,
         effective_to: effectiveTo || null,
         notes,
-        slabs: slabsLocked ? undefined : slabs,
       });
       if (!res.ok) {
         setError(res.error ?? 'Failed to update rule.');
@@ -172,7 +195,11 @@ export function CommissionRuleEditorPage({
       return;
     }
 
-    const res = createRule({
+    if (!projectId) {
+      setError('Please select a project.');
+      return;
+    }
+    const res = await createRuleAsync({
       rule_name: ruleName,
       project_id: projectId,
       partner_category: partnerCategory,
@@ -244,10 +271,11 @@ export function CommissionRuleEditorPage({
                 Project * {isEdit ? <Lock className="h-3 w-3 text-muted-foreground" /> : null}
               </Label>
               <StaticDropdown<number>
-                options={PROJECT_OPTIONS}
+                options={projectOptions}
                 value={projectId}
                 disabled={isEdit}
-                onChange={(v) => setProjectId((v as number) ?? COMMISSION_PROJECTS_CATALOG[0]!.id)}
+                onChange={(v) => setProjectId(typeof v === 'number' ? v : undefined)}
+                placeholder="Select project..."
               />
             </div>
 

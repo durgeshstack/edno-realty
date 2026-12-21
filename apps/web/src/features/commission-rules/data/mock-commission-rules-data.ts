@@ -62,32 +62,7 @@ export const COMMISSION_BASE_TYPE_OPTIONS: Array<{
   },
 ];
 
-export const COMMISSION_PROJECTS_CATALOG: CommissionProjectRef[] = [
-  {
-    id: 25,
-    project_code: 'PRJ0025',
-    name: 'Green Valley Residency',
-    city_name: 'Jaipur',
-    builder_id: 1,
-    builder_name: 'ABC Developers',
-  },
-  {
-    id: 26,
-    project_code: 'PRJ0026',
-    name: 'Skyline Towers',
-    city_name: 'Delhi',
-    builder_id: 2,
-    builder_name: 'XYZ Builders',
-  },
-  {
-    id: 28,
-    project_code: 'PRJ0028',
-    name: 'Sunrise Villas',
-    city_name: 'Jaipur',
-    builder_id: 1,
-    builder_name: 'ABC Developers',
-  },
-];
+export const COMMISSION_PROJECTS_CATALOG: CommissionProjectRef[] = [];
 
 export const PROPERTY_TYPE_OPTIONS = [
   { value: 'all', label: 'All Property Types' },
@@ -301,149 +276,13 @@ export function simulateCommissionRule(
   };
 }
 
-export const INITIAL_COMMISSION_RULES: CommissionRule[] = [
-  {
-    id: 1,
-    rule_code: 'CR-2026-001',
-    rule_name: 'Green Valley — Professional (Q4 2026)',
-    project: COMMISSION_PROJECTS_CATALOG[0]!,
-    partner_category: 'professional',
-    commission_base_type: 'agreement_value',
-    custom_commission_base: null,
-    evaluation_period: 'quarterly',
-    slab_calculation_type: 'all_units',
-    effective_from: '2026-10-01',
-    effective_to: '2026-12-31',
-    is_active: true,
-    notes: 'Q4 2026 quarterly rule with monthly advance + quarterly true-up.',
-    slabs: [
-      { id: 1, min_units: 1, max_units: 2, rate_percent: 1.0, flat_bonus_amount: 0, extra_rate_percent: 0 },
-      { id: 2, min_units: 3, max_units: 5, rate_percent: 1.25, flat_bonus_amount: 10000, extra_rate_percent: 0 },
-      { id: 3, min_units: 6, max_units: 10, rate_percent: 1.5, flat_bonus_amount: 25000, extra_rate_percent: 0 },
-      { id: 4, min_units: 11, max_units: 20, rate_percent: 1.75, flat_bonus_amount: 0, extra_rate_percent: 0.25 },
-      { id: 5, min_units: 21, max_units: null, rate_percent: 2.0, flat_bonus_amount: 50000, extra_rate_percent: 0.5 },
-    ],
-    active_bookings_count: 9,
-    calculated_commissions: 9,
-    total_commission_amount: 135000,
-    deactivated_by: null,
-    deactivated_at: null,
-    deactivation_reason: null,
-    created_by: 'Super Admin',
-    created_at: '2026-10-01T10:00:00Z',
-    updated_at: '2026-12-20T09:00:00Z',
-  },
-  {
-    id: 2,
-    rule_code: 'CR-2026-002',
-    rule_name: 'Skyline Towers — Professional Incremental',
-    project: COMMISSION_PROJECTS_CATALOG[1]!,
-    partner_category: 'professional',
-    commission_base_type: 'agreement_minus_gst',
-    custom_commission_base: null,
-    evaluation_period: 'monthly',
-    slab_calculation_type: 'incremental',
-    effective_from: '2026-12-01',
-    effective_to: null,
-    is_active: true,
-    notes: 'No bookings calculated yet — slabs editable.',
-    slabs: [
-      { id: 6, min_units: 1, max_units: 3, rate_percent: 1.25, flat_bonus_amount: 0, extra_rate_percent: 0 },
-      { id: 7, min_units: 4, max_units: null, rate_percent: 1.75, flat_bonus_amount: 15000, extra_rate_percent: 0.25 },
-    ],
-    active_bookings_count: 0,
-    calculated_commissions: 0,
-    total_commission_amount: 0,
-    deactivated_by: null,
-    deactivated_at: null,
-    deactivation_reason: null,
-    created_by: 'Super Admin',
-    created_at: '2026-12-01T10:00:00Z',
-    updated_at: '2026-12-01T10:00:00Z',
-  },
-  {
-    id: 3,
-    rule_code: 'CR-2026-003',
-    rule_name: 'Green Valley — Individual Referral',
-    project: COMMISSION_PROJECTS_CATALOG[0]!,
-    partner_category: 'individual',
-    commission_base_type: 'unit_price',
-    custom_commission_base: null,
-    evaluation_period: 'monthly',
-    slab_calculation_type: 'all_units',
-    effective_from: '2026-07-01',
-    effective_to: '2026-09-30',
-    is_active: true,
-    notes: 'Q3 2026 rule — automatically expired after Sep 30.',
-    slabs: [
-      { id: 8, min_units: 1, max_units: null, rate_percent: 0.75, flat_bonus_amount: 5000, extra_rate_percent: 0 },
-    ],
-    active_bookings_count: 4,
-    calculated_commissions: 4,
-    total_commission_amount: 55000,
-    deactivated_by: null,
-    deactivated_at: null,
-    deactivation_reason: null,
-    created_by: 'Super Admin',
-    created_at: '2026-07-01T10:00:00Z',
-    updated_at: '2026-09-30T23:59:00Z',
-  },
-];
+export const INITIAL_COMMISSION_RULES: CommissionRule[] = [];
 
-export const INITIAL_CAMPAIGN_BONUSES: CampaignBonus[] = [
-  {
-    id: 5,
-    campaign_code: 'CMP-2026-001',
-    name: 'December Festive Push',
-    description: 'Flat ₹50,000 bonus if partner sells 5+ units in December.',
-    start_date: '2026-12-01',
-    end_date: '2026-12-31',
-    project_id: 25,
-    partner_category: 'professional',
-    property_type: null,
-    min_units: 5,
-    bonus_type: 'flat',
-    bonus_value: 50000,
-    applicability: 'once_per_partner',
-    is_active: true,
-    deactivation_reason: null,
-    created_by: 'Super Admin',
-    created_at: '2026-12-01T10:00:00Z',
-    updated_at: '2026-12-01T10:00:00Z',
-  },
-  {
-    id: 6,
-    campaign_code: 'CMP-2026-002',
-    name: '3BHK Special Accelerator',
-    description: 'Extra 0.25% on every confirmed 3 BHK booking across Q4.',
-    start_date: '2026-10-01',
-    end_date: '2026-12-31',
-    project_id: null,
-    partner_category: null,
-    property_type: '3 BHK',
-    min_units: 0,
-    bonus_type: 'extra_percent',
-    bonus_value: 0.25,
-    applicability: 'per_booking',
-    is_active: true,
-    deactivation_reason: null,
-    created_by: 'Super Admin',
-    created_at: '2026-10-01T10:00:00Z',
-    updated_at: '2026-10-01T10:00:00Z',
-  },
-];
+export const INITIAL_CAMPAIGN_BONUSES: CampaignBonus[] = [];
 
-export const INITIAL_BUILDER_COMMISSIONS: BuilderCommissionConfig[] = [
-  { builder_id: 1, builder_code: 'BLD0001', builder_name: 'ABC Developers', default_commission_percent: 3.5 },
-  { builder_id: 2, builder_code: 'BLD0002', builder_name: 'XYZ Builders', default_commission_percent: 3.0 },
-  { builder_id: 3, builder_code: 'BLD0003', builder_name: 'Surya Estates', default_commission_percent: 4.0 },
-];
+export const INITIAL_BUILDER_COMMISSIONS: BuilderCommissionConfig[] = [];
 
-export const INITIAL_PROJECT_COMMISSION_OVERRIDES: ProjectCommissionOverride[] = [
-  { project_id: 25, project_code: 'PRJ0025', project_name: 'Green Valley Residency', builder_id: 1, builder_commission_percent: 4.0 },
-  { project_id: 26, project_code: 'PRJ0026', project_name: 'Skyline Towers', builder_id: 2, builder_commission_percent: null },
-  { project_id: 28, project_code: 'PRJ0028', project_name: 'Sunrise Villas', builder_id: 1, builder_commission_percent: null },
-];
+export const INITIAL_PROJECT_COMMISSION_OVERRIDES: ProjectCommissionOverride[] = [];
 
 export const INITIAL_COMMISSION_SETTINGS: CommissionSettings = {
   default_evaluation_period: 'monthly',
@@ -453,23 +292,4 @@ export const INITIAL_COMMISSION_SETTINGS: CommissionSettings = {
   clawback_window_days: 30,
 };
 
-export const INITIAL_COMMISSION_AUDIT_LOGS: CommissionAuditLog[] = [
-  {
-    id: 'cal-1',
-    entity_type: 'commission_rule',
-    entity_id: 1,
-    action: 'create',
-    summary: 'Created CR-2026-001 (Green Valley — Professional Q4 2026, 5 slabs)',
-    actor: 'Super Admin',
-    timestamp: '2026-10-01T10:00:00Z',
-  },
-  {
-    id: 'cal-2',
-    entity_type: 'campaign_bonus',
-    entity_id: 5,
-    action: 'create',
-    summary: 'Created campaign CMP-2026-001 (December Festive Push, flat ₹50,000)',
-    actor: 'Super Admin',
-    timestamp: '2026-12-01T10:00:00Z',
-  },
-];
+export const INITIAL_COMMISSION_AUDIT_LOGS: CommissionAuditLog[] = [];

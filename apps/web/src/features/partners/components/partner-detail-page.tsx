@@ -22,6 +22,7 @@ import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { formatINR, formatISTDateTime, formatRelativeTime } from '../data/mock-partners-data';
+import { useCitiesStore } from '@/features/cities/stores/cities-store';
 import { usePartnersStore } from '../stores/partners-store';
 import type { PartnerDeleteBlockDetails } from '../types';
 import {
@@ -38,14 +39,21 @@ interface PartnerDetailPageProps {
 export function PartnerDetailPage({ partnerId }: PartnerDetailPageProps): React.JSX.Element {
   const partners = usePartnersStore((s) => s.partners);
   const auditLogs = usePartnersStore((s) => s.auditLogs);
-  const updatePartner = usePartnersStore((s) => s.updatePartner);
-  const changeStatus = usePartnersStore((s) => s.changeStatus);
-  const softDelete = usePartnersStore((s) => s.softDelete);
-  const restore = usePartnersStore((s) => s.restore);
-  const addCities = usePartnersStore((s) => s.addCities);
-  const removeCity = usePartnersStore((s) => s.removeCity);
-  const resendInvite = usePartnersStore((s) => s.resendInvite);
-  const forceLogout = usePartnersStore((s) => s.forceLogout);
+  const loadPartners = usePartnersStore((s) => s.loadPartners);
+  const updatePartnerAsync = usePartnersStore((s) => s.updatePartnerAsync);
+  const changeStatusAsync = usePartnersStore((s) => s.changeStatusAsync);
+  const softDeleteAsync = usePartnersStore((s) => s.softDeleteAsync);
+  const restoreAsync = usePartnersStore((s) => s.restoreAsync);
+  const addCitiesAsync = usePartnersStore((s) => s.addCitiesAsync);
+  const removeCityAsync = usePartnersStore((s) => s.removeCityAsync);
+  const resendInviteAsync = usePartnersStore((s) => s.resendInviteAsync);
+  const forceLogoutAsync = usePartnersStore((s) => s.forceLogoutAsync);
+  const loadCities = useCitiesStore((s) => s.loadCities);
+
+  React.useEffect(() => {
+    void loadCities(true);
+    void loadPartners(true);
+  }, [loadCities, loadPartners]);
 
   const partner = React.useMemo(
     () => (partnerId !== null ? partners.find((p) => p.id === partnerId) ?? null : null),
@@ -113,8 +121,10 @@ export function PartnerDetailPage({ partnerId }: PartnerDetailPageProps): React.
                     variant="outline"
                     size="sm"
                     onClick={() => {
-                      resendInvite(partner.id);
-                      showFeedback('ok', `Password setup email resent to ${partner.email}.`);
+                      void resendInviteAsync(partner.id).then((res) => {
+                        if (res.ok) showFeedback('ok', `Password setup email resent to ${partner.email}.`);
+                        else showFeedback('error', res.error ?? 'Failed to resend invite.');
+                      });
                     }}
                   >
                     <Mail className="mr-1.5 h-4 w-4" /> Resend Setup Link
@@ -125,8 +135,10 @@ export function PartnerDetailPage({ partnerId }: PartnerDetailPageProps): React.
                     variant="outline"
                     size="sm"
                     onClick={() => {
-                      changeStatus(partner.id, 'suspended');
-                      showFeedback('ok', 'Partner suspended and active sessions revoked.');
+                      void changeStatusAsync(partner.id, 'suspended').then((res) => {
+                        if (res.ok) showFeedback('ok', 'Partner suspended and active sessions revoked.');
+                        else showFeedback('error', res.error ?? 'Failed to suspend partner.');
+                      });
                     }}
                   >
                     <Power className="mr-1.5 h-4 w-4" /> Suspend
@@ -136,8 +148,10 @@ export function PartnerDetailPage({ partnerId }: PartnerDetailPageProps): React.
                     variant="outline"
                     size="sm"
                     onClick={() => {
-                      changeStatus(partner.id, 'active');
-                      showFeedback('ok', 'Partner activated.');
+                      void changeStatusAsync(partner.id, 'active').then((res) => {
+                        if (res.ok) showFeedback('ok', 'Partner activated.');
+                        else showFeedback('error', res.error ?? 'Failed to activate partner.');
+                      });
                     }}
                   >
                     <CheckCircle2 className="mr-1.5 h-4 w-4" /> Activate
@@ -147,12 +161,15 @@ export function PartnerDetailPage({ partnerId }: PartnerDetailPageProps): React.
                   variant="destructive"
                   size="sm"
                   onClick={() => {
-                    const res = softDelete(partner.id);
-                    if (!res.ok && res.deleteBlocked) {
-                      setDeleteBlocked(res.deleteBlocked);
-                    } else if (res.ok) {
-                      showFeedback('ok', 'Partner moved to deleted.');
-                    }
+                    void softDeleteAsync(partner.id).then((res) => {
+                      if (!res.ok && res.deleteBlocked) {
+                        setDeleteBlocked(res.deleteBlocked);
+                      } else if (res.ok) {
+                        showFeedback('ok', 'Partner moved to deleted.');
+                      } else {
+                        showFeedback('error', res.error ?? 'Cannot delete partner.');
+                      }
+                    });
                   }}
                 >
                   <Trash2 className="mr-1.5 h-4 w-4" /> Delete
@@ -162,8 +179,10 @@ export function PartnerDetailPage({ partnerId }: PartnerDetailPageProps): React.
               <Button
                 size="sm"
                 onClick={() => {
-                  restore(partner.id);
-                  showFeedback('ok', 'Partner restored as deactivated.');
+                  void restoreAsync(partner.id).then((res) => {
+                    if (res.ok) showFeedback('ok', 'Partner restored.');
+                    else showFeedback('error', res.error ?? 'Failed to restore partner.');
+                  });
                 }}
               >
                 <RotateCcw className="mr-1.5 h-4 w-4" /> Restore
@@ -289,12 +308,13 @@ export function PartnerDetailPage({ partnerId }: PartnerDetailPageProps): React.
                         size="sm"
                         className="text-destructive hover:text-destructive"
                         onClick={() => {
-                          const res = removeCity(partner.id, c.id);
-                          if (!res.ok) {
-                            showFeedback('error', res.error ?? 'Could not remove city.');
-                          } else {
-                            showFeedback('ok', `${c.name} removed from partner.`);
-                          }
+                          void removeCityAsync(partner.id, c.id).then((res) => {
+                            if (!res.ok) {
+                              showFeedback('error', res.error ?? 'Could not remove city.');
+                            } else {
+                              showFeedback('ok', `${c.name} removed from partner.`);
+                            }
+                          });
                         }}
                       >
                         Remove
@@ -346,8 +366,10 @@ export function PartnerDetailPage({ partnerId }: PartnerDetailPageProps): React.
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    const res = forceLogout(partner.id);
-                    showFeedback('ok', `Revoked ${res.sessionsRevoked ?? 0} active session(s).`);
+                    void forceLogoutAsync(partner.id).then((res) => {
+                      if (res.ok) showFeedback('ok', `Revoked ${res.sessionsRevoked ?? 0} active session(s).`);
+                      else showFeedback('error', res.error ?? 'Failed to revoke sessions.');
+                    });
                   }}
                 >
                   <LogOut className="mr-1 h-3.5 w-3.5" /> Force Logout All
@@ -397,8 +419,8 @@ export function PartnerDetailPage({ partnerId }: PartnerDetailPageProps): React.
         partner={partner}
         open={editOpen}
         onOpenChange={setEditOpen}
-        onSubmit={(id, input) => {
-          const res = updatePartner(id, input);
+        onSubmit={async (id, input) => {
+          const res = await updatePartnerAsync(id, input);
           if (res.ok) showFeedback('ok', 'Partner details updated.');
           return res;
         }}
@@ -408,8 +430,8 @@ export function PartnerDetailPage({ partnerId }: PartnerDetailPageProps): React.
         partner={partner}
         open={addCitiesOpen}
         onOpenChange={setAddCitiesOpen}
-        onSubmit={(id, cityIds) => {
-          const res = addCities(id, cityIds);
+        onSubmit={async (id, cityIds) => {
+          const res = await addCitiesAsync(id, cityIds);
           if (res.ok) showFeedback('ok', 'Cities mapped to partner.');
           return res;
         }}

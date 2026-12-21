@@ -24,10 +24,10 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { encodeRouteId } from '@/lib/url-id';
+import { useBuildersStore } from '@/features/builders/stores/builders-store';
+import { useCitiesStore } from '@/features/cities/stores/cities-store';
+import { useProjectsStore } from '@/features/projects/stores/projects-store';
 import {
-  INVENTORY_BUILDERS_CATALOG,
-  INVENTORY_CITIES_CATALOG,
-  INVENTORY_PROJECTS_CATALOG,
   MAX_BULK_VERIFY_IDS,
   formatRelativeTime,
 } from '../data/mock-inventory-data';
@@ -49,16 +49,6 @@ const CHANGE_TYPE_OPTIONS: DropdownOption<string>[] = [
   { value: 'removal', label: 'Removal' },
 ];
 
-const CITY_OPTIONS: DropdownOption<string>[] = [
-  { value: 'all', label: 'All Cities' },
-  ...INVENTORY_CITIES_CATALOG.map((c) => ({ value: String(c.id), label: `${c.name} (${c.state_code})` })),
-];
-
-const BUILDER_OPTIONS: DropdownOption<string>[] = [
-  { value: 'all', label: 'All Builders' },
-  ...INVENTORY_BUILDERS_CATALOG.map((b) => ({ value: String(b.id), label: b.name })),
-];
-
 export interface InventoryPendingQueuePageProps {
   roleScope: 'super_admin' | 'city_admin';
   scopedCityId?: number;
@@ -69,9 +59,23 @@ export function InventoryPendingQueuePage({
   scopedCityId = 1,
 }: InventoryPendingQueuePageProps): React.JSX.Element {
   const requests = useInventoryStore((s) => s.requests);
-  const verifySingle = useInventoryStore((s) => s.verifySingle);
-  const rejectSingle = useInventoryStore((s) => s.rejectSingle);
-  const bulkVerify = useInventoryStore((s) => s.bulkVerify);
+  const loadInventory = useInventoryStore((s) => s.loadInventory);
+  const verifySingleAsync = useInventoryStore((s) => s.verifySingleAsync);
+  const rejectSingleAsync = useInventoryStore((s) => s.rejectSingleAsync);
+  const bulkVerifyAsync = useInventoryStore((s) => s.bulkVerifyAsync);
+  const cities = useCitiesStore((s) => s.cities);
+  const loadCities = useCitiesStore((s) => s.loadCities);
+  const builders = useBuildersStore((s) => s.builders);
+  const loadBuilders = useBuildersStore((s) => s.loadBuilders);
+  const projects = useProjectsStore((s) => s.projects);
+  const loadProjects = useProjectsStore((s) => s.loadProjects);
+
+  React.useEffect(() => {
+    void loadInventory(true);
+    void loadCities(true);
+    void loadBuilders(true);
+    void loadProjects(true);
+  }, [loadInventory, loadCities, loadBuilders, loadProjects]);
 
   const [search, setSearch] = React.useState('');
   const [cityFilter, setCityFilter] = React.useState('all');
@@ -90,7 +94,6 @@ export function InventoryPendingQueuePage({
   const [bulkResult, setBulkResult] = React.useState<BulkVerifyResult | null>(null);
   const [notice, setNotice] = React.useState<{ type: 'ok' | 'error'; text: string } | null>(null);
 
-  const reviewerName = roleScope === 'city_admin' ? 'City Admin' : 'Super Admin';
   const detailBasePath =
     roleScope === 'city_admin'
       ? '/city-admin/inventory/verification'
@@ -101,8 +104,35 @@ export function InventoryPendingQueuePage({
     setTimeout(() => setNotice(null), 4000);
   }, []);
 
+  const cityOptions = React.useMemo<DropdownOption<string>[]>(() => {
+    const map = new Map<number, string>();
+    for (const c of cities) map.set(c.id, `${c.name} (${c.state.code})`);
+    for (const r of requests) map.set(r.city.id, r.city.name);
+    return [
+      { value: 'all', label: 'All Cities' },
+      ...Array.from(map.entries()).map(([id, label]) => ({ value: String(id), label })),
+    ];
+  }, [cities, requests]);
+
+  const builderOptions = React.useMemo<DropdownOption<string>[]>(() => {
+    const map = new Map<number, string>();
+    for (const b of builders) map.set(b.id, b.name);
+    for (const r of requests) map.set(r.builder.id, r.builder.name);
+    return [
+      { value: 'all', label: 'All Builders' },
+      ...Array.from(map.entries()).map(([id, label]) => ({ value: String(id), label })),
+    ];
+  }, [builders, requests]);
+
   const projectOptions = React.useMemo<DropdownOption<string>[]>(() => {
-    const filteredProjects = INVENTORY_PROJECTS_CATALOG.filter((p) => {
+    const map = new Map<number, { name: string; city_id: number; builder_id: number }>();
+    for (const p of projects) {
+      map.set(p.id, { name: p.name, city_id: p.city.id, builder_id: p.builder.id });
+    }
+    for (const r of requests) {
+      map.set(r.project.id, { name: r.project.name, city_id: r.city.id, builder_id: r.builder.id });
+    }
+    const filteredProjects = Array.from(map.entries()).filter(([, p]) => {
       if (roleScope === 'city_admin' && p.city_id !== scopedCityId) return false;
       if (roleScope === 'super_admin' && cityFilter !== 'all' && String(p.city_id) !== cityFilter) {
         return false;
@@ -112,9 +142,9 @@ export function InventoryPendingQueuePage({
     });
     return [
       { value: 'all', label: 'All Projects' },
-      ...filteredProjects.map((p) => ({ value: String(p.id), label: p.name })),
+      ...filteredProjects.map(([id, p]) => ({ value: String(id), label: p.name })),
     ];
-  }, [roleScope, scopedCityId, cityFilter, builderFilter]);
+  }, [projects, requests, roleScope, scopedCityId, cityFilter, builderFilter]);
 
   const allPendingInScope = React.useMemo(
     () =>
@@ -377,7 +407,7 @@ export function InventoryPendingQueuePage({
           {roleScope === 'super_admin' ? (
             <div className="w-40">
               <StaticDropdown<string>
-                options={CITY_OPTIONS}
+                options={cityOptions}
                 value={cityFilter}
                 onChange={(val) => {
                   setCityFilter((val as string) ?? 'all');
@@ -389,7 +419,7 @@ export function InventoryPendingQueuePage({
           ) : null}
           <div className="w-44">
             <StaticDropdown<string>
-              options={BUILDER_OPTIONS}
+              options={builderOptions}
               value={builderFilter}
               onChange={(val) => {
                 setBuilderFilter((val as string) ?? 'all');
@@ -511,13 +541,14 @@ export function InventoryPendingQueuePage({
         }}
         onConfirm={() => {
           if (!verifyTarget) return;
-          const res = verifySingle(verifyTarget.id, reviewerName);
-          if (res.ok) {
-            setSelectedIds((prev) => prev.filter((id) => id !== verifyTarget.id));
-            showNotice('ok', 'Change verified and customer-visible inventory updated.');
-          } else {
-            showNotice('error', res.error ?? 'Failed to verify change.');
-          }
+          void verifySingleAsync(verifyTarget.id).then((res) => {
+            if (res.ok) {
+              setSelectedIds((prev) => prev.filter((id) => id !== verifyTarget.id));
+              showNotice('ok', 'Change verified and customer-visible inventory updated.');
+            } else {
+              showNotice('error', res.error ?? 'Failed to verify change.');
+            }
+          });
         }}
       />
 
@@ -529,13 +560,14 @@ export function InventoryPendingQueuePage({
         }}
         onConfirm={(reason) => {
           if (!rejectTarget) return;
-          const res = rejectSingle(rejectTarget.id, reason, reviewerName);
-          if (res.ok) {
-            setSelectedIds((prev) => prev.filter((id) => id !== rejectTarget.id));
-            showNotice('ok', 'Change rejected. Builder notified.');
-          } else {
-            showNotice('error', res.error ?? 'Failed to reject change.');
-          }
+          void rejectSingleAsync(rejectTarget.id, reason).then((res) => {
+            if (res.ok) {
+              setSelectedIds((prev) => prev.filter((id) => id !== rejectTarget.id));
+              showNotice('ok', 'Change rejected. Builder notified.');
+            } else {
+              showNotice('error', res.error ?? 'Failed to reject change.');
+            }
+          });
         }}
       />
 
@@ -548,19 +580,19 @@ export function InventoryPendingQueuePage({
         }}
         result={bulkResult}
         onConfirm={() => {
-          const res = bulkVerify(
-            selectedRequests.map((r) => r.id),
-            reviewerName,
-          );
-          if (res.ok && res.result) {
-            setBulkResult(res.result);
-            const verifiedIds = new Set(res.result.verified.map((v) => v.id));
-            setSelectedIds((prev) => prev.filter((id) => !verifiedIds.has(id)));
-            showNotice(
-              res.result.summary.failed > 0 ? 'error' : 'ok',
-              `${res.result.summary.verified} verified, ${res.result.summary.failed} failed.`,
-            );
-          }
+          void bulkVerifyAsync(selectedRequests.map((r) => r.id)).then((res) => {
+            if (res.ok && res.result) {
+              setBulkResult(res.result);
+              const verifiedIds = new Set(res.result.verified.map((v) => v.id));
+              setSelectedIds((prev) => prev.filter((id) => !verifiedIds.has(id)));
+              showNotice(
+                res.result.summary.failed > 0 ? 'error' : 'ok',
+                `${res.result.summary.verified} verified, ${res.result.summary.failed} failed.`,
+              );
+            } else {
+              showNotice('error', res.error ?? 'Bulk verify failed.');
+            }
+          });
         }}
       />
     </PageContainer>

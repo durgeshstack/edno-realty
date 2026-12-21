@@ -22,8 +22,13 @@ const CHANNEL_OPTIONS: DropdownOption<string>[] = [
 
 export function NotificationTemplatesPage(): React.JSX.Element {
   const templates = useSettingsStore((s) => s.templates);
+  const loadSettings = useSettingsStore((s) => s.loadSettings);
   const [search, setSearch] = React.useState('');
   const [channel, setChannel] = React.useState('all');
+
+  React.useEffect(() => {
+    void loadSettings(true);
+  }, [loadSettings]);
 
   const filtered = React.useMemo(
     () =>

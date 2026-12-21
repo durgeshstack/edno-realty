@@ -7,8 +7,8 @@ import {
   detectPresetFromDates,
   getCascadedProjects,
   getDateRangeForPreset,
-} from '../data/mock-dashboard-data';
-import type { DashboardFiltersState, DateRangePreset } from '../types';
+} from '../utils/dashboard-utils';
+import type { DashboardFiltersState, DateRangePreset, ProjectFilterOption } from '../types';
 
 export const DASHBOARD_FILTERS_STORAGE_KEY = 'edno_super_admin_dashboard_filters';
 export const MAX_DATE_RANGE_DAYS = 730;
@@ -56,8 +56,7 @@ function parseFiltersFromSearchParams(params: URLSearchParams): DashboardFilters
   const to = isValidDateString(params.get('to')) ? (params.get('to') as string) : defaults.to;
   const city = parseCsv(params.get('city_id'));
   const builder = parseCsv(params.get('builder_id'));
-  const validProjectIds = new Set(getCascadedProjects(city, builder).map((p) => p.value));
-  const project = parseCsv(params.get('project_id')).filter((id) => validProjectIds.has(id));
+  const project = parseCsv(params.get('project_id'));
   const source = parseCsv(params.get('source'));
   const preset = detectPresetFromDates(from, to);
 
@@ -77,10 +76,7 @@ function loadFiltersFromStorage(): DashboardFiltersState | null {
     const builder = Array.isArray(parsed.builder)
       ? parsed.builder.map(String).filter(Boolean)
       : [];
-    const validProjectIds = new Set(getCascadedProjects(city, builder).map((p) => p.value));
-    const project = Array.isArray(parsed.project)
-      ? parsed.project.map(String).filter((id) => validProjectIds.has(id))
-      : [];
+    const project = Array.isArray(parsed.project) ? parsed.project.map(String).filter(Boolean) : [];
     const source = Array.isArray(parsed.source)
       ? parsed.source.map(String).filter(Boolean)
       : typeof parsed.source === 'string' && parsed.source
@@ -133,7 +129,7 @@ export function validateDateRange(from: string, to: string): string | null {
   }
 }
 
-export function useDashboardFilters() {
+export function useDashboardFilters(availableProjects?: ProjectFilterOption[]) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -141,28 +137,6 @@ export function useDashboardFilters() {
     getDefaultDashboardFilters(),
   );
   const [isHydrated, setIsHydrated] = React.useState(false);
-  const [isRefreshing, setIsRefreshing] = React.useState(false);
-  const [lastUpdatedAt, setLastUpdatedAt] = React.useState<number>(() => Date.now());
-  const refreshTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const triggerRefreshIndicator = React.useCallback(() => {
-    setIsRefreshing(true);
-    if (refreshTimerRef.current) {
-      clearTimeout(refreshTimerRef.current);
-    }
-    refreshTimerRef.current = setTimeout(() => {
-      setIsRefreshing(false);
-      setLastUpdatedAt(Date.now());
-    }, 280);
-  }, []);
-
-  React.useEffect(() => {
-    return () => {
-      if (refreshTimerRef.current) {
-        clearTimeout(refreshTimerRef.current);
-      }
-    };
-  }, []);
 
   // Hydrate initial state: URL params take priority over localStorage; fallback to default "This Month".
   React.useEffect(() => {
@@ -185,12 +159,19 @@ export function useDashboardFilters() {
 
   const commitFilters = React.useCallback(
     (next: DashboardFiltersState) => {
-      const validProjectIds = new Set(
-        getCascadedProjects(next.city, next.builder).map((p) => p.value),
-      );
+      const sanitizedProject =
+        availableProjects && availableProjects.length > 0
+          ? (() => {
+              const validIds = new Set(
+                getCascadedProjects(availableProjects, next.city, next.builder).map((p) => p.value),
+              );
+              return next.project.filter((id) => validIds.has(id));
+            })()
+          : next.project;
+
       const sanitized: DashboardFiltersState = {
         ...next,
-        project: next.project.filter((id) => validProjectIds.has(id)),
+        project: sanitizedProject,
       };
 
       setFiltersState(sanitized);
@@ -198,9 +179,8 @@ export function useDashboardFilters() {
 
       const query = buildQueryString(sanitized);
       router.replace(`${pathname}?${query}`, { scroll: false });
-      triggerRefreshIndicator();
     },
-    [pathname, router, triggerRefreshIndicator],
+    [availableProjects, pathname, router],
   );
 
   const updateFilters = React.useCallback(
@@ -233,10 +213,6 @@ export function useDashboardFilters() {
     [commitFilters, filters],
   );
 
-  const manualRefresh = React.useCallback(() => {
-    triggerRefreshIndicator();
-  }, [triggerRefreshIndicator]);
-
   const resetFilters = React.useCallback(() => {
     commitFilters(getDefaultDashboardFilters());
   }, [commitFilters]);
@@ -244,12 +220,9 @@ export function useDashboardFilters() {
   return {
     filters,
     isHydrated,
-    isRefreshing,
-    lastUpdatedAt,
     updateFilters,
     selectPreset,
     setCustomDateRange,
-    manualRefresh,
     resetFilters,
   };
 }

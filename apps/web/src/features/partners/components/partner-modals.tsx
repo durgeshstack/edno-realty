@@ -16,13 +16,22 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { useCitiesStore } from '@/features/cities/stores/cities-store';
+import type { CityRecord } from '@/features/cities/types';
 import { PARTNER_CITIES_CATALOG, formatINR, isValidIFSC, isValidPAN } from '../data/mock-partners-data';
 import type { PartnerCategory, PartnerDeleteBlockDetails, PartnerRecord } from '../types';
 
-const CITY_OPTIONS: DropdownOption<number>[] = PARTNER_CITIES_CATALOG.map((c) => ({
-  value: c.id,
-  label: `${c.name} (${c.state_code})`,
-}));
+type MaybePromise<T> = T | Promise<T>;
+
+export function mergePartnerCities(storeCities: CityRecord[]): { id: number; name: string; state_code: string }[] {
+  const byId = new Map<number, { id: number; name: string; state_code: string }>();
+  for (const c of PARTNER_CITIES_CATALOG) byId.set(c.id, c);
+  for (const c of storeCities) {
+    if (c.is_deleted || c.status !== 'active') continue;
+    byId.set(c.id, { id: c.id, name: c.name, state_code: c.state.code });
+  }
+  return Array.from(byId.values()).sort((a, b) => a.name.localeCompare(b.name));
+}
 
 interface DirectCreatePartnerModalProps {
   open: boolean;
@@ -42,7 +51,7 @@ interface DirectCreatePartnerModalProps {
     bank_ifsc: string;
     bank_name: string;
     city_ids: number[];
-  }) => { ok: boolean; error?: string };
+  }) => MaybePromise<{ ok: boolean; error?: string }>;
 }
 
 export function DirectCreatePartnerModal({
@@ -50,6 +59,11 @@ export function DirectCreatePartnerModal({
   onOpenChange,
   onSubmit,
 }: DirectCreatePartnerModalProps): React.JSX.Element {
+  const storeCities = useCitiesStore((s) => s.cities);
+  const CITY_OPTIONS = React.useMemo<DropdownOption<number>[]>(
+    () => mergePartnerCities(storeCities).map((c) => ({ value: c.id, label: `${c.name} (${c.state_code})` })),
+    [storeCities],
+  );
   const [category, setCategory] = React.useState<PartnerCategory>('professional');
   const [name, setName] = React.useState('');
   const [email, setEmail] = React.useState('');
@@ -86,7 +100,7 @@ export function DirectCreatePartnerModal({
     }
   }, [open]);
 
-  function handleSave(e: React.FormEvent): void {
+  async function handleSave(e: React.FormEvent): Promise<void> {
     e.preventDefault();
     setError(null);
     if (!isValidPAN(pan)) {
@@ -102,7 +116,7 @@ export function DirectCreatePartnerModal({
       return;
     }
 
-    const res = onSubmit({
+    const res = await onSubmit({
       category,
       name,
       email,
@@ -338,7 +352,7 @@ interface EditPartnerModalProps {
       business_name: string;
       business_address: string;
     },
-  ) => { ok: boolean; error?: string };
+  ) => MaybePromise<{ ok: boolean; error?: string }>;
 }
 
 export function EditPartnerModal({
@@ -367,11 +381,11 @@ export function EditPartnerModal({
 
   if (!partner) return <></>;
 
-  function handleSave(e: React.FormEvent): void {
+  async function handleSave(e: React.FormEvent): Promise<void> {
     e.preventDefault();
     if (!partner) return;
     setError(null);
-    const res = onSubmit(partner.id, {
+    const res = await onSubmit(partner.id, {
       name,
       email,
       mobile,
@@ -487,7 +501,7 @@ interface AddPartnerCitiesModalProps {
   partner: PartnerRecord | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSubmit: (partnerId: number, cityIds: number[]) => { ok: boolean; error?: string };
+  onSubmit: (partnerId: number, cityIds: number[]) => MaybePromise<{ ok: boolean; error?: string }>;
 }
 
 export function AddPartnerCitiesModal({
@@ -496,6 +510,7 @@ export function AddPartnerCitiesModal({
   onOpenChange,
   onSubmit,
 }: AddPartnerCitiesModalProps): React.JSX.Element {
+  const storeCities = useCitiesStore((s) => s.cities);
   const [selected, setSelected] = React.useState<number[]>([]);
 
   React.useEffect(() => {
@@ -505,14 +520,14 @@ export function AddPartnerCitiesModal({
   if (!partner) return <></>;
 
   const mappedIds = new Set(partner.cities.map((c) => c.id));
-  const availableOptions: DropdownOption<number>[] = PARTNER_CITIES_CATALOG.filter(
-    (c) => !mappedIds.has(c.id),
-  ).map((c) => ({ value: c.id, label: `${c.name} (${c.state_code})` }));
+  const availableOptions: DropdownOption<number>[] = mergePartnerCities(storeCities)
+    .filter((c) => !mappedIds.has(c.id))
+    .map((c) => ({ value: c.id, label: `${c.name} (${c.state_code})` }));
 
-  function handleSave(e: React.FormEvent): void {
+  async function handleSave(e: React.FormEvent): Promise<void> {
     e.preventDefault();
     if (!partner || selected.length === 0) return;
-    onSubmit(partner.id, selected);
+    await onSubmit(partner.id, selected);
     onOpenChange(false);
   }
 

@@ -2,6 +2,10 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PublicInviteFlow } from '@/features/city-admins/components/public-invite-flow';
 import { useExternalUsersStore } from '../../stores/external-users-store';
+import {
+  INITIAL_EXTERNAL_AUDIT_LOGS,
+  INITIAL_EXTERNAL_USERS,
+} from './fixtures';
 import { ExternalUserDetailPage } from '../external-user-detail-page';
 import { ExternalUsersListPage } from '../external-users-list-page';
 
@@ -33,7 +37,10 @@ describe('External Users (RESPONSIBILITY-06)', () => {
     pushMock.mockClear();
     replaceMock.mockClear();
     currentSearchParams = new URLSearchParams();
-    useExternalUsersStore.getState().resetDemoData();
+    useExternalUsersStore.setState({
+      records: INITIAL_EXTERNAL_USERS,
+      auditLogs: INITIAL_EXTERNAL_AUDIT_LOGS,
+    });
   });
 
   it('creates Accountant and Marketing users with pending_setup status', () => {

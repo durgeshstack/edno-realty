@@ -1,6 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useReportsStore } from '../../stores/reports-store';
+import {
+  DEMO_ROLE_PERSONAS,
+  INITIAL_EXPORT_HISTORY,
+  INITIAL_SAVED_FILTERS,
+} from './fixtures';
+
+vi.mock('../../data/mock-reports-data', () => import('./fixtures'));
 import { ExportHistoryPage } from '../export-history-page';
 import { ReportViewPage } from '../report-view-page';
 import { ReportsCatalogPage } from '../reports-catalog-page';
@@ -21,7 +28,12 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-  useReportsStore.getState().resetDemoData();
+  useReportsStore.setState({
+    activePersona: DEMO_ROLE_PERSONAS[0]!,
+    savedFilters: INITIAL_SAVED_FILTERS,
+    exportHistory: INITIAL_EXPORT_HISTORY,
+    cacheVersion: 1,
+  });
 });
 
 describe('Reports Center store invariants', () => {

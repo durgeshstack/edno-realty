@@ -5,6 +5,8 @@ import {
   type ReportCode,
   type ReportExportFormat,
 } from '@real-estate/shared';
+import { ApiClientError } from '@/lib/api-client';
+import { reportsApi } from '../api/reports-api';
 import {
   DEMO_ROLE_PERSONAS,
   INITIAL_EXPORT_HISTORY,
@@ -29,7 +31,27 @@ interface ReportsStoreState {
   savedFilters: SavedReportFilterItem[];
   exportHistory: ReportExportHistoryItem[];
   cacheVersion: number;
+  isLoading: boolean;
+  hasLoaded: boolean;
+  error: string | null;
+  isUnauthorized: boolean;
 
+  loadReportsState: (force?: boolean) => Promise<void>;
+  saveFilterPresetAsync: (input: {
+    report_code: ReportCode;
+    filter_name: string;
+    filter_config: Partial<ReportFilterState>;
+    is_default: boolean;
+  }) => Promise<ReportsMutationResult>;
+  setDefaultFilterPresetAsync: (filterId: number) => Promise<ReportsMutationResult>;
+  deleteFilterPresetAsync: (filterId: number) => Promise<ReportsMutationResult>;
+  logExportAsync: (input: {
+    report_code: ReportCode;
+    export_format: ReportExportFormat;
+    filters: Partial<ReportFilterState>;
+    row_count: number;
+    file_size_bytes: number;
+  }) => Promise<ReportsMutationResult>;
   setActivePersona: (role: string) => void;
   saveFilterPreset: (input: {
     report_code: ReportCode;
@@ -57,10 +79,83 @@ export const useReportsStore = create<ReportsStoreState>((set, get) => ({
   savedFilters: INITIAL_SAVED_FILTERS,
   exportHistory: INITIAL_EXPORT_HISTORY,
   cacheVersion: 1,
+  isLoading: false,
+  hasLoaded: false,
+  error: null,
+  isUnauthorized: false,
+
+  loadReportsState: async (force = false) => {
+    const s = get();
+    if (s.isLoading || (!force && s.hasLoaded && !s.error)) return;
+    set({ isLoading: true, error: null, isUnauthorized: false });
+    try {
+      const data = await reportsApi.getState();
+      set({
+        savedFilters: data.saved_filters,
+        exportHistory: data.export_history,
+        isLoading: false,
+        hasLoaded: true,
+        error: null,
+        isUnauthorized: false,
+      });
+    } catch (err) {
+      const isUnauthorized = err instanceof ApiClientError && err.status === 401;
+      set({
+        isLoading: false,
+        hasLoaded: false,
+        isUnauthorized,
+        error: isUnauthorized
+          ? 'Please sign in as Super Admin to view reports.'
+          : err instanceof Error
+            ? err.message
+            : 'Failed to load reports.',
+      });
+    }
+  },
 
   setActivePersona: (role) => {
     const found = DEMO_ROLE_PERSONAS.find((p) => p.role === role);
     if (found) set({ activePersona: found });
+  },
+
+  saveFilterPresetAsync: async (input) => {
+    try {
+      const data = await reportsApi.createFilter(input);
+      set({ savedFilters: data.saved_filters, exportHistory: data.export_history });
+      return { ok: true, createdId: data.created.id };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to save filter.' };
+    }
+  },
+
+  setDefaultFilterPresetAsync: async (filterId) => {
+    try {
+      const data = await reportsApi.updateFilter(filterId, { is_default: true });
+      set({ savedFilters: data.saved_filters, exportHistory: data.export_history });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to update default.' };
+    }
+  },
+
+  deleteFilterPresetAsync: async (filterId) => {
+    try {
+      const data = await reportsApi.deleteFilter(filterId);
+      set({ savedFilters: data.saved_filters, exportHistory: data.export_history });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to delete filter.' };
+    }
+  },
+
+  logExportAsync: async (input) => {
+    try {
+      const data = await reportsApi.logExport(input);
+      set({ savedFilters: data.saved_filters, exportHistory: data.export_history });
+      return { ok: true, createdId: data.result.id, fileName: data.result.file_name };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to record export.' };
+    }
   },
 
   saveFilterPreset: (input) => {

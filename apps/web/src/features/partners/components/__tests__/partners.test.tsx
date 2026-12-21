@@ -2,6 +2,8 @@ import { render, screen } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isValidIFSC, isValidPAN, isValidReferralCode } from '../../data/mock-partners-data';
 import { usePartnersStore } from '../../stores/partners-store';
+
+vi.mock('../../data/mock-partners-data', () => import('./fixtures'));
 import { PartnerDetailPage } from '../partner-detail-page';
 import { PartnerPendingQueuePage } from '../partner-pending-queue-page';
 import { PartnerRegisterWizard } from '../partner-register-wizard';

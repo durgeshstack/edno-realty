@@ -42,9 +42,14 @@ export function TransactionsLedgerPage(): React.JSX.Element {
   const accounts = useFinanceStore((s) => s.accounts);
   const transactions = useFinanceStore((s) => s.transactions);
   const entries = useFinanceStore((s) => s.entries);
-  const reverseTransaction = useFinanceStore((s) => s.reverseTransaction);
-  const createManualAdjustment = useFinanceStore((s) => s.createManualAdjustment);
-  const createAccount = useFinanceStore((s) => s.createAccount);
+  const reverseTransactionAsync = useFinanceStore((s) => s.reverseTransactionAsync);
+  const loadFinanceState = useFinanceStore((s) => s.loadFinanceState);
+  const createManualAdjustmentAsync = useFinanceStore((s) => s.createManualAdjustmentAsync);
+  const createAccountAsync = useFinanceStore((s) => s.createAccountAsync);
+
+  React.useEffect(() => {
+    void loadFinanceState(true);
+  }, [loadFinanceState]);
 
   const [tab, setTab] = React.useState<'transactions' | 'coa'>('transactions');
   const [viewTxn, setViewTxn] = React.useState<AccountingTransactionRecord | null>(null);
@@ -300,13 +305,14 @@ export function TransactionsLedgerPage(): React.JSX.Element {
             onSubmit={(e) => {
               e.preventDefault();
               if (!reverseTarget) return;
-              const res = reverseTransaction(reverseTarget.id, reverseReason, 'Accountant');
-              if (res.ok) {
-                setNotice({ ok: true, text: `Reversal posted: ${res.transactionCode}` });
-                setReverseTarget(null);
-              } else {
-                setNotice({ ok: false, text: res.error ?? 'Failed to reverse.' });
-              }
+              void reverseTransactionAsync(reverseTarget.id, reverseReason).then((res) => {
+                if (res.ok) {
+                  setNotice({ ok: true, text: `Reversal posted for ${reverseTarget.transaction_code}.` });
+                  setReverseTarget(null);
+                } else {
+                  setNotice({ ok: false, text: res.error ?? 'Failed to reverse.' });
+                }
+              });
             }}
             className="space-y-4"
           >
@@ -343,36 +349,21 @@ export function TransactionsLedgerPage(): React.JSX.Element {
             onSubmit={(e) => {
               e.preventDefault();
               const amt = Number(adjAmount);
-              const res = createManualAdjustment({
+              void createManualAdjustmentAsync({
                 description: adjDesc,
-                transaction_date: '2026-12-21',
-                actor_name: 'Accountant',
-                lines: [
-                  {
-                    account_code: adjDrCode,
-                    party_type: 'company',
-                    party_id: null,
-                    debit_amount: amt,
-                    credit_amount: 0,
-                    narration: adjDesc,
-                  },
-                  {
-                    account_code: adjCrCode,
-                    party_type: 'company',
-                    party_id: null,
-                    debit_amount: 0,
-                    credit_amount: amt,
-                    narration: adjDesc,
-                  },
-                ],
+                debit_account_code: adjDrCode,
+                credit_account_code: adjCrCode,
+                amount: amt,
+                date: '2026-12-21',
+              }).then((res) => {
+                if (res.ok) {
+                  setNotice({ ok: true, text: 'Manual adjustment posted.' });
+                  setAdjOpen(false);
+                  setAdjDesc('');
+                } else {
+                  setNotice({ ok: false, text: res.error ?? 'Adjustment failed.' });
+                }
               });
-              if (res.ok) {
-                setNotice({ ok: true, text: `Adjustment posted: ${res.transactionCode}` });
-                setAdjOpen(false);
-                setAdjDesc('');
-              } else {
-                setNotice({ ok: false, text: res.error ?? 'Adjustment failed.' });
-              }
             }}
             className="space-y-4"
           >
@@ -431,20 +422,21 @@ export function TransactionsLedgerPage(): React.JSX.Element {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              const res = createAccount({
+              void createAccountAsync({
                 account_code: newCode,
                 account_name: newName,
                 account_type: newType,
                 account_subtype: 'custom',
+              }).then((res) => {
+                if (res.ok) {
+                  setNotice({ ok: true, text: `Account ${newCode} created.` });
+                  setCoaOpen(false);
+                  setNewCode('');
+                  setNewName('');
+                } else {
+                  setNotice({ ok: false, text: res.error ?? 'Failed.' });
+                }
               });
-              if (res.ok) {
-                setNotice({ ok: true, text: `Account ${newCode} created.` });
-                setCoaOpen(false);
-                setNewCode('');
-                setNewName('');
-              } else {
-                setNotice({ ok: false, text: res.error ?? 'Failed.' });
-              }
             }}
             className="space-y-4"
           >

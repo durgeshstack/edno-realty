@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { MAX_BULK_VERIFY_IDS, validateRejectReason } from '../../data/mock-inventory-data';
 import { useInventoryStore } from '../../stores/inventory-store';
+import { INITIAL_CHANGE_REQUESTS, INITIAL_VERIFIED_UNITS } from './fixtures';
 import { InventoryDetailPage } from '../inventory-detail-page';
 import { InventoryPendingQueuePage } from '../inventory-pending-queue-page';
 
@@ -16,7 +17,10 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-  useInventoryStore.getState().resetDemoData();
+  useInventoryStore.setState({
+    units: INITIAL_VERIFIED_UNITS,
+    requests: INITIAL_CHANGE_REQUESTS,
+  });
 });
 
 describe('Inventory verification validators', () => {

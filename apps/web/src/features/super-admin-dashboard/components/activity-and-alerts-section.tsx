@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { formatRelativeTime } from '../data/mock-dashboard-data';
+import { formatRelativeTime } from '../utils/dashboard-utils';
 import type { ActivityFeedItem, AlertsPayload } from '../types';
 
 const ACTIVITY_META: Record<

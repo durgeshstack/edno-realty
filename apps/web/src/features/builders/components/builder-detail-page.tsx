@@ -23,6 +23,7 @@ import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
+import { useCitiesStore } from '@/features/cities/stores/cities-store';
 import {
   formatBuilderType,
   formatISTDateTime,
@@ -38,12 +39,19 @@ interface BuilderDetailPageProps {
 export function BuilderDetailPage({ builderId }: BuilderDetailPageProps) {
   const builders = useBuildersStore((s) => s.builders);
   const auditLogs = useBuildersStore((s) => s.auditLogs);
-  const updateBuilder = useBuildersStore((s) => s.updateBuilder);
-  const addCities = useBuildersStore((s) => s.addCities);
-  const removeCity = useBuildersStore((s) => s.removeCity);
-  const uploadAgreement = useBuildersStore((s) => s.uploadAgreement);
-  const removeAgreement = useBuildersStore((s) => s.removeAgreement);
-  const forceLogout = useBuildersStore((s) => s.forceLogout);
+  const loadBuilders = useBuildersStore((s) => s.loadBuilders);
+  const updateBuilderAsync = useBuildersStore((s) => s.updateBuilderAsync);
+  const addCitiesAsync = useBuildersStore((s) => s.addCitiesAsync);
+  const removeCityAsync = useBuildersStore((s) => s.removeCityAsync);
+  const uploadAgreementAsync = useBuildersStore((s) => s.uploadAgreementAsync);
+  const removeAgreementAsync = useBuildersStore((s) => s.removeAgreementAsync);
+  const forceLogoutAsync = useBuildersStore((s) => s.forceLogoutAsync);
+  const loadCities = useCitiesStore((s) => s.loadCities);
+
+  React.useEffect(() => {
+    void loadCities(true);
+    void loadBuilders(true);
+  }, [loadCities, loadBuilders]);
 
   const [editOpen, setEditOpen] = React.useState(false);
   const [citiesOpen, setCitiesOpen] = React.useState(false);
@@ -216,8 +224,10 @@ export function BuilderDetailPage({ builderId }: BuilderDetailPageProps) {
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (!file) return;
-                  uploadAgreement(builder.id, file.name);
-                  showNotice(`Agreement uploaded: ${file.name}`);
+                  void uploadAgreementAsync(builder.id, file.name).then((res) => {
+                    if (res.ok) showNotice(`Agreement uploaded: ${file.name}`);
+                    else showNotice(res.error ?? 'Upload failed', 'error');
+                  });
                 }}
               />
               {builder.agreement_document_name ? (
@@ -248,8 +258,10 @@ export function BuilderDetailPage({ builderId }: BuilderDetailPageProps) {
                       variant="ghost"
                       className="text-destructive"
                       onClick={() => {
-                        removeAgreement(builder.id);
-                        showNotice('Agreement removed');
+                        void removeAgreementAsync(builder.id).then((res) => {
+                          if (res.ok) showNotice('Agreement removed');
+                          else showNotice(res.error ?? 'Remove failed', 'error');
+                        });
                       }}
                     >
                       <Trash2 className="h-4 w-4" />
@@ -322,12 +334,13 @@ export function BuilderDetailPage({ builderId }: BuilderDetailPageProps) {
                       variant="ghost"
                       className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
                       onClick={() => {
-                        const res = removeCity(builder.id, c.id);
-                        if (!res.ok) {
-                          showNotice(res.error ?? 'Cannot remove city', 'error');
-                          return;
-                        }
-                        showNotice(`Removed ${c.name}`);
+                        void removeCityAsync(builder.id, c.id).then((res) => {
+                          if (!res.ok) {
+                            showNotice(res.error ?? 'Cannot remove city', 'error');
+                            return;
+                          }
+                          showNotice(`Removed ${c.name}`);
+                        });
                       }}
                     >
                       <X className="mr-1 h-3.5 w-3.5" />
@@ -358,8 +371,10 @@ export function BuilderDetailPage({ builderId }: BuilderDetailPageProps) {
                   variant="destructive"
                   className="gap-1.5"
                   onClick={() => {
-                    const res = forceLogout(builder.id);
-                    if (res.ok) showNotice(`Revoked ${res.sessionsRevoked ?? 0} session(s)`);
+                    void forceLogoutAsync(builder.id).then((res) => {
+                      if (res.ok) showNotice(`Revoked ${res.sessionsRevoked ?? 0} session(s)`);
+                      else showNotice(res.error ?? 'Failed to revoke sessions', 'error');
+                    });
                   }}
                 >
                   <LogOut className="h-3.5 w-3.5" />
@@ -456,8 +471,8 @@ export function BuilderDetailPage({ builderId }: BuilderDetailPageProps) {
       <EditBuilderModal
         builder={editOpen ? builder : null}
         onOpenChange={setEditOpen}
-        onSubmit={(id, input) => {
-          const res = updateBuilder(id, input);
+        onSubmit={async (id, input) => {
+          const res = await updateBuilderAsync(id, input);
           if (res.ok) showNotice('Builder updated');
           return res;
         }}
@@ -467,8 +482,10 @@ export function BuilderDetailPage({ builderId }: BuilderDetailPageProps) {
         builder={citiesOpen ? builder : null}
         onOpenChange={setCitiesOpen}
         onAddCities={(id, cityIds) => {
-          addCities(id, cityIds);
-          showNotice('Cities added');
+          void addCitiesAsync(id, cityIds).then((res) => {
+            if (res.ok) showNotice('Cities added');
+            else showNotice(res.error ?? 'Failed to add cities', 'error');
+          });
         }}
       />
     </PageContainer>

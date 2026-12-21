@@ -1,4 +1,4 @@
-import type { ZodSchema, ZodError } from 'zod';
+import type { ZodError, ZodType, ZodTypeDef } from 'zod';
 import type { ApiErrorDetail } from '@real-estate/shared';
 import { ValidationError } from '../core/errors/index.js';
 
@@ -10,7 +10,10 @@ export function formatZodErrors(error: ZodError): ApiErrorDetail[] {
   }));
 }
 
-export function parseOrThrow<T>(schema: ZodSchema<T>, input: unknown): T {
+export function parseOrThrow<TOutput, TDef extends ZodTypeDef = ZodTypeDef, TInput = unknown>(
+  schema: ZodType<TOutput, TDef, TInput>,
+  input: unknown,
+): TOutput {
   const result = schema.safeParse(input);
   if (!result.success) {
     throw new ValidationError('Validation failed', formatZodErrors(result.error));

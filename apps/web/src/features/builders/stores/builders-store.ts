@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { ApiClientError } from '@/lib/api-client';
+import { buildersApi } from '../api/builders-api';
 import {
   ACTIVE_CITIES_LIST,
   INITIAL_BUILDERS,
@@ -26,6 +28,53 @@ export interface BuilderMutationResult {
 interface BuildersStoreState {
   builders: BuilderRecord[];
   auditLogs: BuilderAuditLog[];
+  isLoading: boolean;
+  hasLoaded: boolean;
+  error: string | null;
+  isUnauthorized: boolean;
+
+  // Live API-backed methods (persist in PostgreSQL)
+  loadBuilders: (force?: boolean) => Promise<void>;
+  createBuilderAsync: (input: {
+    name: string;
+    type: BuilderType;
+    gstin: string;
+    pan: string;
+    rera_number: string;
+    authorized_contact: string;
+    contact_mobile: string;
+    contact_email: string;
+    login_email: string;
+    city_ids: number[];
+    invite_expiry_hours: number;
+  }) => Promise<BuilderMutationResult>;
+  updateBuilderAsync: (
+    builderId: number,
+    input: {
+      name: string;
+      type: BuilderType;
+      gstin: string;
+      pan: string;
+      rera_number: string;
+      authorized_contact: string;
+      contact_mobile: string;
+      contact_email: string;
+      login_email: string;
+    },
+  ) => Promise<BuilderMutationResult>;
+  changeStatusAsync: (
+    builderId: number,
+    nextStatus: Extract<BuilderStatus, 'active' | 'inactive' | 'suspended' | 'deactivated'>,
+  ) => Promise<BuilderMutationResult>;
+  softDeleteAsync: (builderId: number) => Promise<BuilderMutationResult>;
+  restoreAsync: (builderId: number) => Promise<BuilderMutationResult>;
+  addCitiesAsync: (builderId: number, cityIds: number[]) => Promise<BuilderMutationResult>;
+  removeCityAsync: (builderId: number, cityId: number) => Promise<BuilderMutationResult>;
+  uploadAgreementAsync: (builderId: number, fileName: string) => Promise<BuilderMutationResult>;
+  removeAgreementAsync: (builderId: number) => Promise<BuilderMutationResult>;
+  resendInviteAsync: (builderId: number) => Promise<BuilderMutationResult>;
+  forceLogoutAsync: (builderId: number) => Promise<BuilderMutationResult>;
+
   createBuilder: (input: {
     name: string;
     type: BuilderType;
@@ -72,9 +121,154 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
+function getApiError(err: unknown): { message: string; isUnauthorized: boolean } {
+  if (err instanceof ApiClientError) {
+    return {
+      message: err.status === 401 ? 'Please sign in as Super Admin to manage builders.' : err.message,
+      isUnauthorized: err.status === 401,
+    };
+  }
+  return { message: err instanceof Error ? err.message : 'Request failed.', isUnauthorized: false };
+}
+
 export const useBuildersStore = create<BuildersStoreState>((set, get) => ({
   builders: INITIAL_BUILDERS,
   auditLogs: INITIAL_BUILDER_AUDIT_LOGS,
+  isLoading: false,
+  hasLoaded: false,
+  error: null,
+  isUnauthorized: false,
+
+  loadBuilders: async (force = false) => {
+    const state = get();
+    if (state.isLoading) return;
+    if (!force && state.hasLoaded && !state.error) return;
+    set({ isLoading: true, error: null, isUnauthorized: false });
+    try {
+      const data = await buildersApi.list();
+      set({
+        builders: data.builders,
+        auditLogs: data.audit_logs,
+        isLoading: false,
+        hasLoaded: true,
+        error: null,
+        isUnauthorized: false,
+      });
+    } catch (err) {
+      const parsed = getApiError(err);
+      set({ isLoading: false, hasLoaded: false, error: parsed.message, isUnauthorized: parsed.isUnauthorized });
+    }
+  },
+
+  createBuilderAsync: async (input) => {
+    try {
+      const created = await buildersApi.create(input);
+      await get().loadBuilders(true);
+      return { ok: true, createdId: created.id };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  updateBuilderAsync: async (builderId, input) => {
+    try {
+      await buildersApi.update(builderId, input);
+      await get().loadBuilders(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  changeStatusAsync: async (builderId, nextStatus) => {
+    try {
+      const res = await buildersApi.changeStatus(builderId, nextStatus);
+      await get().loadBuilders(true);
+      return { ok: true, projectsArchived: res.projects_archived };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  softDeleteAsync: async (builderId) => {
+    try {
+      await buildersApi.softDelete(builderId);
+      await get().loadBuilders(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  restoreAsync: async (builderId) => {
+    try {
+      await buildersApi.restore(builderId);
+      await get().loadBuilders(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  addCitiesAsync: async (builderId, cityIds) => {
+    try {
+      await buildersApi.addCities(builderId, cityIds);
+      await get().loadBuilders(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  removeCityAsync: async (builderId, cityId) => {
+    try {
+      await buildersApi.removeCity(builderId, cityId);
+      await get().loadBuilders(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  uploadAgreementAsync: async (builderId, fileName) => {
+    try {
+      await buildersApi.uploadAgreement(builderId, fileName);
+      await get().loadBuilders(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  removeAgreementAsync: async (builderId) => {
+    try {
+      await buildersApi.removeAgreement(builderId);
+      await get().loadBuilders(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  resendInviteAsync: async (builderId) => {
+    try {
+      await buildersApi.resendInvite(builderId);
+      await get().loadBuilders(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  forceLogoutAsync: async (builderId) => {
+    try {
+      const res = await buildersApi.forceLogout(builderId);
+      await get().loadBuilders(true);
+      return { ok: true, sessionsRevoked: res.sessions_revoked };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
 
   createBuilder: (input) => {
     const name = input.name.trim();

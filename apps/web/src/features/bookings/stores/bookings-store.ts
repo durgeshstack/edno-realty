@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { ApiClientError } from '@/lib/api-client';
+import { bookingsApi } from '../api/bookings-api';
 import {
   BOOKING_BUILDERS_CATALOG,
   BOOKING_CALL_CENTER_EXECS,
@@ -31,6 +33,49 @@ export interface BookingMutationResult {
 interface BookingsStoreState {
   bookings: BookingRecord[];
   units: BookingUnitOption[];
+  isLoading: boolean;
+  hasLoaded: boolean;
+  error: string | null;
+  isUnauthorized: boolean;
+
+  // Live API-backed methods (persist in PostgreSQL)
+  loadBookings: (force?: boolean) => Promise<void>;
+  createBookingAsync: (input: {
+    lead_id: number;
+    project_id: number;
+    unit_id: number;
+    partner_id: number | null;
+    booking_date: string;
+    booking_amount: number;
+    total_value: number;
+    agreement_value: number;
+    sales_exec_id: number | null;
+    call_center_exec_id: number | null;
+    notes: string;
+  }) => Promise<BookingMutationResult>;
+  editBookingAsync: (
+    bookingId: number,
+    input: {
+      booking_amount: number;
+      agreement_value: number;
+      notes: string;
+      call_center_exec_id: number | null;
+    },
+  ) => Promise<BookingMutationResult>;
+  builderConfirmAsync: (bookingId: number, notes?: string) => Promise<BookingMutationResult>;
+  crmVerifyAsync: (bookingId: number, notes?: string) => Promise<BookingMutationResult>;
+  rejectAsync: (bookingId: number, reason: string) => Promise<BookingMutationResult>;
+  cancelBookingAsync: (
+    bookingId: number,
+    category: CancellationCategory,
+    reason: string,
+  ) => Promise<BookingMutationResult>;
+  uploadDocumentAsync: (
+    bookingId: number,
+    docType: BookingDocType,
+    fileName: string,
+  ) => Promise<BookingMutationResult>;
+  deleteDocumentAsync: (bookingId: number, docId: number) => Promise<BookingMutationResult>;
 
   createBooking: (input: {
     lead_id: number;
@@ -95,9 +140,124 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
+function getApiError(err: unknown): { message: string; isUnauthorized: boolean } {
+  if (err instanceof ApiClientError) {
+    return {
+      message: err.status === 401 ? 'Please sign in as Super Admin to manage bookings.' : err.message,
+      isUnauthorized: err.status === 401,
+    };
+  }
+  return { message: err instanceof Error ? err.message : 'Request failed.', isUnauthorized: false };
+}
+
 export const useBookingsStore = create<BookingsStoreState>((set, get) => ({
   bookings: INITIAL_BOOKINGS,
   units: INITIAL_BOOKING_UNITS,
+  isLoading: false,
+  hasLoaded: false,
+  error: null,
+  isUnauthorized: false,
+
+  loadBookings: async (force = false) => {
+    const state = get();
+    if (state.isLoading) return;
+    if (!force && state.hasLoaded && !state.error) return;
+    set({ isLoading: true, error: null, isUnauthorized: false });
+    try {
+      const data = await bookingsApi.list();
+      set({
+        bookings: data.bookings,
+        units: data.units,
+        isLoading: false,
+        hasLoaded: true,
+        error: null,
+        isUnauthorized: false,
+      });
+    } catch (err) {
+      const parsed = getApiError(err);
+      set({ isLoading: false, hasLoaded: false, error: parsed.message, isUnauthorized: parsed.isUnauthorized });
+    }
+  },
+
+  createBookingAsync: async (input) => {
+    try {
+      const created = await bookingsApi.create(input);
+      await get().loadBookings(true);
+      return { ok: true, createdId: created.id };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  editBookingAsync: async (bookingId, input) => {
+    try {
+      await bookingsApi.edit(bookingId, input);
+      await get().loadBookings(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  builderConfirmAsync: async (bookingId, notes) => {
+    try {
+      await bookingsApi.builderConfirm(bookingId, notes);
+      await get().loadBookings(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  crmVerifyAsync: async (bookingId, notes) => {
+    try {
+      await bookingsApi.crmVerify(bookingId, notes);
+      await get().loadBookings(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  rejectAsync: async (bookingId, reason) => {
+    try {
+      await bookingsApi.reject(bookingId, reason);
+      await get().loadBookings(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  cancelBookingAsync: async (bookingId, category, reason) => {
+    try {
+      await bookingsApi.cancel(bookingId, category, reason);
+      await get().loadBookings(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  uploadDocumentAsync: async (bookingId, docType, fileName) => {
+    try {
+      await bookingsApi.uploadDocument(bookingId, docType, fileName);
+      await get().loadBookings(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  deleteDocumentAsync: async (bookingId, docId) => {
+    try {
+      await bookingsApi.deleteDocument(bookingId, docId);
+      await get().loadBookings(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
 
   createBooking: (input) => {
     const { bookings, units } = get();

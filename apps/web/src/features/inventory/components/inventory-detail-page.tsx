@@ -37,8 +37,13 @@ export function InventoryDetailPage({
 }: InventoryDetailPageProps): React.JSX.Element {
   const requests = useInventoryStore((s) => s.requests);
   const units = useInventoryStore((s) => s.units);
-  const verifySingle = useInventoryStore((s) => s.verifySingle);
-  const rejectSingle = useInventoryStore((s) => s.rejectSingle);
+  const loadInventory = useInventoryStore((s) => s.loadInventory);
+  const verifySingleAsync = useInventoryStore((s) => s.verifySingleAsync);
+  const rejectSingleAsync = useInventoryStore((s) => s.rejectSingleAsync);
+
+  React.useEffect(() => {
+    void loadInventory(true);
+  }, [loadInventory]);
 
   const req = React.useMemo(
     () => (requestId !== null ? requests.find((r) => r.id === requestId) ?? null : null),
@@ -66,7 +71,6 @@ export function InventoryDetailPage({
     roleScope === 'city_admin'
       ? '/city-admin/inventory/verification'
       : '/super-admin/inventory/pending';
-  const reviewerName = roleScope === 'city_admin' ? 'City Admin' : 'Super Admin';
 
   if (!req) {
     return (
@@ -347,12 +351,13 @@ export function InventoryDetailPage({
         open={verifyOpen}
         onOpenChange={setVerifyOpen}
         onConfirm={() => {
-          const res = verifySingle(req.id, reviewerName);
-          if (res.ok) {
-            setFeedback({ type: 'ok', text: 'Change verified and applied to customer-visible inventory.' });
-          } else {
-            setFeedback({ type: 'error', text: res.error ?? 'Failed to verify change.' });
-          }
+          void verifySingleAsync(req.id).then((res) => {
+            if (res.ok) {
+              setFeedback({ type: 'ok', text: 'Change verified and applied to customer-visible inventory.' });
+            } else {
+              setFeedback({ type: 'error', text: res.error ?? 'Failed to verify change.' });
+            }
+          });
         }}
       />
 
@@ -361,12 +366,13 @@ export function InventoryDetailPage({
         open={rejectOpen}
         onOpenChange={setRejectOpen}
         onConfirm={(reason) => {
-          const res = rejectSingle(req.id, reason, reviewerName);
-          if (res.ok) {
-            setFeedback({ type: 'ok', text: 'Change rejected. Builder notified.' });
-          } else {
-            setFeedback({ type: 'error', text: res.error ?? 'Failed to reject change.' });
-          }
+          void rejectSingleAsync(req.id, reason).then((res) => {
+            if (res.ok) {
+              setFeedback({ type: 'ok', text: 'Change rejected. Builder notified.' });
+            } else {
+              setFeedback({ type: 'error', text: res.error ?? 'Failed to reject change.' });
+            }
+          });
         }}
       />
     </PageContainer>

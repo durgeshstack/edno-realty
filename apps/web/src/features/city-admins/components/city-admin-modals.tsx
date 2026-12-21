@@ -24,6 +24,8 @@ import type {
   ImpersonationMode,
 } from '../types';
 
+type MaybePromise<T> = T | Promise<T>;
+
 interface AddCityAdminModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -35,7 +37,7 @@ interface AddCityAdminModalProps {
     mobile: string;
     city_id: number | null;
     invite_expiry_hours: number;
-  }) => { ok: boolean; error?: string };
+  }) => MaybePromise<{ ok: boolean; error?: string }>;
 }
 
 export function AddCityAdminModal({
@@ -51,6 +53,7 @@ export function AddCityAdminModal({
   const [cityId, setCityId] = React.useState<number | null>(null);
   const [expiryHours, setExpiryHours] = React.useState('48');
   const [error, setError] = React.useState<string | null>(null);
+  const [submitting, setSubmitting] = React.useState(false);
 
   React.useEffect(() => {
     if (open) {
@@ -61,6 +64,7 @@ export function AddCityAdminModal({
       setCityId(null);
       setExpiryHours('48');
       setError(null);
+      setSubmitting(false);
     }
   }, [open]);
 
@@ -73,9 +77,10 @@ export function AddCityAdminModal({
     [unassignedCities],
   );
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = onSubmit({
+    setSubmitting(true);
+    const res = await onSubmit({
       first_name: firstName,
       last_name: lastName,
       email,
@@ -83,6 +88,7 @@ export function AddCityAdminModal({
       city_id: cityId,
       invite_expiry_hours: Number(expiryHours) || 48,
     });
+    setSubmitting(false);
     if (!res.ok) {
       setError(res.error ?? 'Failed to create City Admin.');
       return;
@@ -206,7 +212,7 @@ export function AddCityAdminModal({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit">Send Invite</Button>
+            <Button type="submit" disabled={submitting}>{submitting ? 'Sending...' : 'Send Invite'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -220,7 +226,7 @@ interface EditCityAdminModalProps {
   onSubmit: (
     userId: number,
     input: { first_name: string; last_name: string; email: string; mobile: string },
-  ) => { ok: boolean; error?: string };
+  ) => MaybePromise<{ ok: boolean; error?: string }>;
 }
 
 export function EditCityAdminModal({ record, onOpenChange, onSubmit }: EditCityAdminModalProps) {
@@ -229,6 +235,7 @@ export function EditCityAdminModal({ record, onOpenChange, onSubmit }: EditCityA
   const [email, setEmail] = React.useState('');
   const [mobile, setMobile] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
+  const [submitting, setSubmitting] = React.useState(false);
 
   React.useEffect(() => {
     if (record) {
@@ -237,18 +244,21 @@ export function EditCityAdminModal({ record, onOpenChange, onSubmit }: EditCityA
       setEmail(record.email);
       setMobile(record.mobile);
       setError(null);
+      setSubmitting(false);
     }
   }, [record]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!record) return;
-    const res = onSubmit(record.id, {
+    setSubmitting(true);
+    const res = await onSubmit(record.id, {
       first_name: firstName,
       last_name: lastName,
       email,
       mobile,
     });
+    setSubmitting(false);
     if (!res.ok) {
       setError(res.error ?? 'Failed to update City Admin.');
       return;
@@ -318,7 +328,7 @@ export function EditCityAdminModal({ record, onOpenChange, onSubmit }: EditCityA
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit">Save Changes</Button>
+            <Button type="submit" disabled={submitting}>{submitting ? 'Saving...' : 'Save Changes'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -376,7 +386,7 @@ interface AssignCityModalProps {
   record: CityAdminRecord | null;
   unassignedCities: CityAdminCityRef[];
   onOpenChange: (open: boolean) => void;
-  onAssign: (userId: number, cityId: number) => { ok: boolean; error?: string };
+  onAssign: (userId: number, cityId: number) => MaybePromise<{ ok: boolean; error?: string }>;
 }
 
 export function AssignCityModal({
@@ -387,11 +397,13 @@ export function AssignCityModal({
 }: AssignCityModalProps) {
   const [cityId, setCityId] = React.useState<number | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [submitting, setSubmitting] = React.useState(false);
 
   React.useEffect(() => {
     if (record) {
       setCityId(null);
       setError(null);
+      setSubmitting(false);
     }
   }, [record]);
 
@@ -400,13 +412,15 @@ export function AssignCityModal({
     [unassignedCities],
   );
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!record || !cityId) {
       setError('Please select a city.');
       return;
     }
-    const res = onAssign(record.id, cityId);
+    setSubmitting(true);
+    const res = await onAssign(record.id, cityId);
+    setSubmitting(false);
     if (!res.ok) {
       setError(res.error ?? 'Failed to assign city.');
       return;
@@ -459,8 +473,8 @@ export function AssignCityModal({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={!cityId}>
-              Save City
+            <Button type="submit" disabled={!cityId || submitting}>
+              {submitting ? 'Saving...' : 'Save City'}
             </Button>
           </DialogFooter>
         </form>

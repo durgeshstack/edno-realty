@@ -68,11 +68,16 @@ export function ProjectDetailPage({
 
   const projects = useProjectsStore((s) => s.projects);
   const history = useProjectsStore((s) => s.history);
-  const approveProject = useProjectsStore((s) => s.approveProject);
-  const rejectProject = useProjectsStore((s) => s.rejectProject);
-  const unpublishProject = useProjectsStore((s) => s.unpublishProject);
-  const archiveProject = useProjectsStore((s) => s.archiveProject);
-  const saveInternalNotes = useProjectsStore((s) => s.saveInternalNotes);
+  const loadProjects = useProjectsStore((s) => s.loadProjects);
+  const approveProjectAsync = useProjectsStore((s) => s.approveProjectAsync);
+  const rejectProjectAsync = useProjectsStore((s) => s.rejectProjectAsync);
+  const unpublishProjectAsync = useProjectsStore((s) => s.unpublishProjectAsync);
+  const archiveProjectAsync = useProjectsStore((s) => s.archiveProjectAsync);
+  const saveInternalNotesAsync = useProjectsStore((s) => s.saveInternalNotesAsync);
+
+  React.useEffect(() => {
+    void loadProjects(true);
+  }, [loadProjects]);
 
   const project = React.useMemo(
     () => (projectId !== null ? projects.find((p) => p.id === projectId) ?? null : null),
@@ -117,14 +122,6 @@ export function ProjectDetailPage({
     roleScope === 'city_admin'
       ? '/city-admin/projects/approvals'
       : '/super-admin/projects/pending-approval';
-
-  const actor = React.useMemo(
-    () =>
-      roleScope === 'city_admin'
-        ? { type: 'city_admin' as const, name: 'City Admin' }
-        : { type: 'super_admin' as const, name: 'Super Admin' },
-    [roleScope],
-  );
 
   if (!project) {
     return (
@@ -346,8 +343,10 @@ export function ProjectDetailPage({
               className="mt-3 w-full"
               variant="outline"
               onClick={() => {
-                saveInternalNotes(project.id, notes, actor);
-                showFeedback('ok', 'Internal notes saved.');
+                void saveInternalNotesAsync(project.id, notes).then((res) => {
+                  if (res.ok) showFeedback('ok', 'Internal notes saved.');
+                  else showFeedback('error', res.error ?? 'Failed to save notes.');
+                });
               }}
             >
               <Save className="mr-1.5 h-3.5 w-3.5" /> Save Notes
@@ -552,12 +551,13 @@ export function ProjectDetailPage({
         open={approveOpen}
         onOpenChange={setApproveOpen}
         onConfirm={() => {
-          const res = approveProject(project.id, actor, notes);
-          if (res.ok) {
-            showFeedback('ok', 'Project approved and published. Builder and city partners notified.');
-          } else {
-            showFeedback('error', res.error ?? 'Approval failed.');
-          }
+          void approveProjectAsync(project.id, notes).then((res) => {
+            if (res.ok) {
+              showFeedback('ok', 'Project approved and published. Builder and city partners notified.');
+            } else {
+              showFeedback('error', res.error ?? 'Approval failed.');
+            }
+          });
         }}
       />
 
@@ -570,8 +570,8 @@ export function ProjectDetailPage({
         warningText="Builder will see this reason (not your name) and must fix and resubmit."
         placeholder="e.g., Missing RERA certificate, 2 floor plans, and price list."
         destructive
-        onConfirm={(reason) => {
-          const res = rejectProject(project.id, reason, actor);
+        onConfirm={async (reason) => {
+          const res = await rejectProjectAsync(project.id, reason);
           if (res.ok) {
             router.push(queuePath);
           }
@@ -587,8 +587,8 @@ export function ProjectDetailPage({
         confirmLabel="Unpublish"
         warningText="This will hide the project from the customer portal, block partner lead submissions, and move it back to draft."
         placeholder="e.g., RERA compliance issue — needs correction."
-        onConfirm={(reason) => {
-          const res = unpublishProject(project.id, reason, actor);
+        onConfirm={async (reason) => {
+          const res = await unpublishProjectAsync(project.id, reason);
           if (res.ok) showFeedback('ok', 'Project unpublished. Builder notified.');
           return res;
         }}
@@ -603,8 +603,8 @@ export function ProjectDetailPage({
         warningText="Archive is permanent and cannot be undone. Archived projects cannot be republished."
         placeholder="e.g., Project discontinued permanently."
         destructive
-        onConfirm={(reason) => {
-          const res = archiveProject(project.id, reason, actor);
+        onConfirm={async (reason) => {
+          const res = await archiveProjectAsync(project.id, reason);
           if (!res.ok && res.archiveBlocked) {
             setArchiveOpen(false);
             setArchiveBlocked(res.archiveBlocked);

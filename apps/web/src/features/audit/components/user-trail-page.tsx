@@ -21,8 +21,13 @@ export function UserTrailPage({
   encodedUserId: string;
 }): React.JSX.Element {
   const auditLogs = useAuditStore((s) => s.auditLogs);
+  const loadAudit = useAuditStore((s) => s.loadAudit);
   const [page, setPage] = React.useState(1);
   const [selected, setSelected] = React.useState<AuditLogItem | null>(null);
+
+  React.useEffect(() => {
+    void loadAudit(true);
+  }, [loadAudit]);
 
   const userId = decodeRouteId(encodedUserId);
 

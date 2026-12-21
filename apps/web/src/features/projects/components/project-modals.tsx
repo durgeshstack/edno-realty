@@ -121,7 +121,9 @@ interface ReasonActionModalProps {
   warningText: string;
   placeholder: string;
   destructive?: boolean;
-  onConfirm: (reason: string) => { ok: boolean; error?: string };
+  onConfirm: (
+    reason: string,
+  ) => { ok: boolean; error?: string } | Promise<{ ok: boolean; error?: string }>;
 }
 
 export function ReasonActionModal({
@@ -147,14 +149,14 @@ export function ReasonActionModal({
 
   if (!project) return <></>;
 
-  function handleSubmit(e: React.FormEvent): void {
+  async function handleSubmit(e: React.FormEvent): Promise<void> {
     e.preventDefault();
     const validationError = validateProjectReason(reason);
     if (validationError) {
       setError(validationError);
       return;
     }
-    const res = onConfirm(reason.trim());
+    const res = await onConfirm(reason.trim());
     if (!res.ok) {
       setError(res.error ?? 'Action failed.');
       return;

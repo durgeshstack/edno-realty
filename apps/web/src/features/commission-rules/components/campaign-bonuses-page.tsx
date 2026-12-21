@@ -28,8 +28,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { useProjectsStore } from '@/features/projects/stores/projects-store';
 import {
-  COMMISSION_PROJECTS_CATALOG,
   PROPERTY_TYPE_OPTIONS,
   formatINR,
   formatISTDate,
@@ -42,11 +42,6 @@ import type {
   PartnerCategoryScope,
 } from '../types';
 import { CampaignTypeBadge, RuleStatusBadge } from './commission-rule-badges';
-
-const PROJECT_FILTER_OPTIONS: DropdownOption<string>[] = [
-  { value: 'all', label: 'All Projects' },
-  ...COMMISSION_PROJECTS_CATALOG.map((p) => ({ value: String(p.id), label: p.name })),
-];
 
 const TYPE_FILTER_OPTIONS: DropdownOption<string>[] = [
   { value: 'all', label: 'All Types' },
@@ -68,9 +63,28 @@ export function CampaignBonusesPage({
   viewOnly = false,
 }: CampaignBonusesPageProps): React.JSX.Element {
   const campaigns = useCommissionRulesStore((s) => s.campaigns);
-  const createCampaign = useCommissionRulesStore((s) => s.createCampaign);
-  const updateCampaign = useCommissionRulesStore((s) => s.updateCampaign);
-  const deactivateCampaign = useCommissionRulesStore((s) => s.deactivateCampaign);
+  const rules = useCommissionRulesStore((s) => s.rules);
+  const loadCommissionRules = useCommissionRulesStore((s) => s.loadCommissionRules);
+  const createCampaignAsync = useCommissionRulesStore((s) => s.createCampaignAsync);
+  const updateCampaignAsync = useCommissionRulesStore((s) => s.updateCampaignAsync);
+  const deactivateCampaignAsync = useCommissionRulesStore((s) => s.deactivateCampaignAsync);
+  const projects = useProjectsStore((s) => s.projects);
+  const loadProjects = useProjectsStore((s) => s.loadProjects);
+
+  React.useEffect(() => {
+    void loadCommissionRules(true);
+    void loadProjects(true);
+  }, [loadCommissionRules, loadProjects]);
+
+  const projectFilterOptions = React.useMemo<DropdownOption<string>[]>(() => {
+    const map = new Map<number, string>();
+    for (const p of projects) map.set(p.id, p.name);
+    for (const r of rules) map.set(r.project.id, r.project.name);
+    return [
+      { value: 'all', label: 'All Projects' },
+      ...Array.from(map.entries()).map(([id, name]) => ({ value: String(id), label: name })),
+    ];
+  }, [projects, rules]);
 
   const [search, setSearch] = React.useState('');
   const [projectFilter, setProjectFilter] = React.useState('all');
@@ -146,17 +160,19 @@ export function CampaignBonusesPage({
       min_units: Number(minUnits) || 0,
     };
 
-    const res = editing
-      ? updateCampaign(editing.id, payload)
-      : createCampaign(payload);
-    if (!res.ok) {
-      setFormError(res.error ?? 'Failed to save campaign.');
-      return;
-    }
-    setEditorOpen(false);
-    setNotice({
-      type: 'ok',
-      text: editing ? 'Campaign updated.' : 'Campaign created.',
+    void (editing
+      ? updateCampaignAsync(editing.id, payload)
+      : createCampaignAsync(payload)
+    ).then((res) => {
+      if (!res.ok) {
+        setFormError(res.error ?? 'Failed to save campaign.');
+        return;
+      }
+      setEditorOpen(false);
+      setNotice({
+        type: 'ok',
+        text: editing ? 'Campaign updated.' : 'Campaign created.',
+      });
     });
   }
 
@@ -249,8 +265,13 @@ export function CampaignBonusesPage({
                 size="icon"
                 className="h-8 w-8 text-destructive"
                 onClick={() => {
-                  deactivateCampaign(row.id, 'Deactivated by Super Admin');
-                  setNotice({ type: 'ok', text: `${row.campaign_code} deactivated.` });
+                  void deactivateCampaignAsync(row.id, 'Deactivated by Super Admin').then((res) => {
+                    setNotice(
+                      res.ok
+                        ? { type: 'ok', text: `${row.campaign_code} deactivated.` }
+                        : { type: 'error', text: res.error ?? 'Failed to deactivate campaign.' },
+                    );
+                  });
                 }}
                 aria-label={`Deactivate ${row.campaign_code}`}
               >
@@ -314,7 +335,7 @@ export function CampaignBonusesPage({
           </div>
           <div className="w-44">
             <StaticDropdown<string>
-              options={PROJECT_FILTER_OPTIONS}
+              options={projectFilterOptions}
               value={projectFilter}
               onChange={(v) => setProjectFilter((v as string) ?? 'all')}
             />
@@ -407,7 +428,7 @@ export function CampaignBonusesPage({
               <div className="space-y-1">
                 <Label className="text-xs">Project</Label>
                 <StaticDropdown<string>
-                  options={PROJECT_FILTER_OPTIONS}
+                  options={projectFilterOptions}
                   value={projectId}
                   onChange={(v) => setProjectId((v as string) ?? 'all')}
                 />

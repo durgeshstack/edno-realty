@@ -19,6 +19,8 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import type { RoleRecord } from '../types';
 
+type MaybePromise<T> = T | Promise<T>;
+
 interface AddRoleModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -27,7 +29,7 @@ interface AddRoleModalProps {
     name: string;
     description: string;
     copyFromRoleId: number | null;
-  }) => { ok: boolean; error?: string; createdId?: number };
+  }) => MaybePromise<{ ok: boolean; error?: string; createdId?: number }>;
 }
 
 export function AddRoleModal({
@@ -41,6 +43,7 @@ export function AddRoleModal({
   const [copyEnabled, setCopyEnabled] = React.useState(false);
   const [copyFromRoleId, setCopyFromRoleId] = React.useState<number | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [submitting, setSubmitting] = React.useState(false);
 
   React.useEffect(() => {
     if (open) {
@@ -49,6 +52,7 @@ export function AddRoleModal({
       setCopyEnabled(false);
       setCopyFromRoleId(null);
       setError(null);
+      setSubmitting(false);
     }
   }, [open]);
 
@@ -63,13 +67,15 @@ export function AddRoleModal({
     [existingRoles],
   );
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = onSubmit({
+    setSubmitting(true);
+    const res = await onSubmit({
       name,
       description,
       copyFromRoleId: copyEnabled ? copyFromRoleId : null,
     });
+    setSubmitting(false);
     if (!res.ok) {
       setError(res.error ?? 'Failed to create role.');
       return;
@@ -152,7 +158,7 @@ export function AddRoleModal({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit">Create Role</Button>
+            <Button type="submit" disabled={submitting}>{submitting ? 'Creating...' : 'Create Role'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -166,26 +172,30 @@ interface EditRoleModalProps {
   onSubmit: (
     roleId: number,
     input: { name: string; description: string },
-  ) => { ok: boolean; error?: string };
+  ) => MaybePromise<{ ok: boolean; error?: string }>;
 }
 
 export function EditRoleModal({ role, onOpenChange, onSubmit }: EditRoleModalProps) {
   const [name, setName] = React.useState('');
   const [description, setDescription] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
+  const [submitting, setSubmitting] = React.useState(false);
 
   React.useEffect(() => {
     if (role) {
       setName(role.name);
       setDescription(role.description);
       setError(null);
+      setSubmitting(false);
     }
   }, [role]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!role) return;
-    const res = onSubmit(role.id, { name, description });
+    setSubmitting(true);
+    const res = await onSubmit(role.id, { name, description });
+    setSubmitting(false);
     if (!res.ok) {
       setError(res.error ?? 'Failed to update role.');
       return;
@@ -251,7 +261,7 @@ export function EditRoleModal({ role, onOpenChange, onSubmit }: EditRoleModalPro
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit">Save Changes</Button>
+            <Button type="submit" disabled={submitting}>{submitting ? 'Saving...' : 'Save Changes'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -265,26 +275,30 @@ interface CloneRoleModalProps {
   onClone: (
     sourceRoleId: number,
     input: { name: string; description: string },
-  ) => { ok: boolean; error?: string; createdId?: number };
+  ) => MaybePromise<{ ok: boolean; error?: string; createdId?: number }>;
 }
 
 export function CloneRoleModal({ sourceRole, onOpenChange, onClone }: CloneRoleModalProps) {
   const [name, setName] = React.useState('');
   const [description, setDescription] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
+  const [submitting, setSubmitting] = React.useState(false);
 
   React.useEffect(() => {
     if (sourceRole) {
       setName(`${sourceRole.name} Copy`);
       setDescription(`Cloned from ${sourceRole.name}`);
       setError(null);
+      setSubmitting(false);
     }
   }, [sourceRole]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!sourceRole) return;
-    const res = onClone(sourceRole.id, { name, description });
+    setSubmitting(true);
+    const res = await onClone(sourceRole.id, { name, description });
+    setSubmitting(false);
     if (!res.ok) {
       setError(res.error ?? 'Failed to clone role.');
       return;
@@ -336,7 +350,7 @@ export function CloneRoleModal({ sourceRole, onOpenChange, onClone }: CloneRoleM
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit">Clone Role</Button>
+            <Button type="submit" disabled={submitting}>{submitting ? 'Cloning...' : 'Clone Role'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

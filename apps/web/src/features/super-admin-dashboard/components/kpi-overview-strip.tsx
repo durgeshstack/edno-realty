@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Briefcase, Building2, FolderKanban, UserCheck, Users } from 'lucide-react';
 import { Card } from '@/components/ui/card';
-import { formatNumber } from '../data/mock-dashboard-data';
+import { formatNumber } from '../utils/dashboard-utils';
 import type { KpiSummaryPayload } from '../types';
 import { DeltaBadge } from './delta-badge';
 

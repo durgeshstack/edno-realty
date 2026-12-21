@@ -19,9 +19,10 @@ import { Card } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { encodeRouteId } from '@/lib/url-id';
 import { cn } from '@/lib/utils';
-import { PARTNER_CITIES_CATALOG, formatISTDateTime } from '../data/mock-partners-data';
+import { useCitiesStore } from '@/features/cities/stores/cities-store';
+import { formatISTDateTime } from '../data/mock-partners-data';
 import { usePartnersStore } from '../stores/partners-store';
-import { RejectPartnerModal } from './partner-modals';
+import { mergePartnerCities, RejectPartnerModal } from './partner-modals';
 import { PartnerCategoryBadge } from './partners-list-page';
 
 interface PartnerReviewPageProps {
@@ -31,8 +32,18 @@ interface PartnerReviewPageProps {
 export function PartnerReviewPage({ requestId }: PartnerReviewPageProps): React.JSX.Element {
   const router = useRouter();
   const pendingRequests = usePartnersStore((s) => s.pendingRequests);
-  const approvePendingRequest = usePartnersStore((s) => s.approvePendingRequest);
-  const rejectPendingRequest = usePartnersStore((s) => s.rejectPendingRequest);
+  const loadPartners = usePartnersStore((s) => s.loadPartners);
+  const approvePendingRequestAsync = usePartnersStore((s) => s.approvePendingRequestAsync);
+  const rejectPendingRequestAsync = usePartnersStore((s) => s.rejectPendingRequestAsync);
+  const storeCities = useCitiesStore((s) => s.cities);
+  const loadCities = useCitiesStore((s) => s.loadCities);
+
+  React.useEffect(() => {
+    void loadCities(true);
+    void loadPartners(true);
+  }, [loadCities, loadPartners]);
+
+  const availableCities = React.useMemo(() => mergePartnerCities(storeCities), [storeCities]);
 
   const req = React.useMemo(
     () => (requestId !== null ? pendingRequests.find((r) => r.id === requestId) ?? null : null),
@@ -80,18 +91,21 @@ export function PartnerReviewPage({ requestId }: PartnerReviewPageProps): React.
       setFeedback('Select at least 1 city before approving.');
       return;
     }
-    const res = approvePendingRequest(req.id, selectedCityIds, notes);
-    if (res.ok && res.createdId) {
-      router.push(`/super-admin/partners/${encodeRouteId(res.createdId)}`);
-    } else {
-      setFeedback(res.error ?? 'Approval failed.');
-    }
+    void approvePendingRequestAsync(req.id, selectedCityIds, notes).then((res) => {
+      if (res.ok && res.createdId) {
+        router.push(`/super-admin/partners/${encodeRouteId(res.createdId)}`);
+      } else {
+        setFeedback(res.error ?? 'Approval failed.');
+      }
+    });
   }
 
   function handleReject(reason: string): void {
     if (!req) return;
-    rejectPendingRequest(req.id, reason);
-    router.push('/super-admin/partners/pending');
+    void rejectPendingRequestAsync(req.id, reason).then((res) => {
+      if (res.ok) router.push('/super-admin/partners/pending');
+      else setFeedback(res.error ?? 'Rejection failed.');
+    });
   }
 
   return (
@@ -270,7 +284,7 @@ export function PartnerReviewPage({ requestId }: PartnerReviewPageProps): React.
               Adjust the cities this partner is authorized to operate in before approval.
             </p>
             <div className="space-y-2">
-              {PARTNER_CITIES_CATALOG.map((city) => {
+              {availableCities.map((city) => {
                 const checked = selectedCityIds.includes(city.id);
                 const requested = req.city_preferences.includes(city.id);
                 return (

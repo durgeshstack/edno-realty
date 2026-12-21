@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { encodeRouteId } from '@/lib/url-id';
-import { formatCompactINR, formatINR, formatNumber } from '../data/mock-dashboard-data';
+import { formatCompactINR, formatINR, formatNumber } from '../utils/dashboard-utils';
 import type { CityPerformanceRow } from '../types';
 import { ExportMenu, type ExportFormat, type ExportScope } from './export-menu';
 

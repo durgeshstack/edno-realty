@@ -37,13 +37,18 @@ export function CommissionSettingsPage(): React.JSX.Element {
   const settings = useCommissionRulesStore((s) => s.settings);
   const builderCommissions = useCommissionRulesStore((s) => s.builderCommissions);
   const projectOverrides = useCommissionRulesStore((s) => s.projectOverrides);
-  const updateSettings = useCommissionRulesStore((s) => s.updateSettings);
-  const updateBuilderDefaultCommission = useCommissionRulesStore(
-    (s) => s.updateBuilderDefaultCommission,
+  const loadCommissionRules = useCommissionRulesStore((s) => s.loadCommissionRules);
+  const updateSettingsAsync = useCommissionRulesStore((s) => s.updateSettingsAsync);
+  const updateBuilderDefaultCommissionAsync = useCommissionRulesStore(
+    (s) => s.updateBuilderDefaultCommissionAsync,
   );
-  const updateProjectBuilderCommission = useCommissionRulesStore(
-    (s) => s.updateProjectBuilderCommission,
+  const updateProjectBuilderCommissionAsync = useCommissionRulesStore(
+    (s) => s.updateProjectBuilderCommissionAsync,
   );
+
+  React.useEffect(() => {
+    void loadCommissionRules(true);
+  }, [loadCommissionRules]);
 
   const [evalPeriod, setEvalPeriod] = React.useState(settings.default_evaluation_period);
   const [baseType, setBaseType] = React.useState(settings.default_base_type);
@@ -66,9 +71,9 @@ export function CommissionSettingsPage(): React.JSX.Element {
   );
   const [notice, setNotice] = React.useState<{ type: 'ok' | 'error'; text: string } | null>(null);
 
-  function handleSaveDefaults(e: React.FormEvent): void {
+  async function handleSaveDefaults(e: React.FormEvent): Promise<void> {
     e.preventDefault();
-    const res = updateSettings({
+    const res = await updateSettingsAsync({
       default_evaluation_period: evalPeriod,
       default_base_type: baseType,
       default_slab_calc_type: calcType,
@@ -196,12 +201,13 @@ export function CommissionSettingsPage(): React.JSX.Element {
                     variant="outline"
                     onClick={() => {
                       const val = Number(builderDrafts[b.builder_id]);
-                      const res = updateBuilderDefaultCommission(b.builder_id, val);
-                      setNotice(
-                        res.ok
-                          ? { type: 'ok', text: `Saved ${b.builder_name} default: ${val}%.` }
-                          : { type: 'error', text: res.error ?? 'Invalid value.' },
-                      );
+                      void updateBuilderDefaultCommissionAsync(b.builder_id, val).then((res) => {
+                        setNotice(
+                          res.ok
+                            ? { type: 'ok', text: `Saved ${b.builder_name} default: ${val}%.` }
+                            : { type: 'error', text: res.error ?? 'Invalid value.' },
+                        );
+                      });
                     }}
                   >
                     Save
@@ -248,18 +254,19 @@ export function CommissionSettingsPage(): React.JSX.Element {
                       onClick={() => {
                         const raw = (projectDrafts[p.project_id] ?? '').trim();
                         const val = raw === '' ? null : Number(raw);
-                        const res = updateProjectBuilderCommission(p.project_id, val);
-                        setNotice(
-                          res.ok
-                            ? {
-                                type: 'ok',
-                                text:
-                                  val === null
-                                    ? `${p.project_name} reset to builder default.`
-                                    : `Saved ${p.project_name} override: ${val}%.`,
-                              }
-                            : { type: 'error', text: res.error ?? 'Invalid value.' },
-                        );
+                        void updateProjectBuilderCommissionAsync(p.project_id, val).then((res) => {
+                          setNotice(
+                            res.ok
+                              ? {
+                                  type: 'ok',
+                                  text:
+                                    val === null
+                                      ? `${p.project_name} reset to builder default.`
+                                      : `Saved ${p.project_name} override: ${val}%.`,
+                                }
+                              : { type: 'error', text: res.error ?? 'Invalid value.' },
+                          );
+                        });
                       }}
                     >
                       Save

@@ -36,8 +36,9 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import { encodeRouteId } from '@/lib/url-id';
-import { AVAILABLE_CITIES_CATALOG, formatRelativeLogin } from '../data/mock-city-admins-data';
-import { useCityAdminsStore } from '../stores/city-admins-store';
+import { useCitiesStore } from '@/features/cities/stores/cities-store';
+import { formatRelativeLogin } from '../data/mock-city-admins-data';
+import { mergeAvailableCities, useCityAdminsStore } from '../stores/city-admins-store';
 import type { CityAdminBlockedDetails, CityAdminRecord, CityAdminStatus } from '../types';
 import {
   AddCityAdminModal,
@@ -52,11 +53,6 @@ const STATUS_FILTER_OPTIONS: DropdownOption<string>[] = [
   { value: 'pending_setup', label: 'Pending Setup' },
   { value: 'inactive', label: 'Inactive' },
   { value: 'suspended', label: 'Suspended' },
-];
-
-const CITY_FILTER_OPTIONS: DropdownOption<string>[] = [
-  { value: 'unassigned', label: 'Unassigned' },
-  ...AVAILABLE_CITIES_CATALOG.map((c) => ({ value: String(c.id), label: `${c.name} (${c.state_code})` })),
 ];
 
 function StatusBadge({ status }: { status: CityAdminStatus }) {
@@ -81,14 +77,25 @@ export function CityAdminsListPage() {
   const searchParams = useSearchParams();
 
   const records = useCityAdminsStore((s) => s.records);
-  const createCityAdmin = useCityAdminsStore((s) => s.createCityAdmin);
-  const updateCityAdmin = useCityAdminsStore((s) => s.updateCityAdmin);
-  const changeStatus = useCityAdminsStore((s) => s.changeStatus);
-  const softDelete = useCityAdminsStore((s) => s.softDelete);
-  const restore = useCityAdminsStore((s) => s.restore);
-  const assignCity = useCityAdminsStore((s) => s.assignCity);
-  const resendInvite = useCityAdminsStore((s) => s.resendInvite);
-  const forceLogout = useCityAdminsStore((s) => s.forceLogout);
+  const isLoading = useCityAdminsStore((s) => s.isLoading);
+  const loadError = useCityAdminsStore((s) => s.error);
+  const isUnauthorized = useCityAdminsStore((s) => s.isUnauthorized);
+  const loadCityAdmins = useCityAdminsStore((s) => s.loadCityAdmins);
+  const storeCities = useCitiesStore((s) => s.cities);
+  const loadCities = useCitiesStore((s) => s.loadCities);
+
+  React.useEffect(() => {
+    void loadCities(true);
+    void loadCityAdmins(true);
+  }, [loadCities, loadCityAdmins]);
+  const createCityAdminAsync = useCityAdminsStore((s) => s.createCityAdminAsync);
+  const updateCityAdminAsync = useCityAdminsStore((s) => s.updateCityAdminAsync);
+  const changeStatusAsync = useCityAdminsStore((s) => s.changeStatusAsync);
+  const softDeleteAsync = useCityAdminsStore((s) => s.softDeleteAsync);
+  const restoreAsync = useCityAdminsStore((s) => s.restoreAsync);
+  const assignCityAsync = useCityAdminsStore((s) => s.assignCityAsync);
+  const resendInviteAsync = useCityAdminsStore((s) => s.resendInviteAsync);
+  const forceLogoutAsync = useCityAdminsStore((s) => s.forceLogoutAsync);
   const startImpersonation = useCityAdminsStore((s) => s.startImpersonation);
 
   const search = searchParams.get('search') ?? '';
@@ -139,12 +146,28 @@ export function CityAdminsListPage() {
     [pathname, router, searchParams],
   );
 
+  const availableCities = React.useMemo(
+    () => mergeAvailableCities(storeCities),
+    [storeCities],
+  );
+
+  const cityFilterOptions: DropdownOption<string>[] = React.useMemo(
+    () => [
+      { value: 'unassigned', label: 'Unassigned' },
+      ...availableCities.map((c) => ({
+        value: String(c.id),
+        label: `${c.name} (${c.state_code})`,
+      })),
+    ],
+    [availableCities],
+  );
+
   const unassignedCities = React.useMemo(() => {
     const taken = new Set(
       records.filter((r) => r.status !== 'deleted' && r.city).map((r) => r.city!.id),
     );
-    return AVAILABLE_CITIES_CATALOG.filter((c) => !taken.has(c.id));
-  }, [records]);
+    return availableCities.filter((c) => !taken.has(c.id));
+  }, [availableCities, records]);
 
   const filteredRecords = React.useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -282,8 +305,10 @@ export function CityAdminsListPage() {
                 {row.status === 'deleted' ? (
                   <DropdownMenuItem
                     onClick={() => {
-                      const res = restore(row.id);
-                      if (res.ok) showNotice(`${fullName} restored as inactive`);
+                      void restoreAsync(row.id).then((res) => {
+                        if (res.ok) showNotice(`${fullName} restored`);
+                        else showNotice(res.error ?? 'Could not restore', 'error');
+                      });
                     }}
                   >
                     <RotateCcw className="mr-2 h-4 w-4" />
@@ -303,8 +328,10 @@ export function CityAdminsListPage() {
                       <>
                         <DropdownMenuItem
                           onClick={() => {
-                            const res = resendInvite(row.id);
-                            if (res.ok) showNotice(`Invite resent to ${row.email}`);
+                            void resendInviteAsync(row.id).then((res) => {
+                              if (res.ok) showNotice(`Invite resent to ${row.email}`);
+                              else showNotice(res.error ?? 'Could not resend invite', 'error');
+                            });
                           }}
                         >
                           <Mail className="mr-2 h-4 w-4" />
@@ -326,10 +353,13 @@ export function CityAdminsListPage() {
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           onClick={() => {
-                            const res = forceLogout(row.id);
-                            if (res.ok) {
-                              showNotice(`Force logout: ${res.sessionsRevoked ?? 0} session(s) revoked`);
-                            }
+                            void forceLogoutAsync(row.id).then((res) => {
+                              if (res.ok) {
+                                showNotice(`Force logout: ${res.sessionsRevoked ?? 0} session(s) revoked`);
+                              } else {
+                                showNotice(res.error ?? 'Could not revoke sessions', 'error');
+                              }
+                            });
                           }}
                         >
                           <LogOut className="mr-2 h-4 w-4" />
@@ -342,18 +372,21 @@ export function CityAdminsListPage() {
                       <DropdownMenuItem
                         onClick={() => {
                           const next = row.status === 'active' ? 'inactive' : 'active';
-                          const res = changeStatus(row.id, next);
-                          if (!res.ok && res.blocked) {
-                            setBlockedModal({ name: fullName, details: res.blocked });
-                            return;
-                          }
-                          if (res.ok) {
-                            showNotice(
-                              res.cityUnassigned
-                                ? `Deactivated & auto-unassigned city`
-                                : `Status updated to ${next}`,
-                            );
-                          }
+                          void changeStatusAsync(row.id, next).then((res) => {
+                            if (!res.ok && res.blocked) {
+                              setBlockedModal({ name: fullName, details: res.blocked });
+                              return;
+                            }
+                            if (res.ok) {
+                              showNotice(
+                                res.cityUnassigned
+                                  ? `Deactivated & auto-unassigned city`
+                                  : `Status updated to ${next}`,
+                              );
+                            } else {
+                              showNotice(res.error ?? 'Could not update status', 'error');
+                            }
+                          });
                         }}
                       >
                         <Power className="mr-2 h-4 w-4" />
@@ -363,12 +396,14 @@ export function CityAdminsListPage() {
                     <DropdownMenuItem
                       className="text-destructive focus:text-destructive"
                       onClick={() => {
-                        const res = softDelete(row.id);
-                        if (!res.ok && res.blocked) {
-                          setBlockedModal({ name: fullName, details: res.blocked });
-                          return;
-                        }
-                        if (res.ok) showNotice(`${fullName} deleted`);
+                        void softDeleteAsync(row.id).then((res) => {
+                          if (!res.ok && res.blocked) {
+                            setBlockedModal({ name: fullName, details: res.blocked });
+                            return;
+                          }
+                          if (res.ok) showNotice(`${fullName} deleted`);
+                          else showNotice(res.error ?? 'Could not delete', 'error');
+                        });
                       }}
                     >
                       <Trash2 className="mr-2 h-4 w-4" />
@@ -382,7 +417,7 @@ export function CityAdminsListPage() {
         },
       },
     ],
-    [changeStatus, forceLogout, resendInvite, restore, showNotice, softDelete],
+    [changeStatusAsync, forceLogoutAsync, resendInviteAsync, restoreAsync, showNotice, softDeleteAsync],
   );
 
   return (
@@ -413,6 +448,24 @@ export function CityAdminsListPage() {
         }
       />
 
+      {loadError ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-xs font-medium text-destructive"
+        >
+          <span>{loadError}</span>
+          {isUnauthorized ? (
+            <Link href="/login" className="underline">
+              Sign in
+            </Link>
+          ) : (
+            <Button type="button" variant="outline" size="sm" onClick={() => void loadCityAdmins(true)}>
+              Retry
+            </Button>
+          )}
+        </div>
+      ) : null}
+
       {notice ? (
         <div
           role="status"
@@ -439,7 +492,7 @@ export function CityAdminsListPage() {
           </div>
           <div className="grid flex-1 grid-cols-1 gap-2.5 sm:grid-cols-2 lg:max-w-md">
             <StaticDropdown
-              options={CITY_FILTER_OPTIONS}
+              options={cityFilterOptions}
               value={cityFilter}
               onChange={(val) => setParams({ city: typeof val === 'string' ? val : null, page: '1' })}
               placeholder="All Cities"
@@ -487,6 +540,7 @@ export function CityAdminsListPage() {
           columns={columns}
           data={paginatedRecords}
           rowKey={(row) => row.id}
+          isLoading={isLoading && records.length === 0}
           sortBy={sortBy}
           sortOrder={sortOrder}
           onSortChange={(col) => {
@@ -519,8 +573,8 @@ export function CityAdminsListPage() {
         open={addOpen}
         onOpenChange={setAddOpen}
         unassignedCities={unassignedCities}
-        onSubmit={(input) => {
-          const res = createCityAdmin(input);
+        onSubmit={async (input) => {
+          const res = await createCityAdminAsync(input);
           if (res.ok) showNotice(`Invite sent to ${input.email}`);
           return res;
         }}
@@ -531,8 +585,8 @@ export function CityAdminsListPage() {
         onOpenChange={(open) => {
           if (!open) setEditRecord(null);
         }}
-        onSubmit={(id, input) => {
-          const res = updateCityAdmin(id, input);
+        onSubmit={async (id, input) => {
+          const res = await updateCityAdminAsync(id, input);
           if (res.ok) showNotice('City Admin updated');
           return res;
         }}
@@ -544,8 +598,8 @@ export function CityAdminsListPage() {
         onOpenChange={(open) => {
           if (!open) setAssignRecord(null);
         }}
-        onAssign={(id, cityId) => {
-          const res = assignCity(id, cityId);
+        onAssign={async (id, cityId) => {
+          const res = await assignCityAsync(id, cityId);
           if (res.ok) showNotice('City assignment updated');
           return res;
         }}

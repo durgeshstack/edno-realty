@@ -37,7 +37,12 @@ export function AuditLogsPage(): React.JSX.Element {
   const activePersona = useAuditStore((s) => s.activePersona);
   const setActivePersona = useAuditStore((s) => s.setActivePersona);
   const auditLogs = useAuditStore((s) => s.auditLogs);
-  const recordExportAudit = useAuditStore((s) => s.recordExportAudit);
+  const loadAudit = useAuditStore((s) => s.loadAudit);
+  const recordExportAuditAsync = useAuditStore((s) => s.recordExportAuditAsync);
+
+  React.useEffect(() => {
+    void loadAudit(true);
+  }, [loadAudit]);
 
   const [search, setSearch] = React.useState('');
   const [dateFrom, setDateFrom] = React.useState('2026-12-14');
@@ -117,8 +122,13 @@ export function AuditLogsPage(): React.JSX.Element {
       filtered,
       `date=${dateFrom}..${dateTo}, entity=${entityType}, action=${action}`,
     );
-    recordExportAudit('audit_log', fileName, filtered.length);
-    setNotice(`Exported ${fileName} (${filtered.length} rows) and recorded meta audit entry.`);
+    void recordExportAuditAsync('audit_log', fileName, filtered.length).then((res) => {
+      setNotice(
+        res.ok
+          ? `Exported ${fileName} (${filtered.length} rows) and recorded meta audit entry.`
+          : `Exported ${fileName}, but failed to record audit entry: ${res.error ?? ''}`,
+      );
+    });
   }
 
   function clearFilters(): void {

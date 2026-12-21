@@ -7,12 +7,24 @@ import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { encodeRouteId } from '@/lib/url-id';
-import { PARTNER_CITIES_CATALOG, formatISTDateTime, formatRelativeTime } from '../data/mock-partners-data';
+import { useCitiesStore } from '@/features/cities/stores/cities-store';
+import { formatISTDateTime, formatRelativeTime } from '../data/mock-partners-data';
 import { usePartnersStore } from '../stores/partners-store';
+import { mergePartnerCities } from './partner-modals';
 import { PartnerCategoryBadge } from './partners-list-page';
 
 export function PartnerPendingQueuePage(): React.JSX.Element {
   const pendingRequests = usePartnersStore((s) => s.pendingRequests);
+  const loadPartners = usePartnersStore((s) => s.loadPartners);
+  const storeCities = useCitiesStore((s) => s.cities);
+  const loadCities = useCitiesStore((s) => s.loadCities);
+
+  React.useEffect(() => {
+    void loadCities(true);
+    void loadPartners(true);
+  }, [loadCities, loadPartners]);
+
+  const availableCities = React.useMemo(() => mergePartnerCities(storeCities), [storeCities]);
 
   // Oldest first so SLA queue is processed fairly
   const queue = React.useMemo(
@@ -24,7 +36,7 @@ export function PartnerPendingQueuePage(): React.JSX.Element {
   );
 
   const cityName = (id: number): string =>
-    PARTNER_CITIES_CATALOG.find((c) => c.id === id)?.name ?? `City #${id}`;
+    availableCities.find((c) => c.id === id)?.name ?? `City #${id}`;
 
   return (
     <PageContainer className="space-y-6">

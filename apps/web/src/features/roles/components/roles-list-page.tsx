@@ -56,11 +56,18 @@ export function RolesListPage() {
   const searchParams = useSearchParams();
 
   const roles = useRolesStore((s) => s.roles);
-  const createRole = useRolesStore((s) => s.createRole);
-  const updateRoleInfo = useRolesStore((s) => s.updateRoleInfo);
-  const toggleRoleStatus = useRolesStore((s) => s.toggleRoleStatus);
-  const cloneRole = useRolesStore((s) => s.cloneRole);
-  const deleteRole = useRolesStore((s) => s.deleteRole);
+  const loadError = useRolesStore((s) => s.error);
+  const isUnauthorized = useRolesStore((s) => s.isUnauthorized);
+  const loadRoles = useRolesStore((s) => s.loadRoles);
+  const createRoleAsync = useRolesStore((s) => s.createRoleAsync);
+  const updateRoleInfoAsync = useRolesStore((s) => s.updateRoleInfoAsync);
+  const toggleRoleStatusAsync = useRolesStore((s) => s.toggleRoleStatusAsync);
+  const cloneRoleAsync = useRolesStore((s) => s.cloneRoleAsync);
+  const deleteRoleAsync = useRolesStore((s) => s.deleteRoleAsync);
+
+  React.useEffect(() => {
+    void loadRoles(true);
+  }, [loadRoles]);
 
   const search = searchParams.get('search') ?? '';
   const categoryFilter = searchParams.get('category');
@@ -254,12 +261,15 @@ export function RolesListPage() {
                         {deactivatable ? (
                           <DropdownMenuItem
                             onClick={() => {
-                              const res = toggleRoleStatus(role.id, !role.is_active);
-                              if (res.ok) {
-                                showNotice(
-                                  role.is_active ? 'Role deactivated' : 'Role reactivated',
-                                );
-                              }
+                              void toggleRoleStatusAsync(role.id, !role.is_active).then((res) => {
+                                if (res.ok) {
+                                  showNotice(
+                                    role.is_active ? 'Role deactivated' : 'Role reactivated',
+                                  );
+                                } else {
+                                  showNotice(res.error ?? 'Could not update status', 'error');
+                                }
+                              });
                             }}
                           >
                             <Power className="mr-2 h-4 w-4" />
@@ -303,6 +313,24 @@ export function RolesListPage() {
           </Button>
         }
       />
+
+      {loadError ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-xs font-medium text-destructive"
+        >
+          <span>{loadError}</span>
+          {isUnauthorized ? (
+            <Link href="/login" className="underline">
+              Sign in
+            </Link>
+          ) : (
+            <Button type="button" variant="outline" size="sm" onClick={() => void loadRoles(true)}>
+              Retry
+            </Button>
+          )}
+        </div>
+      ) : null}
 
       {notice ? (
         <div
@@ -417,8 +445,8 @@ export function RolesListPage() {
         open={addOpen}
         onOpenChange={setAddOpen}
         existingRoles={roles}
-        onSubmit={(input) => {
-          const res = createRole(input);
+        onSubmit={async (input) => {
+          const res = await createRoleAsync(input);
           if (res.ok && res.createdId) {
             showNotice('Role created');
             router.push(`/super-admin/roles/${encodeRouteId(res.createdId)}`);
@@ -432,8 +460,8 @@ export function RolesListPage() {
         onOpenChange={(open) => {
           if (!open) setEditRole(null);
         }}
-        onSubmit={(roleId, input) => {
-          const res = updateRoleInfo(roleId, input);
+        onSubmit={async (roleId, input) => {
+          const res = await updateRoleInfoAsync(roleId, input);
           if (res.ok) showNotice('Role updated');
           return res;
         }}
@@ -444,8 +472,8 @@ export function RolesListPage() {
         onOpenChange={(open) => {
           if (!open) setCloneSourceRole(null);
         }}
-        onClone={(sourceRoleId, input) => {
-          const res = cloneRole(sourceRoleId, input);
+        onClone={async (sourceRoleId, input) => {
+          const res = await cloneRoleAsync(sourceRoleId, input);
           if (res.ok && res.createdId) {
             showNotice('Role cloned');
             router.push(`/super-admin/roles/${encodeRouteId(res.createdId)}`);
@@ -460,9 +488,10 @@ export function RolesListPage() {
           if (!open) setDeleteTargetRole(null);
         }}
         onConfirmDelete={(roleId) => {
-          const res = deleteRole(roleId);
-          if (res.ok) showNotice('Role deleted');
-          else showNotice(res.error ?? 'Could not delete role', 'error');
+          void deleteRoleAsync(roleId).then((res) => {
+            if (res.ok) showNotice('Role deleted');
+            else showNotice(res.error ?? 'Could not delete role', 'error');
+          });
         }}
       />
     </PageContainer>

@@ -15,8 +15,12 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useCitiesStore } from '@/features/cities/stores/cities-store';
+import type { CityRecord } from '@/features/cities/types';
 import { ACTIVE_CITIES_LIST } from '../data/mock-builders-data';
 import type { BuilderDeleteBlockDetails, BuilderRecord, BuilderType } from '../types';
+
+type MaybePromise<T> = T | Promise<T>;
 
 const TYPE_OPTIONS: DropdownOption<BuilderType>[] = [
   { value: 'national', label: 'National' },
@@ -24,10 +28,17 @@ const TYPE_OPTIONS: DropdownOption<BuilderType>[] = [
   { value: 'local', label: 'Local' },
 ];
 
-const CITY_OPTIONS: DropdownOption<number>[] = ACTIVE_CITIES_LIST.map((c) => ({
-  value: c.id,
-  label: `${c.name} (${c.state_code})`,
-}));
+export function mergeBuilderCities(storeCities: CityRecord[]): DropdownOption<number>[] {
+  const byId = new Map<number, DropdownOption<number>>();
+  for (const c of ACTIVE_CITIES_LIST) {
+    byId.set(c.id, { value: c.id, label: `${c.name} (${c.state_code})` });
+  }
+  for (const c of storeCities) {
+    if (c.is_deleted || c.status !== 'active') continue;
+    byId.set(c.id, { value: c.id, label: `${c.name} (${c.state.code})` });
+  }
+  return Array.from(byId.values()).sort((a, b) => a.label.localeCompare(b.label));
+}
 
 interface AddBuilderModalProps {
   open: boolean;
@@ -44,10 +55,12 @@ interface AddBuilderModalProps {
     login_email: string;
     city_ids: number[];
     invite_expiry_hours: number;
-  }) => { ok: boolean; error?: string };
+  }) => MaybePromise<{ ok: boolean; error?: string }>;
 }
 
 export function AddBuilderModal({ open, onOpenChange, onSubmit }: AddBuilderModalProps) {
+  const storeCities = useCitiesStore((s) => s.cities);
+  const CITY_OPTIONS = React.useMemo(() => mergeBuilderCities(storeCities), [storeCities]);
   const [name, setName] = React.useState('');
   const [type, setType] = React.useState<BuilderType>('regional');
   const [gstin, setGstin] = React.useState('');
@@ -60,6 +73,7 @@ export function AddBuilderModal({ open, onOpenChange, onSubmit }: AddBuilderModa
   const [cityIds, setCityIds] = React.useState<number[]>([]);
   const [expiryHours, setExpiryHours] = React.useState('48');
   const [error, setError] = React.useState<string | null>(null);
+  const [submitting, setSubmitting] = React.useState(false);
 
   React.useEffect(() => {
     if (open) {
@@ -75,12 +89,14 @@ export function AddBuilderModal({ open, onOpenChange, onSubmit }: AddBuilderModa
       setCityIds([]);
       setExpiryHours('48');
       setError(null);
+      setSubmitting(false);
     }
   }, [open]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = onSubmit({
+    setSubmitting(true);
+    const res = await onSubmit({
       name,
       type,
       gstin,
@@ -93,6 +109,7 @@ export function AddBuilderModal({ open, onOpenChange, onSubmit }: AddBuilderModa
       city_ids: cityIds,
       invite_expiry_hours: Number(expiryHours) || 48,
     });
+    setSubmitting(false);
     if (!res.ok) {
       setError(res.error ?? 'Failed to onboard builder.');
       return;
@@ -282,7 +299,7 @@ export function AddBuilderModal({ open, onOpenChange, onSubmit }: AddBuilderModa
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit">Send Invite</Button>
+            <Button type="submit" disabled={submitting}>{submitting ? 'Sending...' : 'Send Invite'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -306,7 +323,7 @@ interface EditBuilderModalProps {
       contact_email: string;
       login_email: string;
     },
-  ) => { ok: boolean; error?: string };
+  ) => MaybePromise<{ ok: boolean; error?: string }>;
 }
 
 export function EditBuilderModal({ builder, onOpenChange, onSubmit }: EditBuilderModalProps) {
@@ -320,6 +337,7 @@ export function EditBuilderModal({ builder, onOpenChange, onSubmit }: EditBuilde
   const [contactEmail, setContactEmail] = React.useState('');
   const [loginEmail, setLoginEmail] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
+  const [submitting, setSubmitting] = React.useState(false);
 
   React.useEffect(() => {
     if (builder) {
@@ -333,13 +351,15 @@ export function EditBuilderModal({ builder, onOpenChange, onSubmit }: EditBuilde
       setContactEmail(builder.contact_email);
       setLoginEmail(builder.login_email);
       setError(null);
+      setSubmitting(false);
     }
   }, [builder]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!builder) return;
-    const res = onSubmit(builder.id, {
+    setSubmitting(true);
+    const res = await onSubmit(builder.id, {
       name,
       type,
       gstin,
@@ -350,6 +370,7 @@ export function EditBuilderModal({ builder, onOpenChange, onSubmit }: EditBuilde
       contact_email: contactEmail,
       login_email: loginEmail,
     });
+    setSubmitting(false);
     if (!res.ok) {
       setError(res.error ?? 'Failed to update builder.');
       return;
@@ -469,7 +490,7 @@ export function EditBuilderModal({ builder, onOpenChange, onSubmit }: EditBuilde
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit">Save Changes</Button>
+            <Button type="submit" disabled={submitting}>{submitting ? 'Saving...' : 'Save Changes'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -488,6 +509,8 @@ export function AddBuilderCitiesModal({
   onOpenChange,
   onAddCities,
 }: AddBuilderCitiesModalProps) {
+  const storeCities = useCitiesStore((s) => s.cities);
+  const CITY_OPTIONS = React.useMemo(() => mergeBuilderCities(storeCities), [storeCities]);
   const [selectedIds, setSelectedIds] = React.useState<number[]>([]);
 
   React.useEffect(() => {
@@ -498,7 +521,7 @@ export function AddBuilderCitiesModal({
     if (!builder) return [];
     const mapped = new Set(builder.cities.map((c) => c.id));
     return CITY_OPTIONS.filter((opt) => !mapped.has(opt.value));
-  }, [builder]);
+  }, [builder, CITY_OPTIONS]);
 
   return (
     <Dialog open={Boolean(builder)} onOpenChange={onOpenChange}>

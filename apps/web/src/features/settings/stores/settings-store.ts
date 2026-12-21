@@ -9,6 +9,8 @@ import {
   sanitizeSettingsForExport,
   type SettingPrimitive,
 } from '@real-estate/shared';
+import { ApiClientError } from '@/lib/api-client';
+import { settingsApi } from '../api/settings-api';
 import {
   INITIAL_SETTINGS_HISTORY,
   SETTINGS_PERSONAS,
@@ -38,6 +40,23 @@ interface SettingsStoreState {
   testStatus: IntegrationTestState;
   lastUpdatedAt: string;
   lastUpdatedBy: string;
+  isLoading: boolean;
+  hasLoaded: boolean;
+  error: string | null;
+  isUnauthorized: boolean;
+
+  loadSettings: (force?: boolean) => Promise<void>;
+  saveCategoryAsync: (
+    category: string,
+    updates: Record<string, SettingPrimitive>,
+    confirmed: boolean,
+  ) => Promise<SettingsMutationResult>;
+  resetSettingAsync: (key: string) => Promise<SettingsMutationResult>;
+  updateTemplateAsync: (
+    id: number,
+    patch: { subject: string | null; body: string; is_active: boolean },
+  ) => Promise<SettingsMutationResult>;
+  resetTemplateAsync: (id: number) => Promise<SettingsMutationResult>;
 
   setActivePersona: (role: SettingsPersona['role']) => void;
   saveCategory: (
@@ -63,6 +82,106 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
   testStatus: { email: null, sms: null },
   lastUpdatedAt: '2026-12-20T10:00:00Z',
   lastUpdatedBy: 'Super Admin',
+  isLoading: false,
+  hasLoaded: false,
+  error: null,
+  isUnauthorized: false,
+
+  loadSettings: async (force = false) => {
+    const s = get();
+    if (s.isLoading || (!force && s.hasLoaded && !s.error)) return;
+    set({ isLoading: true, error: null, isUnauthorized: false });
+    try {
+      const data = await settingsApi.getState();
+      set({
+        values: data.values,
+        templates: data.templates,
+        history: data.history,
+        lastUpdatedAt: data.last_updated_at,
+        lastUpdatedBy: data.last_updated_by,
+        isLoading: false,
+        hasLoaded: true,
+        error: null,
+        isUnauthorized: false,
+      });
+    } catch (err) {
+      const isUnauthorized = err instanceof ApiClientError && err.status === 401;
+      set({
+        isLoading: false,
+        hasLoaded: false,
+        isUnauthorized,
+        error: isUnauthorized
+          ? 'Please sign in as Super Admin to manage settings.'
+          : err instanceof Error
+            ? err.message
+            : 'Failed to load settings.',
+      });
+    }
+  },
+
+  saveCategoryAsync: async (category, updates, confirmed) => {
+    try {
+      const data = await settingsApi.saveCategory({ category, updates, confirmed });
+      set({
+        values: data.values,
+        templates: data.templates,
+        history: data.history,
+        lastUpdatedAt: data.last_updated_at,
+        lastUpdatedBy: data.last_updated_by,
+      });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to save settings.' };
+    }
+  },
+
+  resetSettingAsync: async (key) => {
+    try {
+      const data = await settingsApi.resetSetting(key);
+      set({
+        values: data.values,
+        templates: data.templates,
+        history: data.history,
+        lastUpdatedAt: data.last_updated_at,
+        lastUpdatedBy: data.last_updated_by,
+      });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to reset setting.' };
+    }
+  },
+
+  updateTemplateAsync: async (id, patch) => {
+    try {
+      const data = await settingsApi.updateTemplate(id, patch);
+      set({
+        values: data.values,
+        templates: data.templates,
+        history: data.history,
+        lastUpdatedAt: data.last_updated_at,
+        lastUpdatedBy: data.last_updated_by,
+      });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to update template.' };
+    }
+  },
+
+  resetTemplateAsync: async (id) => {
+    try {
+      const data = await settingsApi.resetTemplate(id);
+      set({
+        values: data.values,
+        templates: data.templates,
+        history: data.history,
+        lastUpdatedAt: data.last_updated_at,
+        lastUpdatedBy: data.last_updated_by,
+      });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to reset template.' };
+    }
+  },
 
   setActivePersona: (role) => {
     const found = SETTINGS_PERSONAS.find((p) => p.role === role);

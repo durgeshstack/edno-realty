@@ -2,6 +2,11 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { encodeRouteId } from '@/lib/url-id';
 import { useAuditStore } from '../../stores/audit-store';
+import {
+  AUDIT_ROLE_PERSONAS,
+  INITIAL_AUDIT_LOGS,
+  INITIAL_LOGIN_HISTORY,
+} from './fixtures';
 import { AuditLogsPage } from '../audit-logs-page';
 import { EntityTrailPage } from '../entity-trail-page';
 import { LoginHistoryPage } from '../login-history-page';
@@ -17,7 +22,11 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-  useAuditStore.getState().resetDemoData();
+  useAuditStore.setState({
+    activePersona: AUDIT_ROLE_PERSONAS[0]!,
+    auditLogs: INITIAL_AUDIT_LOGS,
+    loginHistory: INITIAL_LOGIN_HISTORY,
+  });
 });
 
 describe('Audit Logs UI screens (Responsibility #15)', () => {

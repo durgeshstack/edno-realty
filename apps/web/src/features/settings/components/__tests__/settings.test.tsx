@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeRouteId } from '@/lib/url-id';
+import { settingsApi } from '../../api/settings-api';
 import { useSettingsStore } from '../../stores/settings-store';
 import { IntegrationsPage } from '../integrations-page';
 import { NotificationTemplatesPage } from '../notification-templates-page';
@@ -23,7 +24,28 @@ beforeEach(() => {
 });
 
 describe('Settings & Configuration UI (Responsibility #16)', () => {
-  it('renders 8 categories, enforces critical confirmation, and supports Accountant view-only', () => {
+  it('renders 8 categories, enforces critical confirmation, and supports Accountant view-only', async () => {
+    const saveSpy = vi.spyOn(settingsApi, 'saveCategory').mockImplementation(async (input) => {
+      const s = useSettingsStore.getState();
+      return {
+        values: { ...s.values, ...input.updates },
+        templates: s.templates,
+        history: s.history,
+        last_updated_at: new Date().toISOString(),
+        last_updated_by: 'Super Admin',
+      };
+    });
+    vi.spyOn(settingsApi, 'getState').mockImplementation(async () => {
+      const s = useSettingsStore.getState();
+      return {
+        values: s.values,
+        templates: s.templates,
+        history: s.history,
+        last_updated_at: s.lastUpdatedAt,
+        last_updated_by: s.lastUpdatedBy,
+      };
+    });
+
     const { rerender } = render(<SettingsPage />);
     expect(screen.getByRole('heading', { level: 1, name: 'Settings & Configuration' })).toBeInTheDocument();
 
@@ -36,9 +58,16 @@ describe('Settings & Configuration UI (Responsibility #16)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
     expect(screen.getByText('Confirm Critical Changes')).toBeInTheDocument();
 
-    // Confirm saves value & records history
+    // Confirm saves value via API & records history
     fireEvent.click(screen.getByRole('button', { name: /Confirm & Save/i }));
-    expect(useSettingsStore.getState().values['tax.gst_rate_percent']).toBe(20);
+    await waitFor(() => {
+      expect(saveSpy).toHaveBeenCalledWith({
+        category: 'tax',
+        updates: expect.objectContaining({ 'tax.gst_rate_percent': 20 }),
+        confirmed: true,
+      });
+      expect(useSettingsStore.getState().values['tax.gst_rate_percent']).toBe(20);
+    });
 
     // Accountant persona shows view-only banner
     useSettingsStore.getState().setActivePersona('accountant');

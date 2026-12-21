@@ -5,3 +5,4 @@ export * from './accounting.js';
 export * from './reports.js';
 export * from './audit.js';
 export * from './settings.js';
+export * from './dashboard.js';

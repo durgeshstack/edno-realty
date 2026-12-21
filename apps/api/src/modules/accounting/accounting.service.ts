@@ -259,11 +259,13 @@ export async function postBalancedTransaction(
 
   // Step 4: Audit trail
   await trx('audit_logs').insert({
+    user_type: 'user',
+    user_id: params.actor_user_id,
     entity_type: 'transaction',
     entity_id: txnId,
     action: params.audit_action ?? 'create',
-    actor_id: params.actor_user_id,
-    new_values: JSON.stringify({
+    old_value: null,
+    new_value: JSON.stringify({
       transaction_code: transactionCode,
       reference_type: params.reference_type,
       reference_id: params.reference_id,
@@ -502,11 +504,13 @@ export async function requestPartnerPayoutTransactional(
     }
 
     await trx('audit_logs').insert({
+      user_type: 'user',
+      user_id: params.actor_user_id,
       entity_type: 'partner_payout',
       entity_id: payoutId,
       action: 'request',
-      actor_id: params.actor_user_id,
-      new_values: JSON.stringify({
+      old_value: null,
+      new_value: JSON.stringify({
         payout_code: payoutCode,
         total_payable: breakdown.total_payable,
         clawback_deduction: breakdown.clawback_deduction,
@@ -553,10 +557,13 @@ export async function approvePartnerPayoutTransactional(
         updated_at: trx.fn.now(),
       });
     await trx('audit_logs').insert({
+      user_type: 'user',
+      user_id: actorUserId,
       entity_type: 'partner_payout',
       entity_id: payoutId,
       action: 'approve',
-      actor_id: actorUserId,
+      old_value: null,
+      new_value: null,
     });
   }, existingTrx);
 }
@@ -743,11 +750,13 @@ export async function markPartnerPayoutPaidTransactional(
         .update({ status: 'applied', updated_at: trx.fn.now() });
 
       await trx('audit_logs').insert({
+        user_type: 'user',
+        user_id: params.actor_user_id,
         entity_type: 'commission_clawback',
         entity_id: Number(cb.id),
         action: 'apply',
-        actor_id: params.actor_user_id,
-        new_values: JSON.stringify({
+        old_value: null,
+        new_value: JSON.stringify({
           payout_id: params.payout_id,
           applied_amount: appliedAmt,
           outstanding_after: nextOutstanding,
@@ -771,11 +780,13 @@ export async function markPartnerPayoutPaidTransactional(
       });
 
     await trx('audit_logs').insert({
+      user_type: 'user',
+      user_id: params.actor_user_id,
       entity_type: 'partner_payout',
       entity_id: params.payout_id,
       action: 'pay',
-      actor_id: params.actor_user_id,
-      new_values: JSON.stringify({
+      old_value: null,
+      new_value: JSON.stringify({
         transaction_id: posted.id,
         transaction_code: posted.transaction_code,
         payment_reference: input.payment_reference,
@@ -870,11 +881,13 @@ export async function cancelPartnerPayoutTransactional(
       });
 
     await trx('audit_logs').insert({
+      user_type: 'user',
+      user_id: actorUserId,
       entity_type: 'partner_payout',
       entity_id: payoutId,
       action: 'cancel',
-      actor_id: actorUserId,
-      new_values: JSON.stringify({ reason: reason.trim(), released_count: allocations.length }),
+      old_value: null,
+      new_value: JSON.stringify({ reason: reason.trim(), released_count: allocations.length }),
     });
   }, existingTrx);
 }
@@ -1049,11 +1062,13 @@ export async function triggerClawbackTransactional(
     }
 
     await trx('audit_logs').insert({
+      user_type: 'user',
+      user_id: params.actor_user_id,
       entity_type: 'commission_clawback',
       entity_id: Number(created!.id),
       action: 'create',
-      actor_id: params.actor_user_id,
-      new_values: JSON.stringify({
+      old_value: null,
+      new_value: JSON.stringify({
         booking_id: input.booking_id,
         reason: input.reason,
         clawback_amount: calc.clawback_amount,
@@ -1276,11 +1291,13 @@ export async function runQuarterlyTrueUpTransactional(
       .returning('id');
 
     await trx('audit_logs').insert({
+      user_type: 'user',
+      user_id: params.actor_user_id,
       entity_type: 'quarterly_true_up',
       entity_id: Number(created!.id),
       action: 'create',
-      actor_id: params.actor_user_id,
-      new_values: JSON.stringify({
+      old_value: null,
+      new_value: JSON.stringify({
         period_label: schedule.period_label,
         delta_amount: trueUp.true_up_delta,
         included_count: included.length,

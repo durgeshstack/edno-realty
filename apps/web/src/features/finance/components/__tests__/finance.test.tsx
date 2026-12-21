@@ -6,6 +6,7 @@ import {
   computeExpectedPartnerReceivableSubledger,
   useFinanceStore,
 } from '../../stores/finance-store';
+import { buildInitialFinanceSeed } from './fixtures';
 import { BuilderCommissionsPage } from '../builder-commissions-page';
 import { ClawbacksPage } from '../clawbacks-page';
 import { FinanceOverviewPage } from '../finance-overview-page';
@@ -25,7 +26,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-  useFinanceStore.getState().resetDemoData();
+  useFinanceStore.setState({ ...buildInitialFinanceSeed() });
 });
 
 describe('Finance store double-entry workflows', () => {

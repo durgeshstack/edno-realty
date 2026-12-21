@@ -53,11 +53,16 @@ export function SettingsPage(): React.JSX.Element {
   const activePersona = useSettingsStore((s) => s.activePersona);
   const setActivePersona = useSettingsStore((s) => s.setActivePersona);
   const values = useSettingsStore((s) => s.values);
-  const saveCategory = useSettingsStore((s) => s.saveCategory);
-  const resetSetting = useSettingsStore((s) => s.resetSetting);
+  const loadSettings = useSettingsStore((s) => s.loadSettings);
+  const saveCategoryAsync = useSettingsStore((s) => s.saveCategoryAsync);
+  const resetSettingAsync = useSettingsStore((s) => s.resetSettingAsync);
   const exportJson = useSettingsStore((s) => s.exportJson);
   const lastUpdatedAt = useSettingsStore((s) => s.lastUpdatedAt);
   const lastUpdatedBy = useSettingsStore((s) => s.lastUpdatedBy);
+
+  React.useEffect(() => {
+    void loadSettings(true);
+  }, [loadSettings]);
 
   const visibleCategories = React.useMemo(
     () => SETTINGS_CATEGORIES.filter((c) => canViewSettingsCategory(c.key, { role: activePersona.role })),
@@ -118,21 +123,23 @@ export function SettingsPage(): React.JSX.Element {
     setNotice({ ok: true, text: `Exported ${fileName} (encrypted credentials redacted).` });
   }
 
-  function submitDraft(confirmed: boolean): void {
+  async function submitDraft(confirmed: boolean): Promise<void> {
     const updates: Record<string, SettingPrimitive> = {};
     for (const def of displayedDefs) {
       updates[def.key] = draft[def.key] ?? def.default_value;
     }
-    const res = saveCategory(updates, confirmed);
-    if (res.needsConfirmation) {
-      setConfirmPayload({
-        updates,
-        criticalKeys: res.criticalKeys ?? [],
-        weakenedPassword: Boolean(res.weakenedPassword),
-      });
+    const criticalKeys = displayedDefs
+      .filter(
+        (d) =>
+          d.is_critical && JSON.stringify(values[d.key]) !== JSON.stringify(updates[d.key]),
+      )
+      .map((d) => d.key);
+    if (!confirmed && criticalKeys.length > 0) {
+      setConfirmPayload({ updates, criticalKeys, weakenedPassword: false });
       return;
     }
     setConfirmPayload(null);
+    const res = await saveCategoryAsync(activeCategory, updates, confirmed);
     setNotice(
       res.ok
         ? { ok: true, text: 'Settings updated. Cache invalidated & change audit-logged.' }
@@ -251,12 +258,13 @@ export function SettingsPage(): React.JSX.Element {
               size="icon"
               aria-label={`Reset ${def.label}`}
               onClick={() => {
-                const res = resetSetting(def.key);
-                setNotice(
-                  res.ok
-                    ? { ok: true, text: `Reset ${def.label} to default.` }
-                    : { ok: false, text: res.error ?? 'Reset failed.' },
-                );
+                void resetSettingAsync(def.key).then((res) => {
+                  setNotice(
+                    res.ok
+                      ? { ok: true, text: `Reset ${def.label} to default.` }
+                      : { ok: false, text: res.error ?? 'Reset failed.' },
+                  );
+                });
               }}
             >
               <RotateCcw className="h-3.5 w-3.5" />

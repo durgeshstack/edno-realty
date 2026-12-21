@@ -33,7 +33,12 @@ const USER_TYPE_OPTIONS: DropdownOption<string>[] = [
 export function LoginHistoryPage(): React.JSX.Element {
   const activePersona = useAuditStore((s) => s.activePersona);
   const loginHistory = useAuditStore((s) => s.loginHistory);
-  const recordExportAudit = useAuditStore((s) => s.recordExportAudit);
+  const loadAudit = useAuditStore((s) => s.loadAudit);
+  const recordExportAuditAsync = useAuditStore((s) => s.recordExportAuditAsync);
+
+  React.useEffect(() => {
+    void loadAudit(true);
+  }, [loadAudit]);
 
   const [search, setSearch] = React.useState('');
   const [userType, setUserType] = React.useState('all');
@@ -138,8 +143,13 @@ export function LoginHistoryPage(): React.JSX.Element {
             size="sm"
             onClick={() => {
               const fileName = exportLoginHistoryExcel(filtered);
-              recordExportAudit('login_history', fileName, filtered.length);
-              setNotice(`Exported ${fileName} (${filtered.length} rows).`);
+              void recordExportAuditAsync('login_history', fileName, filtered.length).then((res) => {
+                setNotice(
+                  res.ok
+                    ? `Exported ${fileName} (${filtered.length} rows).`
+                    : `Exported ${fileName}, audit log error: ${res.error ?? ''}`,
+                );
+              });
             }}
           >
             <FileSpreadsheet className="mr-1.5 h-4 w-4" /> Export Excel

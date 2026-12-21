@@ -38,8 +38,13 @@ function BuilderCommStatusBadge({ status }: { status: BuilderCommissionStatus })
 export function BuilderCommissionsPage(): React.JSX.Element {
   const builderCommissions = useFinanceStore((s) => s.builderCommissions);
   const settings = useFinanceStore((s) => s.settings);
-  const receiveBuilderCommission = useFinanceStore((s) => s.receiveBuilderCommission);
-  const reverseBuilderCommission = useFinanceStore((s) => s.reverseBuilderCommission);
+  const loadFinanceState = useFinanceStore((s) => s.loadFinanceState);
+  const receiveBuilderCommissionAsync = useFinanceStore((s) => s.receiveBuilderCommissionAsync);
+  const reverseBuilderCommissionAsync = useFinanceStore((s) => s.reverseBuilderCommissionAsync);
+
+  React.useEffect(() => {
+    void loadFinanceState(true);
+  }, [loadFinanceState]);
 
   const [target, setTarget] = React.useState<BuilderCommissionItem | null>(null);
   const [grossAmount, setGrossAmount] = React.useState('');
@@ -112,13 +117,19 @@ export function BuilderCommissionsPage(): React.JSX.Element {
               size="sm"
               variant="outline"
               onClick={() => {
-                const res = reverseBuilderCommission(row.id, 'Booking cancelled', 'Accountant');
-                if (res.ok) {
-                  setNotice({
-                    ok: true,
-                    text: `Reversed ${row.booking_code}. Posted ${res.transactionCode}.`,
-                  });
-                }
+                void reverseBuilderCommissionAsync(row.id, 'Booking cancelled').then((res) => {
+                  if (res.ok) {
+                    setNotice({
+                      ok: true,
+                      text: `Reversed ${row.booking_code}.`,
+                    });
+                  } else {
+                    setNotice({
+                      ok: false,
+                      text: res.error ?? 'Failed to reverse builder commission.',
+                    });
+                  }
+                });
               }}
             >
               <RotateCcw className="mr-1 h-3.5 w-3.5" /> Reverse
@@ -184,25 +195,22 @@ export function BuilderCommissionsPage(): React.JSX.Element {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                const res = receiveBuilderCommission(
-                  target.id,
-                  {
-                    received_amount: Number(grossAmount),
-                    tds_deducted: Number(tdsAmount) || 0,
-                    received_date: receivedDate,
-                    payment_reference: paymentRef,
-                  },
-                  'Accountant',
-                );
-                if (res.ok) {
-                  setNotice({
-                    ok: true,
-                    text: `Receipt recorded. Posted balanced txn ${res.transactionCode}.`,
-                  });
-                  setTarget(null);
-                } else {
-                  setNotice({ ok: false, text: res.error ?? 'Failed to record receipt.' });
-                }
+                void receiveBuilderCommissionAsync(target.id, {
+                  received_amount: Number(grossAmount),
+                  tds_deducted: Number(tdsAmount) || 0,
+                  received_date: receivedDate,
+                  payment_reference: paymentRef,
+                }).then((res) => {
+                  if (res.ok) {
+                    setNotice({
+                      ok: true,
+                      text: `Receipt recorded for ${target.booking_code}.`,
+                    });
+                    setTarget(null);
+                  } else {
+                    setNotice({ ok: false, text: res.error ?? 'Failed to record receipt.' });
+                  }
+                });
               }}
               className="space-y-4"
             >

@@ -24,6 +24,12 @@ export async function up(knex: Knex): Promise<void> {
       CONSTRAINT chk_coa_opening_type CHECK (opening_balance_type IN ('debit', 'credit'))
     );
 
+    ALTER TABLE chart_of_accounts
+      ADD COLUMN IF NOT EXISTS account_subtype VARCHAR(50),
+      ADD COLUMN IF NOT EXISTS is_system BOOLEAN NOT NULL DEFAULT TRUE,
+      ADD COLUMN IF NOT EXISTS opening_balance DECIMAL(15,2) NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS opening_balance_type VARCHAR(10) NOT NULL DEFAULT 'debit';
+
     CREATE INDEX IF NOT EXISTS idx_coa_type ON chart_of_accounts(account_type);
     CREATE INDEX IF NOT EXISTS idx_coa_parent ON chart_of_accounts(parent_id);
 

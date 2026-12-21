@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { ApiClientError } from '@/lib/api-client';
+import { rolesApi } from '../api/roles-api';
 import {
   INITIAL_ROLE_AUDIT_LOGS,
   INITIAL_ROLES,
@@ -37,6 +39,35 @@ interface RoleMutationResult {
 interface RolesStoreState {
   roles: RoleRecord[];
   auditLogs: RoleAuditLog[];
+  isLoading: boolean;
+  hasLoaded: boolean;
+  error: string | null;
+  isUnauthorized: boolean;
+
+  // Live API-backed methods (persist in PostgreSQL)
+  loadRoles: (force?: boolean) => Promise<void>;
+  loadRoleDetail: (roleId: number) => Promise<void>;
+  createRoleAsync: (input: {
+    name: string;
+    description: string;
+    copyFromRoleId: number | null;
+  }) => Promise<RoleMutationResult>;
+  updateRoleInfoAsync: (
+    roleId: number,
+    input: { name: string; description: string },
+  ) => Promise<RoleMutationResult>;
+  updateRolePermissionsAsync: (
+    roleId: number,
+    nextPermissions: string[],
+  ) => Promise<RoleMutationResult>;
+  toggleRoleStatusAsync: (roleId: number, isActive: boolean) => Promise<RoleMutationResult>;
+  cloneRoleAsync: (
+    sourceRoleId: number,
+    input: { name: string; description: string },
+  ) => Promise<RoleMutationResult>;
+  deleteRoleAsync: (roleId: number) => Promise<RoleMutationResult>;
+
+  // Pure in-memory helpers (for isolated unit tests)
   createRole: (input: {
     name: string;
     description: string;
@@ -60,9 +91,145 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
+function getApiError(err: unknown): { message: string; isUnauthorized: boolean } {
+  if (err instanceof ApiClientError) {
+    return {
+      message:
+        err.status === 401
+          ? 'Please sign in as Super Admin to manage roles.'
+          : err.message,
+      isUnauthorized: err.status === 401,
+    };
+  }
+  return {
+    message: err instanceof Error ? err.message : 'Request failed. Please try again.',
+    isUnauthorized: false,
+  };
+}
+
 export const useRolesStore = create<RolesStoreState>((set, get) => ({
   roles: INITIAL_ROLES,
   auditLogs: INITIAL_ROLE_AUDIT_LOGS,
+  isLoading: false,
+  hasLoaded: false,
+  error: null,
+  isUnauthorized: false,
+
+  loadRoles: async (force = false) => {
+    const state = get();
+    if (state.isLoading) return;
+    if (!force && state.hasLoaded && !state.error) return;
+    set({ isLoading: true, error: null, isUnauthorized: false });
+    try {
+      const data = await rolesApi.listRoles();
+      set({
+        roles: data.roles,
+        auditLogs: data.audit_logs,
+        isLoading: false,
+        hasLoaded: true,
+        error: null,
+        isUnauthorized: false,
+      });
+    } catch (err) {
+      const parsed = getApiError(err);
+      set({
+        isLoading: false,
+        hasLoaded: false,
+        error: parsed.message,
+        isUnauthorized: parsed.isUnauthorized,
+      });
+    }
+  },
+
+  loadRoleDetail: async (roleId) => {
+    set({ isLoading: true, error: null, isUnauthorized: false });
+    try {
+      const data = await rolesApi.getRoleDetail(roleId);
+      const others = get().roles.filter((r) => r.id !== data.role.id);
+      const otherLogs = get().auditLogs.filter((l) => l.role_id !== roleId);
+      set({
+        roles: [data.role, ...others],
+        auditLogs: [...data.audit_logs, ...otherLogs],
+        isLoading: false,
+        hasLoaded: true,
+        error: null,
+        isUnauthorized: false,
+      });
+    } catch (err) {
+      const parsed = getApiError(err);
+      set({
+        isLoading: false,
+        error: parsed.message,
+        isUnauthorized: parsed.isUnauthorized,
+      });
+    }
+  },
+
+  createRoleAsync: async ({ name, description, copyFromRoleId }) => {
+    try {
+      const created = await rolesApi.createRole({
+        name,
+        description,
+        copy_from_role_id: copyFromRoleId,
+      });
+      await get().loadRoles(true);
+      return { ok: true, createdId: created.id };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  updateRoleInfoAsync: async (roleId, input) => {
+    try {
+      const updated = await rolesApi.updateRole(roleId, input);
+      set({ roles: get().roles.map((r) => (r.id === roleId ? updated : r)) });
+      void get().loadRoleDetail(roleId);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  updateRolePermissionsAsync: async (roleId, nextPermissions) => {
+    try {
+      const updated = await rolesApi.updatePermissions(roleId, nextPermissions);
+      set({ roles: get().roles.map((r) => (r.id === roleId ? updated : r)) });
+      void get().loadRoleDetail(roleId);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  toggleRoleStatusAsync: async (roleId, isActive) => {
+    try {
+      const updated = await rolesApi.toggleStatus(roleId, isActive);
+      set({ roles: get().roles.map((r) => (r.id === roleId ? updated : r)) });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  cloneRoleAsync: async (sourceRoleId, input) => {
+    try {
+      const cloned = await rolesApi.cloneRole(sourceRoleId, input);
+      await get().loadRoles(true);
+      return { ok: true, createdId: cloned.id };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  deleteRoleAsync: async (roleId) => {
+    try {
+      await rolesApi.deleteRole(roleId);
+      set({ roles: get().roles.filter((r) => r.id !== roleId) });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
 
   createRole: ({ name, description, copyFromRoleId }) => {
     const trimmed = name.trim();

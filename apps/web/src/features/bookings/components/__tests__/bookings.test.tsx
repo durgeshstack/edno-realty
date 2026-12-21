@@ -1,7 +1,9 @@
 import { render, screen } from '@testing-library/react';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { validateBookingReason } from '../../data/mock-bookings-data';
 import { useBookingsStore } from '../../stores/bookings-store';
+
+vi.mock('../../data/mock-bookings-data', () => import('./fixtures'));
 import { BookingDetailPage } from '../booking-detail-page';
 import { BookingsListPage } from '../bookings-list-page';
 import { BuilderBookingsPage } from '../builder-bookings-page';

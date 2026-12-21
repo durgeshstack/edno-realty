@@ -21,7 +21,12 @@ export function EntityTrailPage({
   encodedEntityId: string;
 }): React.JSX.Element {
   const auditLogs = useAuditStore((s) => s.auditLogs);
+  const loadAudit = useAuditStore((s) => s.loadAudit);
   const [selected, setSelected] = React.useState<AuditLogItem | null>(null);
+
+  React.useEffect(() => {
+    void loadAudit(true);
+  }, [loadAudit]);
 
   const entityId = decodeRouteId(encodedEntityId);
 

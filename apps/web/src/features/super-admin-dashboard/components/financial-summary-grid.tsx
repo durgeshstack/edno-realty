@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight, BadgeIndianRupee, Landmark } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { formatINR } from '../data/mock-dashboard-data';
+import { formatINR } from '../utils/dashboard-utils';
 import type { CommissionSummaryPayload, FinanceSummaryPayload } from '../types';
 import { DeltaBadge } from './delta-badge';
 

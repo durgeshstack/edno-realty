@@ -30,12 +30,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { encodeRouteId } from '@/lib/url-id';
-import {
-  BOOKING_BUILDERS_CATALOG,
-  BOOKING_CITIES_CATALOG,
-  BOOKING_PROJECTS_CATALOG,
-  formatINR,
-} from '../data/mock-bookings-data';
+import { useBuildersStore } from '@/features/builders/stores/builders-store';
+import { useCitiesStore } from '@/features/cities/stores/cities-store';
+import { useProjectsStore } from '@/features/projects/stores/projects-store';
+import { formatINR } from '../data/mock-bookings-data';
 import { useBookingsStore } from '../stores/bookings-store';
 import type { BookingRecord } from '../types';
 import {
@@ -63,16 +61,6 @@ const PARTNER_FILTER_OPTIONS: DropdownOption<string>[] = [
   { value: 'direct', label: 'Direct (No Partner)' },
 ];
 
-const CITY_OPTIONS: DropdownOption<string>[] = [
-  { value: 'all', label: 'All Cities' },
-  ...BOOKING_CITIES_CATALOG.map((c) => ({ value: String(c.id), label: `${c.name} (${c.state_code})` })),
-];
-
-const BUILDER_OPTIONS: DropdownOption<string>[] = [
-  { value: 'all', label: 'All Builders' },
-  ...BOOKING_BUILDERS_CATALOG.map((b) => ({ value: String(b.id), label: b.name })),
-];
-
 export interface BookingsListPageProps {
   roleScope: 'super_admin' | 'city_admin';
   scopedCityId?: number;
@@ -83,10 +71,24 @@ export function BookingsListPage({
   scopedCityId = 1,
 }: BookingsListPageProps): React.JSX.Element {
   const bookings = useBookingsStore((s) => s.bookings);
-  const editBooking = useBookingsStore((s) => s.editBooking);
-  const crmVerify = useBookingsStore((s) => s.crmVerify);
-  const crmReject = useBookingsStore((s) => s.crmReject);
-  const cancelBooking = useBookingsStore((s) => s.cancelBooking);
+  const loadBookings = useBookingsStore((s) => s.loadBookings);
+  const editBookingAsync = useBookingsStore((s) => s.editBookingAsync);
+  const crmVerifyAsync = useBookingsStore((s) => s.crmVerifyAsync);
+  const rejectAsync = useBookingsStore((s) => s.rejectAsync);
+  const cancelBookingAsync = useBookingsStore((s) => s.cancelBookingAsync);
+  const cities = useCitiesStore((s) => s.cities);
+  const loadCities = useCitiesStore((s) => s.loadCities);
+  const builders = useBuildersStore((s) => s.builders);
+  const loadBuilders = useBuildersStore((s) => s.loadBuilders);
+  const projects = useProjectsStore((s) => s.projects);
+  const loadProjects = useProjectsStore((s) => s.loadProjects);
+
+  React.useEffect(() => {
+    void loadBookings(true);
+    void loadCities(true);
+    void loadBuilders(true);
+    void loadProjects(true);
+  }, [loadBookings, loadCities, loadBuilders, loadProjects]);
 
   const [search, setSearch] = React.useState('');
   const [cityFilter, setCityFilter] = React.useState('all');
@@ -107,14 +109,6 @@ export function BookingsListPage({
   const [cancelTarget, setCancelTarget] = React.useState<BookingRecord | null>(null);
   const [notice, setNotice] = React.useState<{ type: 'ok' | 'error'; text: string } | null>(null);
 
-  const actor = React.useMemo(
-    () =>
-      roleScope === 'city_admin'
-        ? { type: 'city_admin' as const, name: 'City Admin' }
-        : { type: 'super_admin' as const, name: 'Super Admin' },
-    [roleScope],
-  );
-
   const detailBasePath =
     roleScope === 'city_admin' ? '/city-admin/bookings' : '/super-admin/bookings';
 
@@ -123,8 +117,39 @@ export function BookingsListPage({
     setTimeout(() => setNotice(null), 4000);
   }, []);
 
+  const cityOptions = React.useMemo<DropdownOption<string>[]>(() => {
+    const map = new Map<number, string>();
+    for (const c of cities) map.set(c.id, `${c.name} (${c.state.code})`);
+    for (const b of bookings) map.set(b.project.city.id, b.project.city.name);
+    return [
+      { value: 'all', label: 'All Cities' },
+      ...Array.from(map.entries()).map(([id, label]) => ({ value: String(id), label })),
+    ];
+  }, [cities, bookings]);
+
+  const builderOptions = React.useMemo<DropdownOption<string>[]>(() => {
+    const map = new Map<number, string>();
+    for (const b of builders) map.set(b.id, b.name);
+    for (const bk of bookings) map.set(bk.builder.id, bk.builder.name);
+    return [
+      { value: 'all', label: 'All Builders' },
+      ...Array.from(map.entries()).map(([id, label]) => ({ value: String(id), label })),
+    ];
+  }, [builders, bookings]);
+
   const projectOptions = React.useMemo<DropdownOption<string>[]>(() => {
-    const list = BOOKING_PROJECTS_CATALOG.filter((p) => {
+    const map = new Map<number, { name: string; city_id: number; builder_id: number }>();
+    for (const p of projects) {
+      map.set(p.id, { name: p.name, city_id: p.city.id, builder_id: p.builder.id });
+    }
+    for (const bk of bookings) {
+      map.set(bk.project.id, {
+        name: bk.project.name,
+        city_id: bk.project.city.id,
+        builder_id: bk.builder.id,
+      });
+    }
+    const list = Array.from(map.entries()).filter(([, p]) => {
       if (roleScope === 'city_admin' && p.city_id !== scopedCityId) return false;
       if (roleScope === 'super_admin' && cityFilter !== 'all' && String(p.city_id) !== cityFilter) {
         return false;
@@ -134,9 +159,9 @@ export function BookingsListPage({
     });
     return [
       { value: 'all', label: 'All Projects' },
-      ...list.map((p) => ({ value: String(p.id), label: p.name })),
+      ...list.map(([id, p]) => ({ value: String(id), label: p.name })),
     ];
-  }, [roleScope, scopedCityId, cityFilter, builderFilter]);
+  }, [projects, bookings, roleScope, scopedCityId, cityFilter, builderFilter]);
 
   const filtered = React.useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -394,7 +419,7 @@ export function BookingsListPage({
           {roleScope === 'super_admin' ? (
             <div className="w-36">
               <StaticDropdown<string>
-                options={CITY_OPTIONS}
+                options={cityOptions}
                 value={cityFilter}
                 onChange={(val) => {
                   setCityFilter((val as string) ?? 'all');
@@ -405,7 +430,7 @@ export function BookingsListPage({
           ) : null}
           <div className="w-40">
             <StaticDropdown<string>
-              options={BUILDER_OPTIONS}
+              options={builderOptions}
               value={builderFilter}
               onChange={(val) => {
                 setBuilderFilter((val as string) ?? 'all');
@@ -492,8 +517,8 @@ export function BookingsListPage({
         onOpenChange={(open) => {
           if (!open) setEditTarget(null);
         }}
-        onSave={(id, input) => {
-          const res = editBooking(id, input, actor.name);
+        onSave={async (id, input) => {
+          const res = await editBookingAsync(id, input);
           if (res.ok) showNotice('ok', 'Booking updated and builder notified.');
           return res;
         }}
@@ -507,10 +532,13 @@ export function BookingsListPage({
         }}
         onConfirm={(notes) => {
           if (!verifyTarget) return;
-          const res = crmVerify(verifyTarget.id, actor, notes);
-          if (res.ok) {
-            showNotice('ok', 'Booking confirmed. Unit locked as booked & commission triggered.');
-          }
+          void crmVerifyAsync(verifyTarget.id, notes).then((res) => {
+            if (res.ok) {
+              showNotice('ok', 'Booking confirmed. Unit locked as booked & commission triggered.');
+            } else {
+              showNotice('error', res.error ?? 'Failed to verify booking.');
+            }
+          });
         }}
       />
 
@@ -522,8 +550,10 @@ export function BookingsListPage({
         }}
         onConfirm={(reason) => {
           if (!rejectTarget) return;
-          const res = crmReject(rejectTarget.id, reason, actor);
-          if (res.ok) showNotice('ok', 'Booking rejected and unit released.');
+          void rejectAsync(rejectTarget.id, reason).then((res) => {
+            if (res.ok) showNotice('ok', 'Booking rejected and unit released.');
+            else showNotice('error', res.error ?? 'Failed to reject booking.');
+          });
         }}
       />
 
@@ -535,15 +565,18 @@ export function BookingsListPage({
         }}
         onConfirm={(category, reason) => {
           if (!cancelTarget) return;
-          const res = cancelBooking(cancelTarget.id, category, reason, actor);
-          if (res.ok) {
-            showNotice(
-              'ok',
-              res.clawbackStatus === 'triggered'
-                ? 'Booking cancelled, unit released, and commission clawback triggered.'
-                : 'Booking cancelled and unit released.',
-            );
-          }
+          void cancelBookingAsync(cancelTarget.id, category, reason).then((res) => {
+            if (res.ok) {
+              showNotice(
+                'ok',
+                res.clawbackStatus === 'triggered'
+                  ? 'Booking cancelled, unit released, and commission clawback triggered.'
+                  : 'Booking cancelled and unit released.',
+              );
+            } else {
+              showNotice('error', res.error ?? 'Failed to cancel booking.');
+            }
+          });
         }}
       />
     </PageContainer>

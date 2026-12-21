@@ -23,6 +23,8 @@ const ROLE_OPTIONS: DropdownOption<ExternalUserRole>[] = [
   { value: 'marketing', label: 'Marketing (2FA optional)' },
 ];
 
+type MaybePromise<T> = T | Promise<T>;
+
 interface AddExternalUserModalProps {
   open: boolean;
   defaultRole: ExternalUserRole;
@@ -34,7 +36,7 @@ interface AddExternalUserModalProps {
     mobile: string;
     role: ExternalUserRole;
     invite_expiry_hours: number;
-  }) => { ok: boolean; error?: string };
+  }) => MaybePromise<{ ok: boolean; error?: string }>;
 }
 
 export function AddExternalUserModal({
@@ -50,6 +52,7 @@ export function AddExternalUserModal({
   const [mobile, setMobile] = React.useState('');
   const [expiryHours, setExpiryHours] = React.useState('48');
   const [error, setError] = React.useState<string | null>(null);
+  const [submitting, setSubmitting] = React.useState(false);
 
   React.useEffect(() => {
     if (open) {
@@ -60,12 +63,14 @@ export function AddExternalUserModal({
       setMobile('');
       setExpiryHours('48');
       setError(null);
+      setSubmitting(false);
     }
   }, [open, defaultRole]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = onSubmit({
+    setSubmitting(true);
+    const res = await onSubmit({
       first_name: firstName,
       last_name: lastName,
       email,
@@ -73,6 +78,7 @@ export function AddExternalUserModal({
       role,
       invite_expiry_hours: Number(expiryHours) || 48,
     });
+    setSubmitting(false);
     if (!res.ok) {
       setError(res.error ?? 'Failed to send invite.');
       return;
@@ -193,7 +199,7 @@ export function AddExternalUserModal({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit">Send Invite</Button>
+            <Button type="submit" disabled={submitting}>{submitting ? 'Sending...' : 'Send Invite'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -207,7 +213,7 @@ interface EditExternalUserModalProps {
   onSubmit: (
     userId: number,
     input: { first_name: string; last_name: string; email: string; mobile: string },
-  ) => { ok: boolean; error?: string };
+  ) => MaybePromise<{ ok: boolean; error?: string }>;
 }
 
 export function EditExternalUserModal({
@@ -220,6 +226,7 @@ export function EditExternalUserModal({
   const [email, setEmail] = React.useState('');
   const [mobile, setMobile] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
+  const [submitting, setSubmitting] = React.useState(false);
 
   React.useEffect(() => {
     if (record) {
@@ -228,18 +235,21 @@ export function EditExternalUserModal({
       setEmail(record.email);
       setMobile(record.mobile);
       setError(null);
+      setSubmitting(false);
     }
   }, [record]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!record) return;
-    const res = onSubmit(record.id, {
+    setSubmitting(true);
+    const res = await onSubmit(record.id, {
       first_name: firstName,
       last_name: lastName,
       email,
       mobile,
     });
+    setSubmitting(false);
     if (!res.ok) {
       setError(res.error ?? 'Failed to update user.');
       return;
@@ -313,7 +323,7 @@ export function EditExternalUserModal({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit">Save Changes</Button>
+            <Button type="submit" disabled={submitting}>{submitting ? 'Saving...' : 'Save Changes'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

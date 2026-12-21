@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { ApiClientError } from '@/lib/api-client';
+import { partnersApi } from '../api/partners-api';
 import {
   INITIAL_PARTNERS,
   INITIAL_PARTNER_AUDIT_LOGS,
@@ -29,6 +31,55 @@ interface PartnersStoreState {
   partners: PartnerRecord[];
   pendingRequests: PendingPartnerRequest[];
   auditLogs: PartnerAuditLog[];
+  isLoading: boolean;
+  hasLoaded: boolean;
+  error: string | null;
+  isUnauthorized: boolean;
+
+  // Live API-backed methods (persist in PostgreSQL)
+  loadPartners: (force?: boolean) => Promise<void>;
+  approvePendingRequestAsync: (
+    requestId: number,
+    cityIds: number[],
+    notes: string,
+  ) => Promise<PartnerMutationResult>;
+  rejectPendingRequestAsync: (requestId: number, reason: string) => Promise<PartnerMutationResult>;
+  directCreatePartnerAsync: (input: {
+    category: PartnerCategory;
+    name: string;
+    email: string;
+    mobile: string;
+    business_name: string;
+    gstin: string;
+    business_address: string;
+    rera_agent_number: string;
+    pan: string;
+    bank_account_name: string;
+    bank_account_number: string;
+    bank_ifsc: string;
+    bank_name: string;
+    city_ids: number[];
+  }) => Promise<PartnerMutationResult>;
+  updatePartnerAsync: (
+    partnerId: number,
+    input: {
+      name: string;
+      email: string;
+      mobile: string;
+      business_name: string;
+      business_address: string;
+    },
+  ) => Promise<PartnerMutationResult>;
+  changeStatusAsync: (
+    partnerId: number,
+    nextStatus: Extract<PartnerStatus, 'active' | 'suspended' | 'deactivated'>,
+  ) => Promise<PartnerMutationResult>;
+  softDeleteAsync: (partnerId: number) => Promise<PartnerMutationResult>;
+  restoreAsync: (partnerId: number) => Promise<PartnerMutationResult>;
+  addCitiesAsync: (partnerId: number, cityIds: number[]) => Promise<PartnerMutationResult>;
+  removeCityAsync: (partnerId: number, cityId: number) => Promise<PartnerMutationResult>;
+  resendInviteAsync: (partnerId: number) => Promise<PartnerMutationResult>;
+  forceLogoutAsync: (partnerId: number) => Promise<PartnerMutationResult>;
 
   approvePendingRequest: (
     requestId: number,
@@ -84,10 +135,156 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
+function getApiError(err: unknown): { message: string; isUnauthorized: boolean } {
+  if (err instanceof ApiClientError) {
+    return {
+      message: err.status === 401 ? 'Please sign in as Super Admin to manage partners.' : err.message,
+      isUnauthorized: err.status === 401,
+    };
+  }
+  return { message: err instanceof Error ? err.message : 'Request failed.', isUnauthorized: false };
+}
+
 export const usePartnersStore = create<PartnersStoreState>((set, get) => ({
   partners: INITIAL_PARTNERS,
   pendingRequests: INITIAL_PENDING_PARTNERS,
   auditLogs: INITIAL_PARTNER_AUDIT_LOGS,
+  isLoading: false,
+  hasLoaded: false,
+  error: null,
+  isUnauthorized: false,
+
+  loadPartners: async (force = false) => {
+    const state = get();
+    if (state.isLoading) return;
+    if (!force && state.hasLoaded && !state.error) return;
+    set({ isLoading: true, error: null, isUnauthorized: false });
+    try {
+      const data = await partnersApi.list();
+      set({
+        partners: data.partners,
+        pendingRequests: data.pending_requests,
+        auditLogs: data.audit_logs,
+        isLoading: false,
+        hasLoaded: true,
+        error: null,
+        isUnauthorized: false,
+      });
+    } catch (err) {
+      const parsed = getApiError(err);
+      set({ isLoading: false, hasLoaded: false, error: parsed.message, isUnauthorized: parsed.isUnauthorized });
+    }
+  },
+
+  approvePendingRequestAsync: async (requestId, cityIds, notes) => {
+    try {
+      const created = await partnersApi.approveRequest(requestId, cityIds, notes);
+      await get().loadPartners(true);
+      return { ok: true, createdId: created.id };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  rejectPendingRequestAsync: async (requestId, reason) => {
+    try {
+      await partnersApi.rejectRequest(requestId, reason);
+      await get().loadPartners(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  directCreatePartnerAsync: async (input) => {
+    try {
+      const created = await partnersApi.directCreate(input);
+      await get().loadPartners(true);
+      return { ok: true, createdId: created.id };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  updatePartnerAsync: async (partnerId, input) => {
+    try {
+      await partnersApi.update(partnerId, input);
+      await get().loadPartners(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  changeStatusAsync: async (partnerId, nextStatus) => {
+    try {
+      await partnersApi.changeStatus(partnerId, nextStatus);
+      await get().loadPartners(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  softDeleteAsync: async (partnerId) => {
+    try {
+      await partnersApi.softDelete(partnerId);
+      await get().loadPartners(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  restoreAsync: async (partnerId) => {
+    try {
+      await partnersApi.restore(partnerId);
+      await get().loadPartners(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  addCitiesAsync: async (partnerId, cityIds) => {
+    try {
+      await partnersApi.addCities(partnerId, cityIds);
+      await get().loadPartners(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  removeCityAsync: async (partnerId, cityId) => {
+    try {
+      await partnersApi.removeCity(partnerId, cityId);
+      await get().loadPartners(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  resendInviteAsync: async (partnerId) => {
+    try {
+      await partnersApi.resendInvite(partnerId);
+      await get().loadPartners(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  forceLogoutAsync: async (partnerId) => {
+    try {
+      const res = await partnersApi.forceLogout(partnerId);
+      await get().loadPartners(true);
+      return { ok: true, sessionsRevoked: res.sessions_revoked };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
 
   approvePendingRequest: (requestId, cityIds, notes) => {
     const { pendingRequests, partners, auditLogs } = get();

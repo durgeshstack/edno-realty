@@ -27,11 +27,9 @@ import {
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { encodeRouteId } from '@/lib/url-id';
-import {
-  PROJECT_BUILDERS_CATALOG,
-  PROJECT_CITIES_CATALOG,
-  formatRelativeTime,
-} from '../data/mock-projects-data';
+import { useBuildersStore } from '@/features/builders/stores/builders-store';
+import { useCitiesStore } from '@/features/cities/stores/cities-store';
+import { formatRelativeTime } from '../data/mock-projects-data';
 import { useProjectsStore } from '../stores/projects-store';
 import type { ArchiveBlockedDetails, ProjectRecord } from '../types';
 import {
@@ -57,16 +55,6 @@ const STATUS_OPTIONS: DropdownOption<string>[] = [
   { value: 'archived', label: 'Archived' },
 ];
 
-const CITY_OPTIONS: DropdownOption<string>[] = [
-  { value: 'all', label: 'All Cities' },
-  ...PROJECT_CITIES_CATALOG.map((c) => ({ value: String(c.id), label: `${c.name} (${c.state_code})` })),
-];
-
-const BUILDER_OPTIONS: DropdownOption<string>[] = [
-  { value: 'all', label: 'All Builders' },
-  ...PROJECT_BUILDERS_CATALOG.map((b) => ({ value: String(b.id), label: b.name })),
-];
-
 interface ProjectsListPageProps {
   roleScope: 'super_admin' | 'city_admin';
   scopedCityId?: number;
@@ -77,8 +65,39 @@ export function ProjectsListPage({
   scopedCityId = 1,
 }: ProjectsListPageProps): React.JSX.Element {
   const projects = useProjectsStore((s) => s.projects);
-  const unpublishProject = useProjectsStore((s) => s.unpublishProject);
-  const archiveProject = useProjectsStore((s) => s.archiveProject);
+  const loadProjects = useProjectsStore((s) => s.loadProjects);
+  const unpublishProjectAsync = useProjectsStore((s) => s.unpublishProjectAsync);
+  const archiveProjectAsync = useProjectsStore((s) => s.archiveProjectAsync);
+  const cities = useCitiesStore((s) => s.cities);
+  const loadCities = useCitiesStore((s) => s.loadCities);
+  const builders = useBuildersStore((s) => s.builders);
+  const loadBuilders = useBuildersStore((s) => s.loadBuilders);
+
+  React.useEffect(() => {
+    void loadProjects(true);
+    void loadCities(true);
+    void loadBuilders(true);
+  }, [loadProjects, loadCities, loadBuilders]);
+
+  const cityOptions = React.useMemo<DropdownOption<string>[]>(() => {
+    const map = new Map<number, string>();
+    for (const c of cities) map.set(c.id, `${c.name} (${c.state.code})`);
+    for (const p of projects) map.set(p.city.id, `${p.city.name} (${p.city.state_code})`);
+    return [
+      { value: 'all', label: 'All Cities' },
+      ...Array.from(map.entries()).map(([id, label]) => ({ value: String(id), label })),
+    ];
+  }, [cities, projects]);
+
+  const builderOptions = React.useMemo<DropdownOption<string>[]>(() => {
+    const map = new Map<number, string>();
+    for (const b of builders) map.set(b.id, b.name);
+    for (const p of projects) map.set(p.builder.id, p.builder.name);
+    return [
+      { value: 'all', label: 'All Builders' },
+      ...Array.from(map.entries()).map(([id, label]) => ({ value: String(id), label })),
+    ];
+  }, [builders, projects]);
 
   const [search, setSearch] = React.useState('');
   const [cityFilter, setCityFilter] = React.useState('all');
@@ -97,10 +116,11 @@ export function ProjectsListPage({
   } | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
 
-  const actor =
+  const _actor =
     roleScope === 'super_admin'
       ? { type: 'super_admin' as const, name: 'Super Admin' }
       : { type: 'city_admin' as const, name: 'Rahul Sharma (City Admin)' };
+  void _actor;
 
   const basePath =
     roleScope === 'super_admin' ? '/super-admin/projects' : '/city-admin/projects';
@@ -346,7 +366,7 @@ export function ProjectsListPage({
           {roleScope === 'super_admin' ? (
             <div className="w-40">
               <StaticDropdown<string>
-                options={CITY_OPTIONS}
+                options={cityOptions}
                 value={cityFilter}
                 onChange={(val) => setCityFilter((val as string) ?? 'all')}
                 placeholder="City"
@@ -355,7 +375,7 @@ export function ProjectsListPage({
           ) : null}
           <div className="w-40">
             <StaticDropdown<string>
-              options={BUILDER_OPTIONS}
+              options={builderOptions}
               value={builderFilter}
               onChange={(val) => setBuilderFilter((val as string) ?? 'all')}
               placeholder="Builder"
@@ -409,8 +429,10 @@ export function ProjectsListPage({
         }}
         onConfirm={(reason) => {
           if (!unpublishTarget) return;
-          const res = unpublishProject(unpublishTarget.id, reason, actor);
-          if (res.ok) showNotice('Project unpublished. Builder notified.');
+          void unpublishProjectAsync(unpublishTarget.id, reason).then((res) => {
+            if (res.ok) showNotice('Project unpublished. Builder notified.');
+            else showNotice(res.error ?? 'Failed to unpublish project.');
+          });
         }}
       />
 
@@ -422,12 +444,15 @@ export function ProjectsListPage({
         }}
         onConfirm={(reason) => {
           if (!archiveTarget) return;
-          const res = archiveProject(archiveTarget.id, reason, actor);
-          if (res.ok) {
-            showNotice('Project archived permanently.');
-          } else if (res.archiveBlocked) {
-            setArchiveBlocked({ name: archiveTarget.name, details: res.archiveBlocked });
-          }
+          void archiveProjectAsync(archiveTarget.id, reason).then((res) => {
+            if (res.ok) {
+              showNotice('Project archived permanently.');
+            } else if (res.archiveBlocked) {
+              setArchiveBlocked({ name: archiveTarget.name, details: res.archiveBlocked });
+            } else {
+              showNotice(res.error ?? 'Failed to archive project.');
+            }
+          });
         }}
       />
 

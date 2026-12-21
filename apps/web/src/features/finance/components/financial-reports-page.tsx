@@ -22,7 +22,9 @@ import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { FINANCE_BUILDERS, FINANCE_PARTNERS, formatINR } from '../data/mock-finance-data';
+import { useBuildersStore } from '@/features/builders/stores/builders-store';
+import { usePartnersStore } from '@/features/partners/stores/partners-store';
+import { formatINR } from '../data/mock-finance-data';
 import {
   computeExpectedPartnerPayableSubledger,
   computeExpectedPartnerReceivableSubledger,
@@ -30,17 +32,6 @@ import {
 } from '../stores/finance-store';
 
 type ReportTab = 'trial_balance' | 'balance_sheet' | 'pnl' | 'party_ledger';
-
-const PARTY_OPTIONS: DropdownOption<string>[] = [
-  ...FINANCE_PARTNERS.map((p) => ({
-    value: `partner:${p.id}`,
-    label: `Partner — ${p.name} (2001)`,
-  })),
-  ...FINANCE_BUILDERS.map((b) => ({
-    value: `builder:${b.id}`,
-    label: `Builder — ${b.name} (1010)`,
-  })),
-];
 
 export function FinancialReportsPage(): React.JSX.Element {
   const accounts = useFinanceStore((s) => s.accounts);
@@ -50,9 +41,45 @@ export function FinancialReportsPage(): React.JSX.Element {
   const quarterlyTrueUps = useFinanceStore((s) => s.quarterlyTrueUps);
   const builderCommissions = useFinanceStore((s) => s.builderCommissions);
   const clawbacks = useFinanceStore((s) => s.clawbacks);
+  const loadFinanceState = useFinanceStore((s) => s.loadFinanceState);
+  const partners = usePartnersStore((s) => s.partners);
+  const loadPartners = usePartnersStore((s) => s.loadPartners);
+  const builders = useBuildersStore((s) => s.builders);
+  const loadBuilders = useBuildersStore((s) => s.loadBuilders);
+
+  React.useEffect(() => {
+    void loadFinanceState(true);
+    void loadPartners(true);
+    void loadBuilders(true);
+  }, [loadFinanceState, loadPartners, loadBuilders]);
+
+  const partyOptions = React.useMemo<DropdownOption<string>[]>(() => {
+    const partnerMap = new Map<number, string>();
+    for (const p of partners) partnerMap.set(p.id, p.name);
+    for (const c of partnerCommissions) partnerMap.set(c.partner_id, c.partner_name);
+    const builderMap = new Map<number, string>();
+    for (const b of builders) builderMap.set(b.id, b.name);
+    for (const bc of builderCommissions) builderMap.set(bc.builder_id, bc.builder_name);
+    return [
+      ...Array.from(partnerMap.entries()).map(([id, name]) => ({
+        value: `partner:${id}`,
+        label: `Partner — ${name} (2001)`,
+      })),
+      ...Array.from(builderMap.entries()).map(([id, name]) => ({
+        value: `builder:${id}`,
+        label: `Builder — ${name} (1010)`,
+      })),
+    ];
+  }, [partners, builders, partnerCommissions, builderCommissions]);
 
   const [tab, setTab] = React.useState<ReportTab>('trial_balance');
-  const [partySelection, setPartySelection] = React.useState('partner:10');
+  const [partySelection, setPartySelection] = React.useState('');
+
+  React.useEffect(() => {
+    if (!partySelection && partyOptions.length > 0) {
+      setPartySelection(partyOptions[0]!.value);
+    }
+  }, [partySelection, partyOptions]);
   const [notice, setNotice] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -328,9 +355,10 @@ export function FinancialReportsPage(): React.JSX.Element {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="w-72">
               <StaticDropdown<string>
-                options={PARTY_OPTIONS}
+                options={partyOptions}
                 value={partySelection}
-                onChange={(v) => setPartySelection((v as string) ?? 'partner:10')}
+                onChange={(v) => setPartySelection((v as string) ?? '')}
+                placeholder="Select partner or builder..."
               />
             </div>
             <p className="text-xs font-semibold text-foreground">
