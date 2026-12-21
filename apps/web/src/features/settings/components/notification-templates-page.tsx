@@ -22,6 +22,7 @@ const CHANNEL_OPTIONS: DropdownOption<string>[] = [
 
 export function NotificationTemplatesPage(): React.JSX.Element {
   const templates = useSettingsStore((s) => s.templates);
+  const isLoading = useSettingsStore((s) => s.isLoading);
   const loadSettings = useSettingsStore((s) => s.loadSettings);
   const [search, setSearch] = React.useState('');
   const [channel, setChannel] = React.useState('all');
@@ -140,6 +141,7 @@ export function NotificationTemplatesPage(): React.JSX.Element {
         columns={columns}
         data={filtered}
         rowKey={(r) => String(r.id)}
+        isLoading={isLoading && templates.length === 0}
         emptyTitle="No templates available"
       />
     </PageContainer>

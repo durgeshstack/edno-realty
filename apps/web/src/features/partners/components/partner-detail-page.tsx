@@ -18,6 +18,7 @@ import {
   Shield,
   Trash2,
 } from 'lucide-react';
+import { LoadingState } from '@/components/common/states';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -39,6 +40,7 @@ interface PartnerDetailPageProps {
 export function PartnerDetailPage({ partnerId }: PartnerDetailPageProps): React.JSX.Element {
   const partners = usePartnersStore((s) => s.partners);
   const auditLogs = usePartnersStore((s) => s.auditLogs);
+  const isLoading = usePartnersStore((s) => s.isLoading);
   const loadPartners = usePartnersStore((s) => s.loadPartners);
   const updatePartnerAsync = usePartnersStore((s) => s.updatePartnerAsync);
   const changeStatusAsync = usePartnersStore((s) => s.changeStatusAsync);
@@ -74,6 +76,14 @@ export function PartnerDetailPage({ partnerId }: PartnerDetailPageProps): React.
     setFeedback({ type, text });
     setTimeout(() => setFeedback(null), 4000);
   };
+
+  if (!partner && isLoading) {
+    return (
+      <PageContainer>
+        <LoadingState label="Loading partner profile..." />
+      </PageContainer>
+    );
+  }
 
   if (!partner) {
     return (

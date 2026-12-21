@@ -38,6 +38,7 @@ function BuilderCommStatusBadge({ status }: { status: BuilderCommissionStatus })
 export function BuilderCommissionsPage(): React.JSX.Element {
   const builderCommissions = useFinanceStore((s) => s.builderCommissions);
   const settings = useFinanceStore((s) => s.settings);
+  const isLoading = useFinanceStore((s) => s.isLoading);
   const loadFinanceState = useFinanceStore((s) => s.loadFinanceState);
   const receiveBuilderCommissionAsync = useFinanceStore((s) => s.receiveBuilderCommissionAsync);
   const reverseBuilderCommissionAsync = useFinanceStore((s) => s.reverseBuilderCommissionAsync);
@@ -180,6 +181,7 @@ export function BuilderCommissionsPage(): React.JSX.Element {
         columns={columns}
         data={builderCommissions}
         rowKey={(r) => String(r.id)}
+        isLoading={isLoading && builderCommissions.length === 0}
         emptyTitle="No builder commissions"
       />
 

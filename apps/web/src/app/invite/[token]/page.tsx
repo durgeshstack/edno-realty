@@ -17,5 +17,5 @@ export default async function PublicInvitePage({
   const { role } = await searchParams;
   const normalizedRole =
     role === 'accountant' || role === 'marketing' ? role : 'city_admin';
-  return <PublicInviteFlow token={token} role={normalizedRole} />;
+  return <PublicInviteFlow token={token} role={normalizedRole} accountType="user" />;
 }

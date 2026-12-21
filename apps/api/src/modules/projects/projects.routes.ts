@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { db, withTransaction } from '../../core/database/index.js';
+import { emailService, emailTemplates } from '../../core/email/index.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../core/errors/index.js';
 import { logger } from '../../core/logger/index.js';
 import { cacheInvalidatePattern } from '../../core/redis/index.js';
@@ -318,7 +319,24 @@ export async function projectsRoutes(app: FastifyInstance): Promise<void> {
 
     await invalidateDashboard();
     const payload = await listProjectsPayload();
-    return sendSuccess(reply, payload.projects.find((p) => p.id === id), 'Project approved');
+    const approvedProject = payload.projects.find((p) => p.id === id);
+    if (approvedProject?.builder.id) {
+      const b = await db('builders').where({ id: approvedProject.builder.id }).select('name', 'login_email', 'contact_email').first();
+      const to = b?.login_email || b?.contact_email;
+      if (to) {
+        await emailService.queueEmailSafe({
+          to: String(to),
+          ...emailTemplates.projectStatusUpdate({
+            builderName: String(b?.name ?? approvedProject.builder.name),
+            projectName: approvedProject.name,
+            projectCode: approvedProject.project_code,
+            status: 'approved',
+          }),
+          metadata: { projectId: id, action: 'approved' },
+        });
+      }
+    }
+    return sendSuccess(reply, approvedProject, 'Project approved');
   });
 
   app.post('/:id/reject', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
@@ -364,7 +382,25 @@ export async function projectsRoutes(app: FastifyInstance): Promise<void> {
 
     await invalidateDashboard();
     const payload = await listProjectsPayload();
-    return sendSuccess(reply, payload.projects.find((p) => p.id === id), 'Project rejected');
+    const rejectedProject = payload.projects.find((p) => p.id === id);
+    if (rejectedProject?.builder.id) {
+      const b = await db('builders').where({ id: rejectedProject.builder.id }).select('name', 'login_email', 'contact_email').first();
+      const to = b?.login_email || b?.contact_email;
+      if (to) {
+        await emailService.queueEmailSafe({
+          to: String(to),
+          ...emailTemplates.projectStatusUpdate({
+            builderName: String(b?.name ?? rejectedProject.builder.name),
+            projectName: rejectedProject.name,
+            projectCode: rejectedProject.project_code,
+            status: 'rejected',
+            reason,
+          }),
+          metadata: { projectId: id, action: 'rejected' },
+        });
+      }
+    }
+    return sendSuccess(reply, rejectedProject, 'Project rejected');
   });
 
   app.post('/:id/unpublish', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
@@ -410,7 +446,25 @@ export async function projectsRoutes(app: FastifyInstance): Promise<void> {
 
     await invalidateDashboard();
     const payload = await listProjectsPayload();
-    return sendSuccess(reply, payload.projects.find((p) => p.id === id), 'Project unpublished');
+    const unpublishedProject = payload.projects.find((p) => p.id === id);
+    if (unpublishedProject?.builder.id) {
+      const b = await db('builders').where({ id: unpublishedProject.builder.id }).select('name', 'login_email', 'contact_email').first();
+      const to = b?.login_email || b?.contact_email;
+      if (to) {
+        await emailService.queueEmailSafe({
+          to: String(to),
+          ...emailTemplates.projectStatusUpdate({
+            builderName: String(b?.name ?? unpublishedProject.builder.name),
+            projectName: unpublishedProject.name,
+            projectCode: unpublishedProject.project_code,
+            status: 'unpublished',
+            reason,
+          }),
+          metadata: { projectId: id, action: 'unpublished' },
+        });
+      }
+    }
+    return sendSuccess(reply, unpublishedProject, 'Project unpublished');
   });
 
   app.post('/:id/archive', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {

@@ -71,6 +71,7 @@ export function BookingsListPage({
   scopedCityId = 1,
 }: BookingsListPageProps): React.JSX.Element {
   const bookings = useBookingsStore((s) => s.bookings);
+  const isLoading = useBookingsStore((s) => s.isLoading);
   const loadBookings = useBookingsStore((s) => s.loadBookings);
   const editBookingAsync = useBookingsStore((s) => s.editBookingAsync);
   const crmVerifyAsync = useBookingsStore((s) => s.crmVerifyAsync);
@@ -497,6 +498,7 @@ export function BookingsListPage({
         columns={columns}
         data={filtered}
         rowKey={(row) => String(row.id)}
+        isLoading={isLoading && bookings.length === 0}
         sortBy={sortBy}
         sortOrder={sortOrder}
         onSortChange={handleSort}

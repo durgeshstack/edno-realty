@@ -24,6 +24,7 @@ const CATEGORY_OPTIONS: DropdownOption<string>[] = [
 
 export function SettingsHistoryPage(): React.JSX.Element {
   const history = useSettingsStore((s) => s.history);
+  const isLoading = useSettingsStore((s) => s.isLoading);
   const loadSettings = useSettingsStore((s) => s.loadSettings);
   const [search, setSearch] = React.useState('');
   const [category, setCategory] = React.useState('all');
@@ -120,6 +121,7 @@ export function SettingsHistoryPage(): React.JSX.Element {
         columns={columns}
         data={filtered}
         rowKey={(r) => String(r.id)}
+        isLoading={isLoading && history.length === 0}
         emptyTitle="No changes recorded yet"
       />
     </PageContainer>

@@ -2,7 +2,7 @@ import { EMAIL_JOB_TYPE, emailService } from '../core/email/index.js';
 import { registerJobProcessor } from '../core/queue/index.js';
 
 interface EmailJobPayload extends Record<string, unknown> {
-  logId?: string;
+  logId?: number | string;
   to: string;
   subject: string;
   html: string;

@@ -13,6 +13,7 @@ import {
   MapPin,
   XCircle,
 } from 'lucide-react';
+import { LoadingState } from '@/components/common/states';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -32,6 +33,7 @@ interface PartnerReviewPageProps {
 export function PartnerReviewPage({ requestId }: PartnerReviewPageProps): React.JSX.Element {
   const router = useRouter();
   const pendingRequests = usePartnersStore((s) => s.pendingRequests);
+  const isLoading = usePartnersStore((s) => s.isLoading);
   const loadPartners = usePartnersStore((s) => s.loadPartners);
   const approvePendingRequestAsync = usePartnersStore((s) => s.approvePendingRequestAsync);
   const rejectPendingRequestAsync = usePartnersStore((s) => s.rejectPendingRequestAsync);
@@ -62,6 +64,14 @@ export function PartnerReviewPage({ requestId }: PartnerReviewPageProps): React.
       setNotes(req.internal_notes);
     }
   }, [req]);
+
+  if (!req && isLoading) {
+    return (
+      <PageContainer>
+        <LoadingState label="Loading registration request..." />
+      </PageContainer>
+    );
+  }
 
   if (!req) {
     return (

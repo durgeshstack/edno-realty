@@ -37,6 +37,7 @@ export function ProjectsPendingQueuePage({
   scopedCityId = 1,
 }: ProjectsPendingQueuePageProps): React.JSX.Element {
   const projects = useProjectsStore((s) => s.projects);
+  const isLoading = useProjectsStore((s) => s.isLoading);
   const loadProjects = useProjectsStore((s) => s.loadProjects);
   const cities = useCitiesStore((s) => s.cities);
   const loadCities = useCitiesStore((s) => s.loadCities);
@@ -262,7 +263,14 @@ export function ProjectsPendingQueuePage({
         </div>
       </Card>
 
-      {filtered.length === 0 ? (
+      {isLoading && projects.length === 0 ? (
+        <DataTable
+          columns={columns}
+          data={[]}
+          rowKey={(row) => String(row.id)}
+          isLoading
+        />
+      ) : filtered.length === 0 ? (
         <Card className="flex flex-col items-center justify-center gap-3 p-12 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
             <CheckCircle2 className="h-6 w-6" />

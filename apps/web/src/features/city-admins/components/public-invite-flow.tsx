@@ -9,44 +9,108 @@ import {
   CheckCircle2,
   Copy,
   Download,
+  Loader2,
   QrCode,
   ShieldCheck,
 } from 'lucide-react';
+import type { ApiSuccessResponse } from '@real-estate/shared';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { apiClient, ApiClientError } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { generateMockBackupCodes, validatePasswordPolicy } from '../data/mock-city-admins-data';
 
 type InviteStep = 'landing' | 'password' | 'twofa' | 'backup_codes' | 'complete';
+type InviteAccountType = 'user' | 'builder' | 'partner';
+
+interface VerifyInviteResponse {
+  valid: boolean;
+  account_type: InviteAccountType;
+  role: string;
+  name: string;
+  email: string;
+  twofa_required: boolean;
+  expires_at: string | null;
+}
 
 const DEMO_SECRET = 'JBSWY3DPEHPK3PXP';
 
 interface PublicInviteFlowProps {
   token: string;
   role?: 'city_admin' | 'accountant' | 'marketing';
+  accountType?: InviteAccountType;
 }
 
-export function PublicInviteFlow({ token, role }: PublicInviteFlowProps) {
-  const isExpiredOrInvalid =
+export function PublicInviteFlow({
+  token,
+  role,
+  accountType = 'user',
+}: PublicInviteFlowProps) {
+  const staticInvalid =
     !token || token === 'expired' || token === 'invalid' || token.endsWith('-used');
 
-  const resolvedRole =
+  const [verifying, setVerifying] = React.useState(!staticInvalid);
+  const [verifyError, setVerifyError] = React.useState<string | null>(
+    staticInvalid
+      ? 'This invite link has expired or has already been used. Contact your Super Admin to resend the invite.'
+      : null,
+  );
+  const [inviteInfo, setInviteInfo] = React.useState<VerifyInviteResponse | null>(null);
+  const [submitting, setSubmitting] = React.useState(false);
+  const [submitError, setSubmitError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (staticInvalid) return;
+    let cancelled = false;
+    setVerifying(true);
+    setVerifyError(null);
+    apiClient
+      .get<ApiSuccessResponse<VerifyInviteResponse>>(
+        `/invites/verify?token=${encodeURIComponent(token)}&type=${encodeURIComponent(accountType)}`,
+      )
+      .then((res) => {
+        if (!cancelled) {
+          setInviteInfo(res.data);
+          setVerifying(false);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          const msg =
+            err instanceof ApiClientError
+              ? err.message
+              : 'This invite link is invalid or has expired.';
+          setVerifyError(msg);
+          setVerifying(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, accountType, staticInvalid]);
+
+  const fallbackRole =
     role ??
     (token.includes('marketing')
       ? 'marketing'
       : token.includes('accountant')
         ? 'accountant'
         : 'city_admin');
-  const twofaRequired = resolvedRole !== 'marketing';
+  const resolvedRole = inviteInfo?.role ?? fallbackRole;
+  const twofaRequired = inviteInfo ? inviteInfo.twofa_required : fallbackRole !== 'marketing';
   const roleLabel =
-    resolvedRole === 'marketing'
-      ? 'Marketing'
-      : resolvedRole === 'accountant'
-        ? 'Accountant'
-        : 'City Admin';
+    resolvedRole === 'builder'
+      ? 'Builder'
+      : resolvedRole === 'partner'
+        ? 'Partner'
+        : resolvedRole === 'marketing'
+          ? 'Marketing'
+          : resolvedRole === 'accountant'
+            ? 'Accountant'
+            : 'City Admin';
 
   const [step, setStep] = React.useState<InviteStep>('landing');
   const [password, setPassword] = React.useState('');
@@ -61,7 +125,41 @@ export function PublicInviteFlow({ token, role }: PublicInviteFlowProps) {
 
   const policy = validatePasswordPolicy(password);
 
-  if (isExpiredOrInvalid) {
+  const finalizeAccountSetup = async (twofaEnabled: boolean) => {
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      await apiClient.post<ApiSuccessResponse<{ status: string }>>('/invites/complete', {
+        token,
+        account_type: accountType,
+        password,
+        twofa_enabled: twofaEnabled,
+      });
+      setSkippedTwofa(!twofaEnabled);
+      setStep('complete');
+    } catch (err) {
+      setSubmitError(
+        err instanceof ApiClientError
+          ? err.message
+          : 'Failed to activate account. Please try again.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (verifying) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background p-4">
+        <Card className="w-full max-w-md p-8 text-center">
+          <Loader2 className="mx-auto mb-3 h-8 w-8 animate-spin text-primary" />
+          <p className="text-sm text-muted-foreground">Verifying your invite link…</p>
+        </Card>
+      </div>
+    );
+  }
+
+  if (verifyError) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background p-4">
         <Card className="w-full max-w-md p-6 text-center">
@@ -71,10 +169,7 @@ export function PublicInviteFlow({ token, role }: PublicInviteFlowProps) {
           <h1 className="text-xl font-semibold tracking-tight text-foreground">
             Invite Link Expired
           </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            This invite link has expired or has already been used. Contact your Super Admin to
-            resend the invite.
-          </p>
+          <p className="mt-2 text-sm text-muted-foreground">{verifyError}</p>
           <Button asChild variant="outline" className="mt-6 w-full">
             <Link href="/login">Go to Login</Link>
           </Button>
@@ -284,20 +379,22 @@ export function PublicInviteFlow({ token, role }: PublicInviteFlowProps) {
                   <p className="text-xs font-medium text-destructive">{otpError}</p>
                 ) : null}
 
+                {submitError ? (
+                  <p className="text-xs font-medium text-destructive">{submitError}</p>
+                ) : null}
+
                 <div className={cn('grid gap-2', !twofaRequired && 'grid-cols-2')}>
-                  <Button type="submit" className="w-full">
+                  <Button type="submit" className="w-full" disabled={submitting}>
                     {twofaRequired ? 'Verify & Continue' : 'Set up 2FA'}
                   </Button>
                   {!twofaRequired ? (
                     <Button
                       type="button"
                       variant="outline"
-                      onClick={() => {
-                        setSkippedTwofa(true);
-                        setStep('complete');
-                      }}
+                      disabled={submitting}
+                      onClick={() => void finalizeAccountSetup(false)}
                     >
-                      Skip for now
+                      {submitting ? 'Activating…' : 'Skip for now'}
                     </Button>
                   ) : null}
                 </div>
@@ -354,13 +451,17 @@ export function PublicInviteFlow({ token, role }: PublicInviteFlowProps) {
                 </Label>
               </div>
 
+              {submitError ? (
+                <p className="text-xs font-medium text-destructive">{submitError}</p>
+              ) : null}
+
               <Button
                 type="button"
                 className="w-full"
-                disabled={!codesSaved}
-                onClick={() => setStep('complete')}
+                disabled={!codesSaved || submitting}
+                onClick={() => void finalizeAccountSetup(true)}
               >
-                Complete Setup
+                {submitting ? 'Activating Account…' : 'Complete Setup'}
               </Button>
             </CardContent>
           </>

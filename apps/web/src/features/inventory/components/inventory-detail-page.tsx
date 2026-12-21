@@ -11,6 +11,7 @@ import {
   Layers,
   XCircle,
 } from 'lucide-react';
+import { LoadingState } from '@/components/common/states';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -37,6 +38,7 @@ export function InventoryDetailPage({
 }: InventoryDetailPageProps): React.JSX.Element {
   const requests = useInventoryStore((s) => s.requests);
   const units = useInventoryStore((s) => s.units);
+  const isLoading = useInventoryStore((s) => s.isLoading);
   const loadInventory = useInventoryStore((s) => s.loadInventory);
   const verifySingleAsync = useInventoryStore((s) => s.verifySingleAsync);
   const rejectSingleAsync = useInventoryStore((s) => s.rejectSingleAsync);
@@ -71,6 +73,14 @@ export function InventoryDetailPage({
     roleScope === 'city_admin'
       ? '/city-admin/inventory/verification'
       : '/super-admin/inventory/pending';
+
+  if (!req && isLoading) {
+    return (
+      <PageContainer>
+        <LoadingState label="Loading inventory request..." />
+      </PageContainer>
+    );
+  }
 
   if (!req) {
     return (

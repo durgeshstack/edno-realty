@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { z } from 'zod';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { db, withTransaction } from '../../core/database/index.js';
+import { emailService, emailTemplates, getAppBaseUrl } from '../../core/email/index.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../core/errors/index.js';
 import { logger } from '../../core/logger/index.js';
 import { cacheInvalidatePattern } from '../../core/redis/index.js';
@@ -231,7 +232,7 @@ export async function buildersRoutes(app: FastifyInstance): Promise<void> {
     const actorId = getActorId(request);
     const loginEmail = input.login_email.toLowerCase();
 
-    const createdId = await withTransaction(async (trx) => {
+    const created = await withTransaction(async (trx) => {
       const dup = await trx('builders')
         .whereRaw('LOWER(login_email) = ?', [loginEmail])
         .whereNull('deleted_at')
@@ -242,6 +243,7 @@ export async function buildersRoutes(app: FastifyInstance): Promise<void> {
       const nextNum = Number(maxRow?.max_id ?? 0) + 1;
       const builderCode = `BLD${String(nextNum).padStart(4, '0')}`;
       const passwordHash = await hashPassword(crypto.randomBytes(24).toString('hex'));
+      const inviteToken = crypto.randomBytes(24).toString('hex');
       const now = new Date();
       const expiresAt = new Date(now.getTime() + input.invite_expiry_hours * 3600 * 1000);
 
@@ -264,7 +266,7 @@ export async function buildersRoutes(app: FastifyInstance): Promise<void> {
           invite_sent_at: now,
           invite_expires_at: expiresAt,
           invite_resends: 0,
-          invite_token: crypto.randomBytes(24).toString('hex'),
+          invite_token: inviteToken,
         })
         .returning<{ id: number }[]>('id');
 
@@ -294,12 +296,26 @@ export async function buildersRoutes(app: FastifyInstance): Promise<void> {
         user_agent: request.headers['user-agent'] ?? null,
       });
 
-      return builderId;
+      return { builderId, builderCode, inviteToken };
+    });
+
+    const appUrl = getAppBaseUrl();
+    await emailService.queueEmailSafe({
+      to: loginEmail,
+      ...emailTemplates.builderInvite({
+        name: input.authorized_contact || input.name,
+        builderCode: created.builderCode,
+        loginEmail,
+        inviteUrl: `${appUrl}/builder-invite/${created.inviteToken}`,
+        loginUrl: `${appUrl}/login`,
+        expiresHours: input.invite_expiry_hours,
+      }),
+      metadata: { builderId: created.builderId, builderCode: created.builderCode },
     });
 
     await invalidateDashboard();
     const payload = await listBuildersPayload();
-    return sendCreated(reply, payload.builders.find((b) => b.id === createdId), 'Builder created');
+    return sendCreated(reply, payload.builders.find((b) => b.id === created.builderId), 'Builder created');
   });
 
   app.patch('/:id', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
@@ -521,16 +537,17 @@ export async function buildersRoutes(app: FastifyInstance): Promise<void> {
     const { id } = parseOrThrow(builderIdParamSchema, request.params);
     const actorId = getActorId(request);
 
-    await withTransaction(async (trx) => {
+    const resent = await withTransaction(async (trx) => {
       const target = await trx('builders').where({ id }).whereNull('deleted_at').first();
       if (!target) throw new NotFoundError('Builder not found');
       const now = new Date();
       const expiresAt = new Date(now.getTime() + 48 * 3600 * 1000);
+      const inviteToken = crypto.randomBytes(24).toString('hex');
       await trx('builders').where({ id }).update({
         invite_sent_at: now,
         invite_expires_at: expiresAt,
         invite_resends: Number(target.invite_resends ?? 0) + 1,
-        invite_token: crypto.randomBytes(24).toString('hex'),
+        invite_token: inviteToken,
         updated_at: trx.fn.now(),
       });
       await trx('audit_logs').insert({
@@ -544,6 +561,27 @@ export async function buildersRoutes(app: FastifyInstance): Promise<void> {
         ip_address: request.ip,
         user_agent: request.headers['user-agent'] ?? null,
       });
+      return {
+        name: String(target.authorized_contact || target.name),
+        builderCode: String(target.builder_code),
+        loginEmail: String(target.login_email),
+        inviteToken,
+      };
+    });
+
+    const appUrl = getAppBaseUrl();
+    await emailService.queueEmailSafe({
+      to: resent.loginEmail,
+      ...emailTemplates.builderInvite({
+        name: resent.name,
+        builderCode: resent.builderCode,
+        loginEmail: resent.loginEmail,
+        inviteUrl: `${appUrl}/builder-invite/${resent.inviteToken}`,
+        loginUrl: `${appUrl}/login`,
+        expiresHours: 48,
+        isResend: true,
+      }),
+      metadata: { builderId: id, builderCode: resent.builderCode, isResend: true },
     });
 
     const payload = await listBuildersPayload();

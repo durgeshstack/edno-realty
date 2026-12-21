@@ -64,6 +64,7 @@ export function CampaignBonusesPage({
 }: CampaignBonusesPageProps): React.JSX.Element {
   const campaigns = useCommissionRulesStore((s) => s.campaigns);
   const rules = useCommissionRulesStore((s) => s.rules);
+  const isLoading = useCommissionRulesStore((s) => s.isLoading);
   const loadCommissionRules = useCommissionRulesStore((s) => s.loadCommissionRules);
   const createCampaignAsync = useCommissionRulesStore((s) => s.createCampaignAsync);
   const updateCampaignAsync = useCommissionRulesStore((s) => s.updateCampaignAsync);
@@ -361,6 +362,7 @@ export function CampaignBonusesPage({
         columns={columns}
         data={filtered}
         rowKey={(row) => String(row.id)}
+        isLoading={isLoading && campaigns.length === 0}
         emptyTitle="No active campaigns"
         emptyDescription="Create a time-bound campaign bonus to incentivize partners."
       />

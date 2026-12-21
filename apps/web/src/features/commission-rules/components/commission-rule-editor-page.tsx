@@ -12,6 +12,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { DropdownOption } from '@real-estate/shared';
+import { LoadingState } from '@/components/common/states';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
@@ -58,6 +59,7 @@ export function CommissionRuleEditorPage({
   const router = useRouter();
   const rules = useCommissionRulesStore((s) => s.rules);
   const settings = useCommissionRulesStore((s) => s.settings);
+  const isLoading = useCommissionRulesStore((s) => s.isLoading);
   const loadCommissionRules = useCommissionRulesStore((s) => s.loadCommissionRules);
   const createRuleAsync = useCommissionRulesStore((s) => s.createRuleAsync);
   const updateRuleAsync = useCommissionRulesStore((s) => s.updateRuleAsync);
@@ -140,6 +142,14 @@ export function CommissionRuleEditorPage({
     () => validateSlabs(slabs.map((s, i) => ({ ...s, id: s.id ?? i }))),
     [slabs],
   );
+
+  if (isEdit && !existing && isLoading) {
+    return (
+      <PageContainer>
+        <LoadingState label="Loading commission rule..." />
+      </PageContainer>
+    );
+  }
 
   if (isEdit && !existing) {
     return (

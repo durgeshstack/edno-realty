@@ -21,6 +21,7 @@ export function UserTrailPage({
   encodedUserId: string;
 }): React.JSX.Element {
   const auditLogs = useAuditStore((s) => s.auditLogs);
+  const isLoading = useAuditStore((s) => s.isLoading);
   const loadAudit = useAuditStore((s) => s.loadAudit);
   const [page, setPage] = React.useState(1);
   const [selected, setSelected] = React.useState<AuditLogItem | null>(null);
@@ -101,6 +102,7 @@ export function UserTrailPage({
         columns={columns}
         data={paged}
         rowKey={(r) => String(r.id)}
+        isLoading={isLoading && auditLogs.length === 0}
         pagination={{ page, totalPages, total: entries.length, onPageChange: setPage }}
         emptyTitle="No actions found for this user"
       />

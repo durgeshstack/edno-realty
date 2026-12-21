@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiClient } from '@/lib/api-client';
 import { useCitiesStore } from '@/features/cities/stores/cities-store';
 import { validatePasswordPolicy } from '../../data/mock-city-admins-data';
 import { mergeAvailableCities, useCityAdminsStore } from '../../stores/city-admins-store';
@@ -116,13 +117,29 @@ describe('City Admin Creation & Impersonation (RESPONSIBILITY-05)', () => {
     expect(screen.getByRole('button', { name: /impersonate/i })).toBeInTheDocument();
   });
 
-  it('walks through public invite flow and handles expired token', () => {
+  it('walks through public invite flow and handles expired token', async () => {
+    vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
+      success: true,
+      message: 'ok',
+      data: {
+        valid: true,
+        account_type: 'user',
+        role: 'city_admin',
+        name: 'Rahul Sharma',
+        email: 'rahul@test.local',
+        twofa_required: true,
+        expires_at: null,
+      },
+    });
+
     const { unmount } = render(<PublicInviteFlow token="expired" />);
     expect(screen.getByText(/invite link expired/i)).toBeInTheDocument();
     unmount();
 
     render(<PublicInviteFlow token="demo-invite-token" />);
-    expect(screen.getByText(/welcome to edno realty/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText(/welcome to edno realty/i)).toBeInTheDocument();
+    });
     fireEvent.click(screen.getByRole('button', { name: /continue/i }));
     expect(screen.getByText(/step 1 of 3: set password/i)).toBeInTheDocument();
   });

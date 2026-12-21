@@ -14,12 +14,13 @@ import {
   ShieldCheck,
   User,
 } from 'lucide-react';
+import type { ApiSuccessResponse } from '@real-estate/shared';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { apiClient, ApiClientError } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
-import { useCitiesStore } from '@/features/cities/stores/cities-store';
 import { PARTNER_CITIES_CATALOG, isValidIFSC, isValidPAN } from '../data/mock-partners-data';
 import type { PartnerCategory } from '../types';
 
@@ -33,27 +34,34 @@ const STEPS = [
 ];
 
 export function PartnerRegisterWizard(): React.JSX.Element {
-  const storeCities = useCitiesStore((s) => s.cities);
-  const loadCities = useCitiesStore((s) => s.loadCities);
+  const [publicCities, setPublicCities] = React.useState<
+    Array<{ id: number; name: string; state_code: string }>
+  >([]);
 
   React.useEffect(() => {
-    void loadCities(true);
-  }, [loadCities]);
+    apiClient
+      .get<ApiSuccessResponse<{ cities: Array<{ id: number; name: string; state_code: string }> }>>(
+        '/public/cities',
+      )
+      .then((res) => setPublicCities(res.data.cities))
+      .catch(() => {
+        // Fallback to catalog if offline.
+      });
+  }, []);
 
   const availableCities = React.useMemo(() => {
     const byId = new Map<number, { id: number; name: string; state_code: string }>();
     for (const c of PARTNER_CITIES_CATALOG) byId.set(c.id, c);
-    for (const c of storeCities) {
-      if (c.status === 'active') {
-        byId.set(c.id, { id: c.id, name: c.name, state_code: c.state.code });
-      }
-    }
+    for (const c of publicCities) byId.set(c.id, c);
     return Array.from(byId.values());
-  }, [storeCities]);
+  }, [publicCities]);
 
   const [step, setStep] = React.useState(1);
   const [submittedRef, setSubmittedRef] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [sendingOtp, setSendingOtp] = React.useState(false);
+  const [verifyingOtp, setVerifyingOtp] = React.useState(false);
+  const [submitting, setSubmitting] = React.useState(false);
 
   // Step 1
   const [category, setCategory] = React.useState<PartnerCategory>('professional');
@@ -101,13 +109,44 @@ export function PartnerRegisterWizard(): React.JSX.Element {
     setCityIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }
 
-  function handleVerifyOtp(): void {
+  async function sendEmailOtp(): Promise<boolean> {
+    setSendingOtp(true);
+    setError(null);
+    try {
+      await apiClient.post('/public/partner-registration/send-otp', {
+        email: email.trim(),
+        name: name.trim(),
+      });
+      setResendCooldown(30);
+      return true;
+    } catch (err) {
+      setError(
+        err instanceof ApiClientError ? err.message : 'Failed to send OTP email. Please try again.',
+      );
+      return false;
+    } finally {
+      setSendingOtp(false);
+    }
+  }
+
+  async function handleVerifyOtp(): Promise<void> {
     setError(null);
     if (otp.trim().length !== 6) {
-      setError('Enter the 6-digit OTP sent to your email (demo: 123456).');
+      setError('Enter the 6-digit OTP sent to your email.');
       return;
     }
-    setOtpVerified(true);
+    setVerifyingOtp(true);
+    try {
+      await apiClient.post('/public/partner-registration/verify-otp', {
+        email: email.trim(),
+        otp: otp.trim(),
+      });
+      setOtpVerified(true);
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Invalid or expired OTP.');
+    } finally {
+      setVerifyingOtp(false);
+    }
   }
 
   function validateStep(): boolean {
@@ -167,13 +206,59 @@ export function PartnerRegisterWizard(): React.JSX.Element {
     return true;
   }
 
-  function handleNext(): void {
+  async function handleNext(): Promise<void> {
     if (!validateStep()) return;
+    if (step === 1) {
+      const ok = await sendEmailOtp();
+      if (ok) setStep(2);
+      return;
+    }
     if (step < 6) {
       setStep((prev) => prev + 1);
-    } else {
-      const refNum = String(Math.floor(1000 + Math.random() * 9000));
-      setSubmittedRef(`REQ-2026-${refNum}`);
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      const kycDocuments = [
+        { key: 'pan', label: 'PAN Card', file_name: panFile, uploaded: Boolean(panFile) },
+        { key: 'aadhaar', label: 'Aadhaar / ID Proof', file_name: aadhaarFile, uploaded: Boolean(aadhaarFile) },
+        ...(businessProofFile
+          ? [{ key: 'business_proof', label: 'Business Proof', file_name: businessProofFile, uploaded: true }]
+          : []),
+        ...(reraFile
+          ? [{ key: 'rera_cert', label: 'RERA Certificate', file_name: reraFile, uploaded: true }]
+          : []),
+      ];
+      const res = await apiClient.post<ApiSuccessResponse<{ id: number; reference_code: string }>>(
+        '/public/partner-registration/submit',
+        {
+          category,
+          name: name.trim(),
+          email: email.trim(),
+          mobile: mobile.trim(),
+          business_name: businessName.trim(),
+          gstin: gstin.trim(),
+          business_address: businessAddress.trim(),
+          rera_agent_number: reraAgentNumber.trim(),
+          pan: pan.trim().toUpperCase(),
+          kyc_documents: kycDocuments,
+          bank_account_name: accountName.trim(),
+          bank_account_number: accountNumber.trim(),
+          bank_ifsc: ifsc.trim().toUpperCase(),
+          bank_name: bankName.trim(),
+          city_ids: cityIds,
+        },
+      );
+      setSubmittedRef(res.data.reference_code);
+    } catch (err) {
+      setError(
+        err instanceof ApiClientError
+          ? err.message
+          : 'Failed to submit registration. Please try again.',
+      );
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -350,7 +435,7 @@ export function PartnerRegisterWizard(): React.JSX.Element {
           <div className="space-y-4">
             <h2 className="text-base font-semibold text-foreground">Step 2: Email Verification (OTP)</h2>
             <p className="text-sm text-muted-foreground">
-              We sent a 6-digit verification code to <strong>{email}</strong>. (Demo: enter any 6 digits, e.g. <code>123456</code>.)
+              We sent a 6-digit verification code to <strong>{email}</strong>.
             </p>
             <div className="flex flex-wrap items-end gap-3">
               <div className="w-48 space-y-1.5">
@@ -365,8 +450,8 @@ export function PartnerRegisterWizard(): React.JSX.Element {
                 />
               </div>
               {!otpVerified ? (
-                <Button type="button" onClick={handleVerifyOtp}>
-                  Verify OTP
+                <Button type="button" disabled={verifyingOtp} onClick={() => void handleVerifyOtp()}>
+                  {verifyingOtp ? 'Verifying...' : 'Verify OTP'}
                 </Button>
               ) : (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
@@ -378,10 +463,14 @@ export function PartnerRegisterWizard(): React.JSX.Element {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  disabled={resendCooldown > 0}
-                  onClick={() => setResendCooldown(30)}
+                  disabled={resendCooldown > 0 || sendingOtp}
+                  onClick={() => void sendEmailOtp()}
                 >
-                  {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend OTP'}
+                  {sendingOtp
+                    ? 'Sending...'
+                    : resendCooldown > 0
+                      ? `Resend in ${resendCooldown}s`
+                      : 'Resend OTP'}
                 </Button>
               ) : null}
             </div>
@@ -596,9 +685,19 @@ export function PartnerRegisterWizard(): React.JSX.Element {
             <ArrowLeft className="mr-1.5 h-4 w-4" />
             Back
           </Button>
-          <Button type="button" onClick={handleNext}>
-            {step === 6 ? 'Submit Application' : 'Continue'}
-            {step < 6 ? <ArrowRight className="ml-1.5 h-4 w-4" /> : null}
+          <Button
+            type="button"
+            disabled={sendingOtp || submitting}
+            onClick={() => void handleNext()}
+          >
+            {sendingOtp
+              ? 'Sending OTP...'
+              : submitting
+                ? 'Submitting...'
+                : step === 6
+                  ? 'Submit Application'
+                  : 'Continue'}
+            {step < 6 && !sendingOtp ? <ArrowRight className="ml-1.5 h-4 w-4" /> : null}
           </Button>
         </div>
       </Card>

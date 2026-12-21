@@ -29,6 +29,7 @@ const REPORT_OPTIONS: DropdownOption<string>[] = [
 export function ExportHistoryPage(): React.JSX.Element {
   const activePersona = useReportsStore((s) => s.activePersona);
   const exportHistory = useReportsStore((s) => s.exportHistory);
+  const isLoading = useReportsStore((s) => s.isLoading);
   const loadReportsState = useReportsStore((s) => s.loadReportsState);
 
   React.useEffect(() => {
@@ -216,6 +217,7 @@ export function ExportHistoryPage(): React.JSX.Element {
         columns={columns}
         data={scopedRows}
         rowKey={(r) => String(r.id)}
+        isLoading={isLoading && exportHistory.length === 0}
         emptyTitle="No exports yet"
         emptyDescription="PDF and Excel exports from Reports Center are logged here automatically."
       />

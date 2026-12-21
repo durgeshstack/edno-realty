@@ -6,5 +6,5 @@ interface PageProps {
 
 export default async function PartnerSetupPage({ params }: PageProps): Promise<React.JSX.Element> {
   const { token } = await params;
-  return <PublicInviteFlow token={token} role="marketing" />;
+  return <PublicInviteFlow token={token} role="marketing" accountType="partner" />;
 }

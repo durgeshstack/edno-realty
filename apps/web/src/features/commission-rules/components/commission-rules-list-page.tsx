@@ -75,6 +75,7 @@ export function CommissionRulesListPage({
   viewOnly = false,
 }: CommissionRulesListPageProps): React.JSX.Element {
   const rules = useCommissionRulesStore((s) => s.rules);
+  const isLoading = useCommissionRulesStore((s) => s.isLoading);
   const loadCommissionRules = useCommissionRulesStore((s) => s.loadCommissionRules);
   const toggleRuleStatusAsync = useCommissionRulesStore((s) => s.toggleRuleStatusAsync);
   const deactivateRuleAsync = useCommissionRulesStore((s) => s.deactivateRuleAsync);
@@ -389,6 +390,7 @@ export function CommissionRulesListPage({
         columns={columns}
         data={filtered}
         rowKey={(row) => String(row.id)}
+        isLoading={isLoading && rules.length === 0}
         sortBy={sortBy}
         sortOrder={sortOrder}
         onSortChange={handleSort}

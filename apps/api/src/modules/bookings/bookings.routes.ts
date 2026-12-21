@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { db, withTransaction } from '../../core/database/index.js';
+import { emailService, emailTemplates } from '../../core/email/index.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../core/errors/index.js';
 import { logger } from '../../core/logger/index.js';
 import { cacheInvalidatePattern } from '../../core/redis/index.js';
@@ -334,7 +335,24 @@ export async function bookingsRoutes(app: FastifyInstance): Promise<void> {
 
     await invalidateDashboard();
     const payload = await listBookingsPayload();
-    return sendCreated(reply, payload.bookings.find((b) => b.id === createdId), 'Booking created');
+    const createdBooking = payload.bookings.find((b) => b.id === createdId);
+    if (createdBooking?.builder.id) {
+      const b = await db('builders').where({ id: createdBooking.builder.id }).select('name', 'login_email', 'contact_email').first();
+      const to = b?.login_email || b?.contact_email;
+      if (to) {
+        await emailService.queueEmailSafe({
+          to: String(to),
+          ...emailTemplates.bookingUpdate({
+            recipientName: String(b?.name ?? createdBooking.builder.name),
+            bookingCode: createdBooking.booking_code,
+            projectName: createdBooking.project.name,
+            event: 'created',
+          }),
+          metadata: { bookingId: createdId, event: 'created' },
+        });
+      }
+    }
+    return sendCreated(reply, createdBooking, 'Booking created');
   });
 
   app.patch('/:id', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
@@ -397,7 +415,39 @@ export async function bookingsRoutes(app: FastifyInstance): Promise<void> {
 
     await invalidateDashboard();
     const payload = await listBookingsPayload();
-    return sendSuccess(reply, payload.bookings.find((b) => b.id === id), 'Builder confirmed');
+    const confirmedBooking = payload.bookings.find((b) => b.id === id);
+    if (confirmedBooking?.status === 'confirmed') {
+      const b = await db('builders').where({ id: confirmedBooking.builder.id }).select('name', 'login_email', 'contact_email').first();
+      const builderTo = b?.login_email || b?.contact_email;
+      if (builderTo) {
+        await emailService.queueEmailSafe({
+          to: String(builderTo),
+          ...emailTemplates.bookingUpdate({
+            recipientName: String(b?.name ?? confirmedBooking.builder.name),
+            bookingCode: confirmedBooking.booking_code,
+            projectName: confirmedBooking.project.name,
+            event: 'confirmed',
+          }),
+          metadata: { bookingId: id, event: 'confirmed', recipient: 'builder' },
+        });
+      }
+      if (confirmedBooking.partner?.id) {
+        const pt = await db('partners').where({ id: confirmedBooking.partner.id }).select('name', 'email').first();
+        if (pt?.email) {
+          await emailService.queueEmailSafe({
+            to: String(pt.email),
+            ...emailTemplates.bookingUpdate({
+              recipientName: String(pt.name),
+              bookingCode: confirmedBooking.booking_code,
+              projectName: confirmedBooking.project.name,
+              event: 'confirmed',
+            }),
+            metadata: { bookingId: id, event: 'confirmed', recipient: 'partner' },
+          });
+        }
+      }
+    }
+    return sendSuccess(reply, confirmedBooking, 'Builder confirmed');
   });
 
   app.post('/:id/crm-verify', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
@@ -430,7 +480,39 @@ export async function bookingsRoutes(app: FastifyInstance): Promise<void> {
 
     await invalidateDashboard();
     const payload = await listBookingsPayload();
-    return sendSuccess(reply, payload.bookings.find((b) => b.id === id), 'CRM verified');
+    const verifiedBooking = payload.bookings.find((b) => b.id === id);
+    if (verifiedBooking?.status === 'confirmed') {
+      const b = await db('builders').where({ id: verifiedBooking.builder.id }).select('name', 'login_email', 'contact_email').first();
+      const builderTo = b?.login_email || b?.contact_email;
+      if (builderTo) {
+        await emailService.queueEmailSafe({
+          to: String(builderTo),
+          ...emailTemplates.bookingUpdate({
+            recipientName: String(b?.name ?? verifiedBooking.builder.name),
+            bookingCode: verifiedBooking.booking_code,
+            projectName: verifiedBooking.project.name,
+            event: 'confirmed',
+          }),
+          metadata: { bookingId: id, event: 'confirmed', recipient: 'builder' },
+        });
+      }
+      if (verifiedBooking.partner?.id) {
+        const pt = await db('partners').where({ id: verifiedBooking.partner.id }).select('name', 'email').first();
+        if (pt?.email) {
+          await emailService.queueEmailSafe({
+            to: String(pt.email),
+            ...emailTemplates.bookingUpdate({
+              recipientName: String(pt.name),
+              bookingCode: verifiedBooking.booking_code,
+              projectName: verifiedBooking.project.name,
+              event: 'confirmed',
+            }),
+            metadata: { bookingId: id, event: 'confirmed', recipient: 'partner' },
+          });
+        }
+      }
+    }
+    return sendSuccess(reply, verifiedBooking, 'CRM verified');
   });
 
   app.post('/:id/reject', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
@@ -458,7 +540,25 @@ export async function bookingsRoutes(app: FastifyInstance): Promise<void> {
 
     await invalidateDashboard();
     const payload = await listBookingsPayload();
-    return sendSuccess(reply, payload.bookings.find((b) => b.id === id), 'Booking rejected');
+    const rejectedBooking = payload.bookings.find((b) => b.id === id);
+    if (rejectedBooking?.builder.id) {
+      const b = await db('builders').where({ id: rejectedBooking.builder.id }).select('name', 'login_email', 'contact_email').first();
+      const to = b?.login_email || b?.contact_email;
+      if (to) {
+        await emailService.queueEmailSafe({
+          to: String(to),
+          ...emailTemplates.bookingUpdate({
+            recipientName: String(b?.name ?? rejectedBooking.builder.name),
+            bookingCode: rejectedBooking.booking_code,
+            projectName: rejectedBooking.project.name,
+            event: 'rejected',
+            reason,
+          }),
+          metadata: { bookingId: id, event: 'rejected' },
+        });
+      }
+    }
+    return sendSuccess(reply, rejectedBooking, 'Booking rejected');
   });
 
   app.post('/:id/cancel', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
@@ -491,7 +591,41 @@ export async function bookingsRoutes(app: FastifyInstance): Promise<void> {
 
     await invalidateDashboard();
     const payload = await listBookingsPayload();
-    return sendSuccess(reply, payload.bookings.find((b) => b.id === id), 'Booking cancelled');
+    const cancelledBooking = payload.bookings.find((b) => b.id === id);
+    if (cancelledBooking?.builder.id) {
+      const b = await db('builders').where({ id: cancelledBooking.builder.id }).select('name', 'login_email', 'contact_email').first();
+      const builderTo = b?.login_email || b?.contact_email;
+      if (builderTo) {
+        await emailService.queueEmailSafe({
+          to: String(builderTo),
+          ...emailTemplates.bookingUpdate({
+            recipientName: String(b?.name ?? cancelledBooking.builder.name),
+            bookingCode: cancelledBooking.booking_code,
+            projectName: cancelledBooking.project.name,
+            event: 'cancelled',
+            reason: input.reason,
+          }),
+          metadata: { bookingId: id, event: 'cancelled', recipient: 'builder' },
+        });
+      }
+      if (cancelledBooking.partner?.id) {
+        const pt = await db('partners').where({ id: cancelledBooking.partner.id }).select('name', 'email').first();
+        if (pt?.email) {
+          await emailService.queueEmailSafe({
+            to: String(pt.email),
+            ...emailTemplates.bookingUpdate({
+              recipientName: String(pt.name),
+              bookingCode: cancelledBooking.booking_code,
+              projectName: cancelledBooking.project.name,
+              event: 'cancelled',
+              reason: input.reason,
+            }),
+            metadata: { bookingId: id, event: 'cancelled', recipient: 'partner' },
+          });
+        }
+      }
+    }
+    return sendSuccess(reply, cancelledBooking, 'Booking cancelled');
   });
 
   app.post('/:id/documents', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {

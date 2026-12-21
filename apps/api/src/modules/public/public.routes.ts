@@ -1,0 +1,531 @@
+import crypto from 'node:crypto';
+import { z } from 'zod';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { db, withTransaction } from '../../core/database/index.js';
+import { emailService, emailTemplates, getAppBaseUrl } from '../../core/email/index.js';
+import { BadRequestError, ConflictError, ValidationError } from '../../core/errors/index.js';
+import { logger } from '../../core/logger/index.js';
+import {
+  cacheDelete,
+  cacheGet,
+  cacheInvalidatePattern,
+  cacheSet,
+} from '../../core/redis/index.js';
+import { hashPassword } from '../../core/security/index.js';
+import { sendCreated, sendSuccess } from '../../utils/response.js';
+import { parseOrThrow } from '../../utils/validate.js';
+
+const earlyAccessSchema = z.object({
+  role: z.enum(['customer', 'builder', 'partner']),
+  full_name: z.string().trim().min(2, 'Full name is required').max(200),
+  email: z.string().trim().email('Valid email is required').max(255),
+  phone: z.string().trim().max(20).optional().default(''),
+  city_id: z.coerce.number().int().positive().optional(),
+  company_name: z.string().trim().max(200).optional().default(''),
+  notes: z.string().trim().max(1000).optional().default(''),
+});
+
+const sendOtpSchema = z.object({
+  email: z.string().trim().email().max(255),
+  name: z.string().trim().max(200).optional().default('Partner'),
+});
+
+const verifyOtpSchema = z.object({
+  email: z.string().trim().email().max(255),
+  otp: z.string().trim().regex(/^\d{6}$/, 'OTP must be 6 digits'),
+});
+
+const submitPartnerSchema = z.object({
+  category: z.enum(['professional', 'individual']),
+  name: z.string().trim().min(2).max(200),
+  email: z.string().trim().email().max(255),
+  mobile: z.string().trim().regex(/^\d{10}$/, 'Mobile must be 10 digits'),
+  business_name: z.string().trim().max(255).optional().default(''),
+  gstin: z.string().trim().max(32).optional().default(''),
+  business_address: z.string().trim().max(500).optional().default(''),
+  rera_agent_number: z.string().trim().max(100).optional().default(''),
+  pan: z.string().trim().regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/, 'Invalid PAN format'),
+  kyc_documents: z
+    .array(
+      z.object({
+        key: z.string(),
+        label: z.string(),
+        file_name: z.string(),
+        uploaded: z.boolean(),
+      }),
+    )
+    .optional()
+    .default([]),
+  bank_account_name: z.string().trim().min(2).max(150),
+  bank_account_number: z.string().trim().min(6).max(30),
+  bank_ifsc: z.string().trim().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'Invalid IFSC format'),
+  bank_name: z.string().trim().min(2).max(150),
+  city_ids: z.array(z.coerce.number().int().positive()).min(1, 'Select at least 1 city'),
+});
+
+function normalizeMobile(raw: string): string | null {
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length === 10) return digits;
+  if (digits.length > 10) return digits.slice(-10);
+  return null;
+}
+
+async function invalidateDashboard(): Promise<void> {
+  try {
+    await cacheInvalidatePattern('dashboard:super_admin:*');
+  } catch (err) {
+    logger.warn({ err }, 'Failed to invalidate dashboard cache');
+  }
+}
+
+export async function publicRoutes(app: FastifyInstance): Promise<void> {
+  app.get('/cities', async (_req: FastifyRequest, reply: FastifyReply) => {
+    const [cityRows, buildersCount, projectsCount, partnersCount] = await Promise.all([
+      db('cities as c')
+        .leftJoin('states as s', 's.id', 'c.state_id')
+        .where('c.status', 'active')
+        .whereNull('c.deleted_at')
+        .select('c.id', 'c.name', 's.code as state_code', 's.name as state_name')
+        .orderBy('c.name', 'asc'),
+      db('builders').where({ status: 'active' }).whereNull('deleted_at').count('* as c').first(),
+      db('projects').where({ status: 'published' }).whereNull('deleted_at').count('* as c').first(),
+      db('partners').where({ status: 'approved' }).whereNull('deleted_at').count('* as c').first(),
+    ]);
+
+    return sendSuccess(
+      reply,
+      {
+        cities: cityRows.map((c) => ({
+          id: Number(c.id),
+          name: String(c.name),
+          state_code: String(c.state_code ?? 'IN'),
+          state_name: String(c.state_name ?? ''),
+        })),
+        stats: {
+          cities: cityRows.length,
+          builders: Number(buildersCount?.c ?? 0),
+          projects: Number(projectsCount?.c ?? 0),
+          partners: Number(partnersCount?.c ?? 0),
+        },
+      },
+      'Public cities and stats retrieved',
+    );
+  });
+
+  app.post('/early-access', async (request: FastifyRequest, reply: FastifyReply) => {
+    const input = parseOrThrow(earlyAccessSchema, request.body);
+    const cleanEmail = input.email.toLowerCase();
+    const cleanMobile = normalizeMobile(input.phone);
+
+    const outcome = await withTransaction(async (trx) => {
+      let targetCityId = input.city_id;
+      if (targetCityId) {
+        const city = await trx('cities')
+          .where({ id: targetCityId, status: 'active' })
+          .whereNull('deleted_at')
+          .first();
+        if (!city) throw new ValidationError('Selected city is not active or does not exist');
+      } else {
+        const defaultCity = await trx('cities')
+          .where({ status: 'active' })
+          .whereNull('deleted_at')
+          .orderBy('id', 'asc')
+          .first();
+        if (!defaultCity) throw new ValidationError('No active city is configured yet');
+        targetCityId = Number(defaultCity.id);
+      }
+
+      if (input.role === 'customer') {
+        const parts = input.full_name.trim().split(/\s+/);
+        const firstName = parts[0] ?? input.full_name;
+        const lastName = parts.slice(1).join(' ');
+
+        let existingCustomer = await trx('customers')
+          .whereRaw('LOWER(email) = ?', [cleanEmail])
+          .whereNull('deleted_at')
+          .first();
+
+        if (!existingCustomer && cleanMobile) {
+          existingCustomer = await trx('customers')
+            .where({ mobile: cleanMobile })
+            .whereNull('deleted_at')
+            .first();
+        }
+
+        let customerId: number;
+        if (existingCustomer) {
+          customerId = Number(existingCustomer.id);
+        } else {
+          const maxCus = await trx('customers').max('id as max_id').first();
+          const cusCode = `CUS${String(Number(maxCus?.max_id ?? 0) + 1).padStart(4, '0')}`;
+          const [insertedCustomer] = await trx('customers')
+            .insert({
+              customer_code: cusCode,
+              first_name: firstName,
+              last_name: lastName || null,
+              email: cleanEmail,
+              mobile: cleanMobile,
+              email_verified: false,
+              mobile_verified: false,
+              city_id: targetCityId,
+              source: 'portal',
+              attribution_type: 'company',
+              consent_given: true,
+              consent_at: trx.fn.now(),
+              consent_ip: request.ip,
+              status: 'active',
+            })
+            .returning<{ id: number }[]>('id');
+          customerId = Number(insertedCustomer?.id);
+        }
+
+        const maxLead = await trx('leads').max('id as max_id').first();
+        const nextLeadNum = Number(maxLead?.max_id ?? 0) + 1;
+        const year = new Date().getFullYear();
+        const leadCode = `LD-${year}-${String(nextLeadNum).padStart(4, '0')}`;
+
+        const [insertedLead] = await trx('leads')
+          .insert({
+            lead_code: leadCode,
+            customer_id: customerId,
+            city_id: targetCityId,
+            source: 'portal',
+            status: 'new',
+            attribution_type: 'company',
+            notes: input.notes || 'Submitted via public landing page',
+          })
+          .returning<{ id: number }[]>('id');
+
+        const leadId = Number(insertedLead?.id);
+        await trx('audit_logs').insert({
+          user_type: 'customer',
+          user_id: customerId,
+          entity_type: 'lead',
+          entity_id: leadId,
+          action: 'create',
+          old_value: null,
+          new_value: JSON.stringify({
+            lead_code: leadCode,
+            email: cleanEmail,
+            summary: `Customer inquiry ${leadCode} from ${input.full_name}`,
+          }),
+          ip_address: request.ip,
+          user_agent: request.headers['user-agent'] ?? null,
+        });
+
+        return {
+          role: 'customer' as const,
+          entity_id: leadId,
+          reference_code: leadCode,
+          inviteToken: null as string | null,
+          builderCode: null as string | null,
+        };
+      }
+
+      if (input.role === 'builder') {
+        const dup = await trx('builders')
+          .whereRaw('LOWER(login_email) = ?', [cleanEmail])
+          .whereNull('deleted_at')
+          .first();
+        if (dup) throw new ConflictError('A builder with this email is already registered');
+
+        const maxRow = await trx('builders').max('id as max_id').first();
+        const nextNum = Number(maxRow?.max_id ?? 0) + 1;
+        const builderCode = `BLD${String(nextNum).padStart(4, '0')}`;
+        const passwordHash = await hashPassword(crypto.randomBytes(24).toString('hex'));
+        const inviteToken = crypto.randomBytes(24).toString('hex');
+        const now = new Date();
+        const expiresAt = new Date(now.getTime() + 48 * 3600 * 1000);
+        const builderName = input.company_name.trim() || input.full_name;
+
+        const [insertedBuilder] = await trx('builders')
+          .insert({
+            builder_code: builderCode,
+            name: builderName,
+            type: 'local',
+            authorized_contact: input.full_name,
+            contact_mobile: cleanMobile,
+            contact_email: cleanEmail,
+            login_email: cleanEmail,
+            password_hash: passwordHash,
+            status: 'pending_setup',
+            twofa_enabled: false,
+            invite_sent_at: now,
+            invite_expires_at: expiresAt,
+            invite_resends: 0,
+            invite_token: inviteToken,
+          })
+          .returning<{ id: number }[]>('id');
+
+        const builderId = Number(insertedBuilder?.id);
+        await trx('builder_city_mappings')
+          .insert({ builder_id: builderId, city_id: targetCityId, status: 'active' })
+          .onConflict(['builder_id', 'city_id'])
+          .ignore();
+
+        await trx('audit_logs').insert({
+          user_type: 'builder',
+          user_id: builderId,
+          entity_type: 'builder',
+          entity_id: builderId,
+          action: 'create',
+          old_value: null,
+          new_value: JSON.stringify({
+            builder_code: builderCode,
+            name: builderName,
+            summary: `Public builder registration "${builderName}" (${builderCode})`,
+          }),
+          ip_address: request.ip,
+          user_agent: request.headers['user-agent'] ?? null,
+        });
+
+        return {
+          role: 'builder' as const,
+          entity_id: builderId,
+          reference_code: builderCode,
+          inviteToken,
+          builderCode,
+        };
+      }
+
+      // role === 'partner'
+      const dupPartner = await trx('partners')
+        .whereNull('deleted_at')
+        .andWhere((qb) => {
+          qb.whereRaw('LOWER(email) = ?', [cleanEmail]);
+          if (cleanMobile) qb.orWhere({ mobile: cleanMobile });
+        })
+        .first();
+      if (dupPartner) throw new ConflictError('A partner with this email or phone already exists');
+
+      const dupReq = await trx('partner_registration_requests')
+        .where({ status: 'pending' })
+        .whereRaw('LOWER(email) = ?', [cleanEmail])
+        .first();
+      if (dupReq) {
+        throw new ConflictError('A pending partner registration with this email already exists');
+      }
+
+      const maxReq = await trx('partner_registration_requests').max('id as max_id').first();
+      const nextNum = Number(maxReq?.max_id ?? 0) + 1;
+      const year = new Date().getFullYear();
+      const refCode = `REQ-${year}-${String(nextNum).padStart(4, '0')}`;
+
+      const [insertedReq] = await trx('partner_registration_requests')
+        .insert({
+          reference_code: refCode,
+          name: input.full_name,
+          category: input.company_name.trim() ? 'professional' : 'individual',
+          email: cleanEmail,
+          mobile: cleanMobile ?? '0000000000',
+          business_name: input.company_name.trim() || null,
+          city_preferences: JSON.stringify([targetCityId]),
+          internal_notes: input.notes || 'Submitted via Landing Page early-access form',
+          status: 'pending',
+        })
+        .returning<{ id: number }[]>('id');
+
+      const reqId = Number(insertedReq?.id);
+      await trx('audit_logs').insert({
+        user_type: 'partner',
+        user_id: reqId,
+        entity_type: 'partner',
+        entity_id: reqId,
+        action: 'create',
+        old_value: null,
+        new_value: JSON.stringify({
+          reference_code: refCode,
+          email: cleanEmail,
+          summary: `Public partner request ${refCode} (${input.full_name})`,
+        }),
+        ip_address: request.ip,
+        user_agent: request.headers['user-agent'] ?? null,
+      });
+
+      return {
+        role: 'partner' as const,
+        entity_id: reqId,
+        reference_code: refCode,
+        inviteToken: null as string | null,
+        builderCode: null as string | null,
+      };
+    });
+
+    await invalidateDashboard();
+
+    const appUrl = getAppBaseUrl();
+    if (outcome.role === 'builder' && outcome.inviteToken && outcome.builderCode) {
+      await emailService.queueEmailSafe({
+        to: cleanEmail,
+        ...emailTemplates.builderInvite({
+          name: input.full_name,
+          builderCode: outcome.builderCode,
+          loginEmail: cleanEmail,
+          inviteUrl: `${appUrl}/builder-invite/${outcome.inviteToken}`,
+          loginUrl: `${appUrl}/login`,
+          expiresHours: 48,
+        }),
+        metadata: { builderId: outcome.entity_id, builderCode: outcome.builderCode },
+      });
+    } else {
+      await emailService.queueEmailSafe({
+        to: cleanEmail,
+        ...emailTemplates.notification({
+          title:
+            outcome.role === 'customer'
+              ? `Thank you for contacting ${appUrl}`
+              : 'Partner Application Received',
+          message: `Hi ${input.full_name}, we have received your request (Reference: ${outcome.reference_code}). Our team will reach out shortly.`,
+        }),
+        metadata: { referenceCode: outcome.reference_code, role: outcome.role },
+      });
+    }
+
+    return sendCreated(
+      reply,
+      {
+        reference_code: outcome.reference_code,
+        role: outcome.role,
+        entity_id: outcome.entity_id,
+      },
+      'Request submitted successfully',
+    );
+  });
+
+  app.post('/partner-registration/send-otp', async (request: FastifyRequest, reply: FastifyReply) => {
+    const input = parseOrThrow(sendOtpSchema, request.body);
+    const cleanEmail = input.email.toLowerCase();
+    const otp = String(crypto.randomInt(100000, 999999));
+
+    await cacheSet(`partner-reg-otp:${cleanEmail}`, otp, 600);
+    await cacheDelete(`partner-reg-otp-verified:${cleanEmail}`);
+
+    await emailService.queueEmailSafe({
+      to: cleanEmail,
+      ...emailTemplates.emailChangeOtp({
+        name: input.name || 'Partner',
+        code: otp,
+        expiresMinutes: 10,
+      }),
+      metadata: { purpose: 'partner_registration_otp', email: cleanEmail },
+    });
+
+    return sendSuccess(reply, { sent: true, expires_in_seconds: 600 }, 'OTP sent to your email');
+  });
+
+  app.post('/partner-registration/verify-otp', async (request: FastifyRequest, reply: FastifyReply) => {
+    const input = parseOrThrow(verifyOtpSchema, request.body);
+    const cleanEmail = input.email.toLowerCase();
+    const expectedOtp = await cacheGet<string>(`partner-reg-otp:${cleanEmail}`);
+
+    if (!expectedOtp) {
+      throw new BadRequestError('OTP has expired or was not requested. Please resend OTP.');
+    }
+    if (expectedOtp !== input.otp) {
+      throw new BadRequestError('Invalid 6-digit OTP.');
+    }
+
+    await cacheDelete(`partner-reg-otp:${cleanEmail}`);
+    await cacheSet(`partner-reg-otp-verified:${cleanEmail}`, true, 1800);
+
+    return sendSuccess(reply, { verified: true }, 'Email verified');
+  });
+
+  app.post('/partner-registration/submit', async (request: FastifyRequest, reply: FastifyReply) => {
+    const input = parseOrThrow(submitPartnerSchema, request.body);
+    const cleanEmail = input.email.toLowerCase();
+
+    const verified = await cacheGet<boolean>(`partner-reg-otp-verified:${cleanEmail}`);
+    if (!verified) {
+      throw new BadRequestError('Please verify your email OTP before submitting.');
+    }
+
+    const created = await withTransaction(async (trx) => {
+      const dupPartner = await trx('partners')
+        .whereNull('deleted_at')
+        .andWhere((qb) => qb.whereRaw('LOWER(email) = ?', [cleanEmail]).orWhere({ mobile: input.mobile }))
+        .first();
+      if (dupPartner) {
+        throw new ConflictError('A partner with this email or mobile is already registered.');
+      }
+
+      const dupReq = await trx('partner_registration_requests')
+        .where({ status: 'pending' })
+        .andWhere((qb) => qb.whereRaw('LOWER(email) = ?', [cleanEmail]).orWhere({ mobile: input.mobile }))
+        .first();
+      if (dupReq) {
+        throw new ConflictError('A pending registration with this email or mobile already exists.');
+      }
+
+      for (const cid of Array.from(new Set(input.city_ids))) {
+        const city = await trx('cities')
+          .where({ id: cid, status: 'active' })
+          .whereNull('deleted_at')
+          .first();
+        if (!city) throw new ValidationError(`Selected city ID ${cid} is not active`);
+      }
+
+      const maxReq = await trx('partner_registration_requests').max('id as max_id').first();
+      const nextNum = Number(maxReq?.max_id ?? 0) + 1;
+      const year = new Date().getFullYear();
+      const refCode = `REQ-${year}-${String(nextNum).padStart(4, '0')}`;
+
+      const [inserted] = await trx('partner_registration_requests')
+        .insert({
+          reference_code: refCode,
+          name: input.name,
+          category: input.category,
+          email: cleanEmail,
+          mobile: input.mobile,
+          pan: input.pan.toUpperCase(),
+          kyc_documents: JSON.stringify(input.kyc_documents),
+          bank_account_name: input.bank_account_name,
+          bank_account_number: input.bank_account_number,
+          bank_ifsc: input.bank_ifsc.toUpperCase(),
+          bank_name: input.bank_name,
+          otp_verified_at: trx.fn.now(),
+          business_name: input.business_name || null,
+          gstin: input.gstin || null,
+          business_address: input.business_address || null,
+          rera_agent_number: input.rera_agent_number || null,
+          city_preferences: JSON.stringify(Array.from(new Set(input.city_ids))),
+          internal_notes: 'Submitted via public partner registration wizard',
+          status: 'pending',
+        })
+        .returning<{ id: number }[]>('id');
+
+      const reqId = Number(inserted?.id);
+      await trx('audit_logs').insert({
+        user_type: 'partner',
+        user_id: reqId,
+        entity_type: 'partner',
+        entity_id: reqId,
+        action: 'create',
+        old_value: null,
+        new_value: JSON.stringify({
+          reference_code: refCode,
+          email: cleanEmail,
+          summary: `Partner registration ${refCode} submitted (${input.name})`,
+        }),
+        ip_address: request.ip,
+        user_agent: request.headers['user-agent'] ?? null,
+      });
+
+      return { id: reqId, reference_code: refCode };
+    });
+
+    await cacheDelete(`partner-reg-otp-verified:${cleanEmail}`);
+    await invalidateDashboard();
+
+    await emailService.queueEmailSafe({
+      to: cleanEmail,
+      ...emailTemplates.notification({
+        title: `Partner Registration Submitted — ${created.reference_code}`,
+        message: `Hi ${input.name}, your channel partner application (${created.reference_code}) has been submitted and is under review. You will receive an email once approved.`,
+      }),
+      metadata: { partnerRequestId: created.id, referenceCode: created.reference_code },
+    });
+
+    return sendCreated(reply, created, 'Partner registration submitted');
+  });
+}

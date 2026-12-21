@@ -59,6 +59,7 @@ export function InventoryPendingQueuePage({
   scopedCityId = 1,
 }: InventoryPendingQueuePageProps): React.JSX.Element {
   const requests = useInventoryStore((s) => s.requests);
+  const isLoading = useInventoryStore((s) => s.isLoading);
   const loadInventory = useInventoryStore((s) => s.loadInventory);
   const verifySingleAsync = useInventoryStore((s) => s.verifySingleAsync);
   const rejectSingleAsync = useInventoryStore((s) => s.rejectSingleAsync);
@@ -508,7 +509,14 @@ export function InventoryPendingQueuePage({
         </Card>
       ) : null}
 
-      {allPendingInScope.length === 0 ? (
+      {isLoading && requests.length === 0 ? (
+        <DataTable
+          columns={columns}
+          data={[]}
+          rowKey={(row) => String(row.id)}
+          isLoading
+        />
+      ) : allPendingInScope.length === 0 ? (
         <Card className="flex flex-col items-center justify-center gap-3 p-12 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
             <CheckCircle2 className="h-6 w-6" />

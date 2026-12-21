@@ -16,6 +16,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { DropdownOption } from '@real-estate/shared';
+import { LoadingState } from '@/components/common/states';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
@@ -46,6 +47,7 @@ export function BookingDetailPage({
   scopedCityId = 1,
 }: BookingDetailPageProps): React.JSX.Element {
   const bookings = useBookingsStore((s) => s.bookings);
+  const isLoading = useBookingsStore((s) => s.isLoading);
   const loadBookings = useBookingsStore((s) => s.loadBookings);
   const editBookingAsync = useBookingsStore((s) => s.editBookingAsync);
   const crmVerifyAsync = useBookingsStore((s) => s.crmVerifyAsync);
@@ -73,6 +75,14 @@ export function BookingDetailPage({
 
   const listPath =
     roleScope === 'city_admin' ? '/city-admin/bookings/verification' : '/super-admin/bookings';
+
+  if (!booking && isLoading) {
+    return (
+      <PageContainer>
+        <LoadingState label="Loading booking details..." />
+      </PageContainer>
+    );
+  }
 
   if (!booking) {
     return (

@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { z } from 'zod';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { db, withTransaction } from '../../core/database/index.js';
+import { emailService, emailTemplates, getAppBaseUrl } from '../../core/email/index.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../core/errors/index.js';
 import { logger } from '../../core/logger/index.js';
 import { cacheInvalidatePattern } from '../../core/redis/index.js';
@@ -265,7 +266,7 @@ export async function partnersRoutes(app: FastifyInstance): Promise<void> {
     const actorId = getActorId(request);
     const cleanEmail = input.email.toLowerCase();
 
-    const createdId = await withTransaction(async (trx) => {
+    const created = await withTransaction(async (trx) => {
       const dup = await trx('partners')
         .whereNull('deleted_at')
         .andWhere((qb) => qb.whereRaw('LOWER(email) = ?', [cleanEmail]).orWhere({ mobile: input.mobile }))
@@ -277,6 +278,7 @@ export async function partnersRoutes(app: FastifyInstance): Promise<void> {
       const partnerCode = `PART${String(nextNum).padStart(4, '0')}`;
       const referralCode = generateReferralCode(input.business_name || input.name, nextNum);
       const tempPassHash = await hashPassword(crypto.randomBytes(24).toString('hex'));
+      const inviteToken = crypto.randomBytes(24).toString('hex');
 
       const [inserted] = await trx('partners')
         .insert({
@@ -304,7 +306,7 @@ export async function partnersRoutes(app: FastifyInstance): Promise<void> {
           status: 'approved',
           approved_by: actorId,
           approved_at: trx.fn.now(),
-          invite_token: crypto.randomBytes(24).toString('hex'),
+          invite_token: inviteToken,
         })
         .returning<{ id: number }[]>('id');
 
@@ -330,12 +332,25 @@ export async function partnersRoutes(app: FastifyInstance): Promise<void> {
         user_agent: request.headers['user-agent'] ?? null,
       });
 
-      return partnerId;
+      return { partnerId, partnerCode, referralCode, inviteToken };
+    });
+
+    const appUrl = getAppBaseUrl();
+    await emailService.queueEmailSafe({
+      to: cleanEmail,
+      ...emailTemplates.partnerApproved({
+        name: input.name,
+        partnerCode: created.partnerCode,
+        referralCode: created.referralCode,
+        setupUrl: `${appUrl}/partner-setup/${created.inviteToken}`,
+        loginUrl: `${appUrl}/login`,
+      }),
+      metadata: { partnerId: created.partnerId, partnerCode: created.partnerCode },
     });
 
     await invalidateDashboard();
     const payload = await listPartnersPayload();
-    return sendCreated(reply, payload.partners.find((p) => p.id === createdId), 'Partner created');
+    return sendCreated(reply, payload.partners.find((p) => p.id === created.partnerId), 'Partner created');
   });
 
   app.post('/requests/:id/approve', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
@@ -343,7 +358,7 @@ export async function partnersRoutes(app: FastifyInstance): Promise<void> {
     const input = parseOrThrow(approveRequestSchema, request.body);
     const actorId = getActorId(request);
 
-    const createdId = await withTransaction(async (trx) => {
+    const approved = await withTransaction(async (trx) => {
       const reqRow = await trx('partner_registration_requests').where({ id, status: 'pending' }).first();
       if (!reqRow) throw new NotFoundError('Pending partner request not found');
 
@@ -352,6 +367,7 @@ export async function partnersRoutes(app: FastifyInstance): Promise<void> {
       const partnerCode = `PART${String(nextNum).padStart(4, '0')}`;
       const referralCode = generateReferralCode(String(reqRow.business_name || reqRow.name), nextNum);
       const tempPassHash = await hashPassword(crypto.randomBytes(24).toString('hex'));
+      const inviteToken = crypto.randomBytes(24).toString('hex');
 
       const [inserted] = await trx('partners')
         .insert({
@@ -379,7 +395,7 @@ export async function partnersRoutes(app: FastifyInstance): Promise<void> {
           status: 'approved',
           approved_by: actorId,
           approved_at: trx.fn.now(),
-          invite_token: crypto.randomBytes(24).toString('hex'),
+          invite_token: inviteToken,
         })
         .returning<{ id: number }[]>('id');
 
@@ -408,12 +424,34 @@ export async function partnersRoutes(app: FastifyInstance): Promise<void> {
         user_agent: request.headers['user-agent'] ?? null,
       });
 
-      return partnerId;
+      return {
+        partnerId,
+        partnerCode,
+        referralCode,
+        inviteToken,
+        name: String(reqRow.name),
+        email: reqRow.email ? String(reqRow.email) : null,
+      };
     });
+
+    if (approved.email) {
+      const appUrl = getAppBaseUrl();
+      await emailService.queueEmailSafe({
+        to: approved.email,
+        ...emailTemplates.partnerApproved({
+          name: approved.name,
+          partnerCode: approved.partnerCode,
+          referralCode: approved.referralCode,
+          setupUrl: `${appUrl}/partner-setup/${approved.inviteToken}`,
+          loginUrl: `${appUrl}/login`,
+        }),
+        metadata: { partnerId: approved.partnerId, partnerCode: approved.partnerCode },
+      });
+    }
 
     await invalidateDashboard();
     const payload = await listPartnersPayload();
-    return sendSuccess(reply, payload.partners.find((p) => p.id === createdId), 'Partner approved');
+    return sendSuccess(reply, payload.partners.find((p) => p.id === approved.partnerId), 'Partner approved');
   });
 
   app.post('/requests/:id/reject', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
@@ -421,7 +459,7 @@ export async function partnersRoutes(app: FastifyInstance): Promise<void> {
     const { reason } = parseOrThrow(rejectRequestSchema, request.body);
     const actorId = getActorId(request);
 
-    await withTransaction(async (trx) => {
+    const rejected = await withTransaction(async (trx) => {
       const reqRow = await trx('partner_registration_requests').where({ id, status: 'pending' }).first();
       if (!reqRow) throw new NotFoundError('Pending partner request not found');
       await trx('partner_registration_requests').where({ id }).update({
@@ -441,7 +479,19 @@ export async function partnersRoutes(app: FastifyInstance): Promise<void> {
         ip_address: request.ip,
         user_agent: request.headers['user-agent'] ?? null,
       });
+      return {
+        name: String(reqRow.name),
+        email: reqRow.email ? String(reqRow.email) : null,
+      };
     });
+
+    if (rejected.email) {
+      await emailService.queueEmailSafe({
+        to: rejected.email,
+        ...emailTemplates.partnerRejected({ name: rejected.name, reason }),
+        metadata: { partnerRequestId: id },
+      });
+    }
 
     await invalidateDashboard();
     return sendSuccess(reply, { id }, 'Partner request rejected');
@@ -568,12 +618,13 @@ export async function partnersRoutes(app: FastifyInstance): Promise<void> {
   app.post('/:id/resend-invite', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = parseOrThrow(idParamSchema, request.params);
     const actorId = getActorId(request);
-    await withTransaction(async (trx) => {
+    const resent = await withTransaction(async (trx) => {
       const target = await trx('partners').where({ id }).first();
       if (!target) throw new NotFoundError('Partner not found');
+      const inviteToken = crypto.randomBytes(24).toString('hex');
       await trx('partners').where({ id }).update({
         invite_resends: Number(target.invite_resends ?? 0) + 1,
-        invite_token: crypto.randomBytes(24).toString('hex'),
+        invite_token: inviteToken,
         updated_at: trx.fn.now(),
       });
       await trx('audit_logs').insert({
@@ -587,7 +638,31 @@ export async function partnersRoutes(app: FastifyInstance): Promise<void> {
         ip_address: request.ip,
         user_agent: request.headers['user-agent'] ?? null,
       });
+      return {
+        name: String(target.name),
+        email: target.email ? String(target.email) : null,
+        partnerCode: String(target.partner_code),
+        referralCode: String(target.referral_code),
+        inviteToken,
+      };
     });
+
+    if (resent.email) {
+      const appUrl = getAppBaseUrl();
+      await emailService.queueEmailSafe({
+        to: resent.email,
+        ...emailTemplates.partnerApproved({
+          name: resent.name,
+          partnerCode: resent.partnerCode,
+          referralCode: resent.referralCode,
+          setupUrl: `${appUrl}/partner-setup/${resent.inviteToken}`,
+          loginUrl: `${appUrl}/login`,
+          isResend: true,
+        }),
+        metadata: { partnerId: id, isResend: true },
+      });
+    }
+
     const payload = await listPartnersPayload();
     return sendSuccess(reply, payload.partners.find((p) => p.id === id), 'Invite resent');
   });

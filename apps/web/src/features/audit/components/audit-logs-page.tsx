@@ -37,6 +37,7 @@ export function AuditLogsPage(): React.JSX.Element {
   const activePersona = useAuditStore((s) => s.activePersona);
   const setActivePersona = useAuditStore((s) => s.setActivePersona);
   const auditLogs = useAuditStore((s) => s.auditLogs);
+  const isLoading = useAuditStore((s) => s.isLoading);
   const loadAudit = useAuditStore((s) => s.loadAudit);
   const recordExportAuditAsync = useAuditStore((s) => s.recordExportAuditAsync);
 
@@ -354,6 +355,7 @@ export function AuditLogsPage(): React.JSX.Element {
             columns={columns}
             data={pagedRows}
             rowKey={(r) => String(r.id)}
+            isLoading={isLoading && auditLogs.length === 0}
             pagination={{
               page,
               totalPages,

@@ -56,6 +56,7 @@ export function PayoutStatusBadge({ status }: { status: PayoutStatus }): React.J
 export function PartnerPayoutsPage(): React.JSX.Element {
   const payouts = useFinanceStore((s) => s.payouts);
   const payoutAllocations = useFinanceStore((s) => s.payoutAllocations);
+  const isLoading = useFinanceStore((s) => s.isLoading);
   const loadFinanceState = useFinanceStore((s) => s.loadFinanceState);
   const approvePayoutAsync = useFinanceStore((s) => s.approvePayoutAsync);
   const markPayoutPaidAsync = useFinanceStore((s) => s.markPayoutPaidAsync);
@@ -217,6 +218,7 @@ export function PartnerPayoutsPage(): React.JSX.Element {
         columns={columns}
         data={payouts}
         rowKey={(r) => String(r.id)}
+        isLoading={isLoading && payouts.length === 0}
         emptyTitle="No payout requests yet"
         emptyDescription="Partners can request payouts directly from the Partner Commission Portal."
       />

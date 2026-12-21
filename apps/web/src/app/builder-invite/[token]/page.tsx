@@ -13,5 +13,5 @@ export default async function BuilderInvitePage({
 }) {
   const { token } = await params;
   // Builders always require mandatory 2FA (same flow as City Admin / Accountant).
-  return <PublicInviteFlow token={token} role="accountant" />;
+  return <PublicInviteFlow token={token} role="accountant" accountType="builder" />;
 }

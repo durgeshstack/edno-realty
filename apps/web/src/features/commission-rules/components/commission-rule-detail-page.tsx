@@ -11,6 +11,7 @@ import {
   Power,
   ScrollText,
 } from 'lucide-react';
+import { LoadingState } from '@/components/common/states';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -48,6 +49,7 @@ export function CommissionRuleDetailPage({
   const builderCommissions = useCommissionRulesStore((s) => s.builderCommissions);
   const projectOverrides = useCommissionRulesStore((s) => s.projectOverrides);
   const auditLogs = useCommissionRulesStore((s) => s.auditLogs);
+  const isLoading = useCommissionRulesStore((s) => s.isLoading);
   const loadCommissionRules = useCommissionRulesStore((s) => s.loadCommissionRules);
   const cloneRuleAsync = useCommissionRulesStore((s) => s.cloneRuleAsync);
   const deactivateRuleAsync = useCommissionRulesStore((s) => s.deactivateRuleAsync);
@@ -66,6 +68,14 @@ export function CommissionRuleDetailPage({
   const [cloneOpen, setCloneOpen] = React.useState(false);
   const [deactivateOpen, setDeactivateOpen] = React.useState(false);
   const [notice, setNotice] = React.useState<{ type: 'ok' | 'error'; text: string } | null>(null);
+
+  if (!rule && isLoading) {
+    return (
+      <PageContainer>
+        <LoadingState label="Loading commission rule..." />
+      </PageContainer>
+    );
+  }
 
   if (!rule) {
     return (

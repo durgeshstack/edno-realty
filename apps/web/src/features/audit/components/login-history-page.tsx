@@ -33,6 +33,7 @@ const USER_TYPE_OPTIONS: DropdownOption<string>[] = [
 export function LoginHistoryPage(): React.JSX.Element {
   const activePersona = useAuditStore((s) => s.activePersona);
   const loginHistory = useAuditStore((s) => s.loginHistory);
+  const isLoading = useAuditStore((s) => s.isLoading);
   const loadAudit = useAuditStore((s) => s.loadAudit);
   const recordExportAuditAsync = useAuditStore((s) => s.recordExportAuditAsync);
 
@@ -206,6 +207,7 @@ export function LoginHistoryPage(): React.JSX.Element {
         columns={columns}
         data={paged}
         rowKey={(r) => String(r.id)}
+        isLoading={isLoading && loginHistory.length === 0}
         pagination={{ page, totalPages, total: filtered.length, onPageChange: setPage }}
         emptyTitle="No login history found"
       />

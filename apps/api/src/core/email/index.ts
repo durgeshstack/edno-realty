@@ -6,6 +6,11 @@ import { enqueueJob } from '../queue/index.js';
 
 export const EMAIL_JOB_TYPE = 'email.send';
 
+export function getAppBaseUrl(): string {
+  const first = env.CORS_ORIGIN.split(',')[0]?.trim() || 'http://localhost:3000';
+  return first.replace(/\/$/, '');
+}
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -134,6 +139,211 @@ export const emailTemplates = {
       templateName: 'email_change_otp',
     };
   },
+
+  staffInvite(params: {
+    name: string;
+    role: 'city_admin' | 'accountant' | 'marketing';
+    inviteUrl: string;
+    loginUrl: string;
+    expiresHours: number;
+    cityName?: string | null;
+    isResend?: boolean;
+  }): Omit<EmailMessage, 'to'> {
+    const roleLabel =
+      params.role === 'city_admin'
+        ? 'City Admin'
+        : params.role === 'accountant'
+          ? 'Accountant'
+          : 'Marketing';
+    const twoFaNote =
+      params.role === 'marketing'
+        ? 'Two-factor authentication (2FA) is optional for your account and can be enabled after login.'
+        : 'Two-factor authentication (2FA) is mandatory for your role. You will be guided to set it up on first login.';
+    const safeName = escapeHtml(params.name);
+    const safeInviteUrl = escapeHtml(params.inviteUrl);
+    const safeLoginUrl = escapeHtml(params.loginUrl);
+    const safeCityLine = params.cityName
+      ? `<p><strong>Assigned City:</strong> ${escapeHtml(params.cityName)}</p>`
+      : '';
+    const cityText = params.cityName ? `Assigned City: ${params.cityName}\n` : '';
+    const prefix = params.isResend ? 'Reminder: ' : '';
+    const body = `
+      <h2 style="margin:0 0 12px;">You are invited as ${escapeHtml(roleLabel)}</h2>
+      <p>Hi ${safeName},</p>
+      <p>Your <strong>${escapeHtml(roleLabel)}</strong> account has been created on ${escapeHtml(env.APP_NAME)}.</p>
+      ${safeCityLine}
+      <p>Please set your password using the button below to activate your account:</p>
+      <p style="margin:24px 0;">
+        <a href="${safeInviteUrl}" style="background:#18181b;color:#ffffff;padding:10px 20px;border-radius:6px;text-decoration:none;display:inline-block;">Accept Invite &amp; Set Password</a>
+      </p>
+      <p style="font-size:13px;"><strong>Login URL:</strong> <a href="${safeLoginUrl}">${safeLoginUrl}</a></p>
+      <p style="font-size:13px;color:#52525b;">${escapeHtml(twoFaNote)}</p>
+      <p style="color:#71717a;font-size:12px;">This invite link expires in ${params.expiresHours} hours. If the button does not work, copy and paste this URL:<br/>${safeInviteUrl}</p>
+    `;
+    return {
+      subject: `${prefix}You're invited to ${env.APP_NAME} as ${roleLabel}`,
+      html: renderEmailLayout(`Invitation — ${roleLabel}`, body),
+      text: `Hi ${params.name},\n\nYour ${roleLabel} account on ${env.APP_NAME} is ready.\n${cityText}Set your password: ${params.inviteUrl}\nLogin URL: ${params.loginUrl}\n\n${twoFaNote}\nThis link expires in ${params.expiresHours} hours.\n`,
+      templateName: `${params.role}_invite`,
+    };
+  },
+
+  builderInvite(params: {
+    name: string;
+    builderCode: string;
+    loginEmail: string;
+    inviteUrl: string;
+    loginUrl: string;
+    expiresHours: number;
+    isResend?: boolean;
+  }): Omit<EmailMessage, 'to'> {
+    const safeName = escapeHtml(params.name);
+    const safeCode = escapeHtml(params.builderCode);
+    const safeEmail = escapeHtml(params.loginEmail);
+    const safeInviteUrl = escapeHtml(params.inviteUrl);
+    const safeLoginUrl = escapeHtml(params.loginUrl);
+    const prefix = params.isResend ? 'Reminder: ' : '';
+    const body = `
+      <h2 style="margin:0 0 12px;">Welcome to ${escapeHtml(env.APP_NAME)}</h2>
+      <p>Hi ${safeName},</p>
+      <p>Your builder account (<strong>${safeCode}</strong>) has been onboarded on ${escapeHtml(env.APP_NAME)}.</p>
+      <p><strong>Login Email:</strong> ${safeEmail}</p>
+      <p>Click below to set your password and complete onboarding:</p>
+      <p style="margin:24px 0;">
+        <a href="${safeInviteUrl}" style="background:#18181b;color:#ffffff;padding:10px 20px;border-radius:6px;text-decoration:none;display:inline-block;">Complete Builder Setup</a>
+      </p>
+      <p style="font-size:13px;"><strong>Login URL:</strong> <a href="${safeLoginUrl}">${safeLoginUrl}</a></p>
+      <p style="font-size:13px;color:#52525b;">Two-factor authentication (2FA) is mandatory for Builder Portal access. You will configure your authenticator app during first login.</p>
+      <p style="color:#71717a;font-size:12px;">This invite link expires in ${params.expiresHours} hours.</p>
+    `;
+    return {
+      subject: `${prefix}Builder Portal Invite — ${params.name} (${params.builderCode})`,
+      html: renderEmailLayout('Builder Portal Invitation', body),
+      text: `Hi ${params.name},\n\nYour builder account (${params.builderCode}) has been onboarded on ${env.APP_NAME}.\nLogin Email: ${params.loginEmail}\nSet up your account: ${params.inviteUrl}\nLogin URL: ${params.loginUrl}\n\n2FA setup is mandatory on first login.\nThis link expires in ${params.expiresHours} hours.\n`,
+      templateName: 'builder_invite',
+    };
+  },
+
+  partnerApproved(params: {
+    name: string;
+    partnerCode: string;
+    referralCode: string;
+    setupUrl: string;
+    loginUrl: string;
+    isResend?: boolean;
+  }): Omit<EmailMessage, 'to'> {
+    const safeName = escapeHtml(params.name);
+    const safeCode = escapeHtml(params.partnerCode);
+    const safeReferral = escapeHtml(params.referralCode);
+    const safeSetupUrl = escapeHtml(params.setupUrl);
+    const safeLoginUrl = escapeHtml(params.loginUrl);
+    const prefix = params.isResend ? 'Reminder: ' : '';
+    const body = `
+      <h2 style="margin:0 0 12px;">Your Partner Account is Approved</h2>
+      <p>Hi ${safeName},</p>
+      <p>Congratulations! Your partner account on ${escapeHtml(env.APP_NAME)} is ready.</p>
+      <p><strong>Partner Code:</strong> ${safeCode}<br/><strong>Referral Code:</strong> ${safeReferral}</p>
+      <p>Click below to set your password and access the Partner Portal:</p>
+      <p style="margin:24px 0;">
+        <a href="${safeSetupUrl}" style="background:#18181b;color:#ffffff;padding:10px 20px;border-radius:6px;text-decoration:none;display:inline-block;">Set Your Password</a>
+      </p>
+      <p style="font-size:13px;"><strong>Login URL:</strong> <a href="${safeLoginUrl}">${safeLoginUrl}</a></p>
+      <p style="color:#71717a;font-size:12px;">This setup link can be used once to activate your account.</p>
+    `;
+    return {
+      subject: `${prefix}Partner Account Approved — ${params.partnerCode} | ${env.APP_NAME}`,
+      html: renderEmailLayout('Partner Account Approved', body),
+      text: `Hi ${params.name},\n\nYour partner account on ${env.APP_NAME} is approved.\nPartner Code: ${params.partnerCode}\nReferral Code: ${params.referralCode}\nSet your password: ${params.setupUrl}\nLogin URL: ${params.loginUrl}\n`,
+      templateName: 'partner_approved',
+    };
+  },
+
+  partnerRejected(params: { name: string; reason: string }): Omit<EmailMessage, 'to'> {
+    const safeName = escapeHtml(params.name);
+    const safeReason = escapeHtml(params.reason);
+    const body = `
+      <h2 style="margin:0 0 12px;">Partner Registration Update</h2>
+      <p>Hi ${safeName},</p>
+      <p>Thank you for applying to join ${escapeHtml(env.APP_NAME)}. After reviewing your application, we are unable to approve it at this time.</p>
+      <p><strong>Reason:</strong> ${safeReason}</p>
+      <p style="color:#71717a;font-size:12px;">You may contact our support team if you have questions or wish to reapply with updated details.</p>
+    `;
+    return {
+      subject: `Partner Registration Update — ${env.APP_NAME}`,
+      html: renderEmailLayout('Partner Registration Update', body),
+      text: `Hi ${params.name},\n\nYour partner registration on ${env.APP_NAME} was not approved at this time.\nReason: ${params.reason}\n`,
+      templateName: 'partner_rejected',
+    };
+  },
+
+  projectStatusUpdate(params: {
+    builderName: string;
+    projectName: string;
+    projectCode: string;
+    status: 'approved' | 'rejected' | 'unpublished';
+    reason?: string;
+  }): Omit<EmailMessage, 'to'> {
+    const label =
+      params.status === 'approved'
+        ? 'Approved & Published'
+        : params.status === 'rejected'
+          ? 'Rejected'
+          : 'Unpublished';
+    const safeBuilder = escapeHtml(params.builderName);
+    const safeProject = escapeHtml(params.projectName);
+    const safeCode = escapeHtml(params.projectCode);
+    const reasonHtml = params.reason
+      ? `<p><strong>Reason:</strong> ${escapeHtml(params.reason)}</p>`
+      : '';
+    const reasonText = params.reason ? `Reason: ${params.reason}\n` : '';
+    const body = `
+      <h2 style="margin:0 0 12px;">Project ${escapeHtml(label)}</h2>
+      <p>Hi ${safeBuilder},</p>
+      <p>Your project <strong>${safeProject}</strong> (${safeCode}) has been marked as <strong>${escapeHtml(label)}</strong>.</p>
+      ${reasonHtml}
+    `;
+    return {
+      subject: `Project ${label}: ${params.projectName} (${params.projectCode})`,
+      html: renderEmailLayout(`Project ${label}`, body),
+      text: `Hi ${params.builderName},\n\nYour project ${params.projectName} (${params.projectCode}) is now ${label}.\n${reasonText}`,
+      templateName: `project_${params.status}`,
+    };
+  },
+
+  bookingUpdate(params: {
+    recipientName: string;
+    bookingCode: string;
+    projectName: string;
+    event: 'created' | 'confirmed' | 'rejected' | 'cancelled';
+    reason?: string;
+  }): Omit<EmailMessage, 'to'> {
+    const titles: Record<typeof params.event, string> = {
+      created: 'New Booking Pending Confirmation',
+      confirmed: 'Booking Confirmed',
+      rejected: 'Booking Rejected',
+      cancelled: 'Booking Cancelled',
+    };
+    const title = titles[params.event];
+    const safeName = escapeHtml(params.recipientName);
+    const safeCode = escapeHtml(params.bookingCode);
+    const safeProject = escapeHtml(params.projectName);
+    const reasonHtml = params.reason
+      ? `<p><strong>Reason:</strong> ${escapeHtml(params.reason)}</p>`
+      : '';
+    const reasonText = params.reason ? `Reason: ${params.reason}\n` : '';
+    const body = `
+      <h2 style="margin:0 0 12px;">${escapeHtml(title)}</h2>
+      <p>Hi ${safeName},</p>
+      <p>Booking <strong>${safeCode}</strong> for project <strong>${safeProject}</strong>: ${escapeHtml(title)}.</p>
+      ${reasonHtml}
+    `;
+    return {
+      subject: `${title}: ${params.bookingCode} — ${params.projectName}`,
+      html: renderEmailLayout(title, body),
+      text: `Hi ${params.recipientName},\n\nBooking ${params.bookingCode} for ${params.projectName}: ${title}.\n${reasonText}`,
+      templateName: `booking_${params.event}`,
+    };
+  },
 };
 
 class EmailService {
@@ -149,7 +359,7 @@ class EmailService {
   /**
    * Queues an email for asynchronous sending via the PostgreSQL job queue.
    */
-  async queueEmail(message: EmailMessage): Promise<{ logId: string; jobId: string }> {
+  async queueEmail(message: EmailMessage): Promise<{ logId: number; jobId: string }> {
     const fromEmail = `${env.EMAIL_FROM_NAME} <${env.EMAIL_FROM}>`;
     const [log] = await db('email_logs')
       .insert({
@@ -161,24 +371,39 @@ class EmailService {
         provider: 'resend',
         metadata: message.metadata ?? {},
       })
-      .returning('id');
+      .returning<{ id: string | number }[]>('id');
 
+    const logId = Number(log?.id);
     const job = await enqueueJob(EMAIL_JOB_TYPE, {
-      logId: log.id,
+      logId,
       to: message.to,
       subject: message.subject,
       html: message.html,
       text: message.text,
     });
 
-    return { logId: log.id, jobId: job.id };
+    return { logId, jobId: job.id };
+  }
+
+  /**
+   * Queues an email without throwing if queueing fails, so committed entity mutations stay successful.
+   */
+  async queueEmailSafe(message: EmailMessage): Promise<void> {
+    try {
+      await this.queueEmail(message);
+    } catch (error) {
+      logger.error(
+        { err: error, to: message.to, templateName: message.templateName },
+        'Failed to queue transactional email',
+      );
+    }
   }
 
   /**
    * Sends an email immediately via Resend (intended for use by the queue worker).
    */
   async sendNow(payload: {
-    logId?: string;
+    logId?: number | string;
     to: string;
     subject: string;
     html: string;

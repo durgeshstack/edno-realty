@@ -20,8 +20,10 @@ import { citiesRoutes } from './modules/cities/cities.routes.js';
 import { commissionRulesRoutes } from './modules/commission-rules/commission-rules.routes.js';
 import { dashboardRoutes } from './modules/dashboard/dashboard.routes.js';
 import { inventoryRoutes } from './modules/inventory/inventory.routes.js';
+import { invitesRoutes } from './modules/invites/invites.routes.js';
 import { partnersRoutes } from './modules/partners/partners.routes.js';
 import { projectsRoutes } from './modules/projects/projects.routes.js';
+import { publicRoutes } from './modules/public/public.routes.js';
 import { reportsRoutes } from './modules/reports/reports.routes.js';
 import { rolesRoutes } from './modules/roles/roles.routes.js';
 import { settingsRoutes } from './modules/settings/settings.routes.js';
@@ -105,6 +107,8 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   // Foundation & Super Admin modules
   await app.register(authRoutes, { prefix: `${env.API_PREFIX}/auth` });
+  await app.register(invitesRoutes, { prefix: `${env.API_PREFIX}/invites` });
+  await app.register(publicRoutes, { prefix: `${env.API_PREFIX}/public` });
   await app.register(dashboardRoutes, { prefix: `${env.API_PREFIX}/dashboard` });
   await app.register(citiesRoutes, { prefix: `${env.API_PREFIX}/cities` });
   await app.register(rolesRoutes, { prefix: `${env.API_PREFIX}/roles` });

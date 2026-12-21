@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { z } from 'zod';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { db, withTransaction } from '../../core/database/index.js';
+import { emailService, emailTemplates, getAppBaseUrl } from '../../core/email/index.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../core/errors/index.js';
 import { logger } from '../../core/logger/index.js';
 import { cacheInvalidatePattern } from '../../core/redis/index.js';
@@ -259,7 +260,7 @@ export async function cityAdminsRoutes(app: FastifyInstance): Promise<void> {
     const actorId = getActorId(request);
     const cleanEmail = input.email.toLowerCase();
 
-    const createdId = await withTransaction(async (trx) => {
+    const created = await withTransaction(async (trx) => {
       const dupEmail = await trx('users').whereRaw('LOWER(email) = ?', [cleanEmail]).whereNull('deleted_at').first();
       if (dupEmail) throw new ConflictError('An active user with this email already exists');
       const dupMobile = await trx('users').where({ mobile: input.mobile }).whereNull('deleted_at').first();
@@ -268,12 +269,14 @@ export async function cityAdminsRoutes(app: FastifyInstance): Promise<void> {
       const role = await trx('roles').where({ slug: 'city_admin' }).first();
       if (!role) throw new ValidationError('city_admin role is not seeded');
 
+      let assignedCityName: string | null = null;
       if (input.city_id !== null) {
         const city = await trx('cities').where({ id: input.city_id }).whereNull('deleted_at').first();
         if (!city) throw new ValidationError('Selected city does not exist');
         if (city.city_admin_id) {
           throw new ConflictError(`${city.name} already has a City Admin assigned`);
         }
+        assignedCityName = String(city.name);
       }
 
       const employeeCode = await generateEmployeeCode(trx);
@@ -329,12 +332,26 @@ export async function cityAdminsRoutes(app: FastifyInstance): Promise<void> {
         user_agent: request.headers['user-agent'] ?? null,
       });
 
-      return userId;
+      return { userId, inviteToken, assignedCityName };
+    });
+
+    const appUrl = getAppBaseUrl();
+    await emailService.queueEmailSafe({
+      to: cleanEmail,
+      ...emailTemplates.staffInvite({
+        name: `${input.first_name} ${input.last_name}`.trim(),
+        role: 'city_admin',
+        inviteUrl: `${appUrl}/invite/${created.inviteToken}`,
+        loginUrl: `${appUrl}/login`,
+        expiresHours: input.invite_expiry_hours,
+        cityName: created.assignedCityName,
+      }),
+      metadata: { userId: created.userId, role: 'city_admin' },
     });
 
     const payload = await listCityAdminsPayload();
     await invalidateDashboardCaches();
-    return sendCreated(reply, payload.records.find((r) => r.id === createdId), 'City Admin created');
+    return sendCreated(reply, payload.records.find((r) => r.id === created.userId), 'City Admin created');
   });
 
   app.patch('/:id', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
@@ -535,7 +552,7 @@ export async function cityAdminsRoutes(app: FastifyInstance): Promise<void> {
   app.post('/:id/resend-invite', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = parseOrThrow(userIdParamSchema, request.params);
     const actorId = getActorId(request);
-    await withTransaction(async (trx) => {
+    const resent = await withTransaction(async (trx) => {
       const user = await trx('users').where({ id, role_slug: 'city_admin' }).whereNull('deleted_at').first();
       if (!user) throw new NotFoundError('City Admin not found');
       if (user.status !== 'pending_setup') {
@@ -544,11 +561,12 @@ export async function cityAdminsRoutes(app: FastifyInstance): Promise<void> {
       const now = new Date();
       const expiresAt = new Date(now.getTime() + 48 * 3600 * 1000);
       const nextResends = Number(user.invite_resends ?? 0) + 1;
+      const inviteToken = crypto.randomBytes(24).toString('hex');
       await trx('users').where({ id }).update({
         invite_sent_at: now,
         invite_expires_at: expiresAt,
         invite_resends: nextResends,
-        invite_token: crypto.randomBytes(24).toString('hex'),
+        invite_token: inviteToken,
         updated_by: actorId,
         updated_at: trx.fn.now(),
       });
@@ -563,6 +581,29 @@ export async function cityAdminsRoutes(app: FastifyInstance): Promise<void> {
         ip_address: request.ip,
         user_agent: request.headers['user-agent'] ?? null,
       });
+      const city = user.city_id
+        ? await trx('cities').where({ id: user.city_id }).first()
+        : null;
+      return {
+        email: String(user.email),
+        name: `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim() || String(user.email),
+        inviteToken,
+        cityName: city ? String(city.name) : null,
+      };
+    });
+    const appUrl = getAppBaseUrl();
+    await emailService.queueEmailSafe({
+      to: resent.email,
+      ...emailTemplates.staffInvite({
+        name: resent.name,
+        role: 'city_admin',
+        inviteUrl: `${appUrl}/invite/${resent.inviteToken}`,
+        loginUrl: `${appUrl}/login`,
+        expiresHours: 48,
+        cityName: resent.cityName,
+        isResend: true,
+      }),
+      metadata: { userId: id, role: 'city_admin', isResend: true },
     });
     const payload = await listCityAdminsPayload();
     return sendSuccess(reply, payload.records.find((r) => r.id === id), 'Invite resent');
@@ -602,7 +643,7 @@ export async function externalUsersRoutes(app: FastifyInstance): Promise<void> {
     const actorId = getActorId(request);
     const cleanEmail = input.email.toLowerCase();
 
-    const createdId = await withTransaction(async (trx) => {
+    const created = await withTransaction(async (trx) => {
       const dupEmail = await trx('users').whereRaw('LOWER(email) = ?', [cleanEmail]).whereNull('deleted_at').first();
       if (dupEmail) throw new ConflictError('An active user with this email already exists');
       const dupMobile = await trx('users').where({ mobile: input.mobile }).whereNull('deleted_at').first();
@@ -656,11 +697,24 @@ export async function externalUsersRoutes(app: FastifyInstance): Promise<void> {
         user_agent: request.headers['user-agent'] ?? null,
       });
 
-      return userId;
+      return { userId, inviteToken };
+    });
+
+    const appUrl = getAppBaseUrl();
+    await emailService.queueEmailSafe({
+      to: cleanEmail,
+      ...emailTemplates.staffInvite({
+        name: `${input.first_name} ${input.last_name}`.trim(),
+        role: input.role,
+        inviteUrl: `${appUrl}/invite/${created.inviteToken}`,
+        loginUrl: `${appUrl}/login`,
+        expiresHours: input.invite_expiry_hours,
+      }),
+      metadata: { userId: created.userId, role: input.role },
     });
 
     const payload = await listExternalUsersPayload();
-    return sendCreated(reply, payload.records.find((r) => r.id === createdId), 'External user created');
+    return sendCreated(reply, payload.records.find((r) => r.id === created.userId), 'External user created');
   });
 
   app.patch('/:id', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
@@ -775,7 +829,7 @@ export async function externalUsersRoutes(app: FastifyInstance): Promise<void> {
   app.post('/:id/resend-invite', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = parseOrThrow(userIdParamSchema, request.params);
     const actorId = getActorId(request);
-    await withTransaction(async (trx) => {
+    const resent = await withTransaction(async (trx) => {
       const user = await trx('users').where({ id }).whereIn('role_slug', ['accountant', 'marketing']).whereNull('deleted_at').first();
       if (!user) throw new NotFoundError('User not found');
       if (user.status !== 'pending_setup') {
@@ -784,11 +838,12 @@ export async function externalUsersRoutes(app: FastifyInstance): Promise<void> {
       const now = new Date();
       const expiresAt = new Date(now.getTime() + 48 * 3600 * 1000);
       const nextResends = Number(user.invite_resends ?? 0) + 1;
+      const inviteToken = crypto.randomBytes(24).toString('hex');
       await trx('users').where({ id }).update({
         invite_sent_at: now,
         invite_expires_at: expiresAt,
         invite_resends: nextResends,
-        invite_token: crypto.randomBytes(24).toString('hex'),
+        invite_token: inviteToken,
         updated_by: actorId,
         updated_at: trx.fn.now(),
       });
@@ -803,6 +858,25 @@ export async function externalUsersRoutes(app: FastifyInstance): Promise<void> {
         ip_address: request.ip,
         user_agent: request.headers['user-agent'] ?? null,
       });
+      return {
+        email: String(user.email),
+        name: `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim() || String(user.email),
+        role: String(user.role_slug) as 'accountant' | 'marketing',
+        inviteToken,
+      };
+    });
+    const appUrl = getAppBaseUrl();
+    await emailService.queueEmailSafe({
+      to: resent.email,
+      ...emailTemplates.staffInvite({
+        name: resent.name,
+        role: resent.role,
+        inviteUrl: `${appUrl}/invite/${resent.inviteToken}`,
+        loginUrl: `${appUrl}/login`,
+        expiresHours: 48,
+        isResend: true,
+      }),
+      metadata: { userId: id, role: resent.role, isResend: true },
     });
     const payload = await listExternalUsersPayload();
     return sendSuccess(reply, payload.records.find((r) => r.id === id), 'Invite resent');

@@ -42,6 +42,7 @@ export function TransactionsLedgerPage(): React.JSX.Element {
   const accounts = useFinanceStore((s) => s.accounts);
   const transactions = useFinanceStore((s) => s.transactions);
   const entries = useFinanceStore((s) => s.entries);
+  const isLoading = useFinanceStore((s) => s.isLoading);
   const reverseTransactionAsync = useFinanceStore((s) => s.reverseTransactionAsync);
   const loadFinanceState = useFinanceStore((s) => s.loadFinanceState);
   const createManualAdjustmentAsync = useFinanceStore((s) => s.createManualAdjustmentAsync);
@@ -238,6 +239,7 @@ export function TransactionsLedgerPage(): React.JSX.Element {
           columns={txnColumns}
           data={[...transactions].reverse()}
           rowKey={(r) => String(r.id)}
+          isLoading={isLoading && transactions.length === 0}
           emptyTitle="No transactions"
         />
       ) : (
@@ -245,6 +247,7 @@ export function TransactionsLedgerPage(): React.JSX.Element {
           columns={coaColumns}
           data={accounts}
           rowKey={(r) => String(r.id)}
+          isLoading={isLoading && accounts.length === 0}
           emptyTitle="No accounts"
         />
       )}

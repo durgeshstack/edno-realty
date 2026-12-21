@@ -38,6 +38,7 @@ function ClawbackBadge({ status }: { status: ClawbackStatus }): React.JSX.Elemen
 
 export function ClawbacksPage(): React.JSX.Element {
   const clawbacks = useFinanceStore((s) => s.clawbacks);
+  const isLoading = useFinanceStore((s) => s.isLoading);
   const loadFinanceState = useFinanceStore((s) => s.loadFinanceState);
   const markClawbackManualInvoiceAsync = useFinanceStore((s) => s.markClawbackManualInvoiceAsync);
 
@@ -155,6 +156,7 @@ export function ClawbacksPage(): React.JSX.Element {
         columns={columns}
         data={clawbacks}
         rowKey={(r) => String(r.id)}
+        isLoading={isLoading && clawbacks.length === 0}
         emptyTitle="No clawbacks"
         emptyDescription="When a confirmed booking is cancelled within the 30-day window, clawback entries appear here."
       />

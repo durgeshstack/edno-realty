@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiClient } from '@/lib/api-client';
 import { PublicInviteFlow } from '@/features/city-admins/components/public-invite-flow';
 import { useExternalUsersStore } from '../../stores/external-users-store';
 import {
@@ -91,10 +92,31 @@ describe('External Users (RESPONSIBILITY-06)', () => {
     expect(screen.queryByText('Jaipur')).not.toBeInTheDocument();
   });
 
-  it('allows Marketing invite flow to skip 2FA while Accountant requires it', () => {
+  it('allows Marketing invite flow to skip 2FA while Accountant requires it', async () => {
+    vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
+      success: true,
+      message: 'ok',
+      data: {
+        valid: true,
+        account_type: 'user',
+        role: 'marketing',
+        name: 'Marketing User',
+        email: 'mkt@test.local',
+        twofa_required: false,
+        expires_at: null,
+      },
+    });
+    const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValueOnce({
+      success: true,
+      message: 'ok',
+      data: { status: 'active' },
+    });
+
     render(<PublicInviteFlow token="demo-marketing-invite" />);
 
-    expect(screen.getByText(/set up 2fa \(optional\)/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText(/set up 2fa \(optional\)/i)).toBeInTheDocument();
+    });
     fireEvent.click(screen.getByRole('button', { name: /continue/i }));
     fireEvent.change(screen.getByLabelText(/new password/i), { target: { value: 'Strong@123' } });
     fireEvent.change(screen.getByLabelText(/confirm password/i), { target: { value: 'Strong@123' } });
@@ -102,6 +124,14 @@ describe('External Users (RESPONSIBILITY-06)', () => {
 
     expect(screen.getByRole('button', { name: /skip for now/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /skip for now/i }));
-    expect(screen.getByText(/account set up complete/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(postSpy).toHaveBeenCalledWith('/invites/complete', {
+        token: 'demo-marketing-invite',
+        account_type: 'user',
+        password: 'Strong@123',
+        twofa_enabled: false,
+      });
+      expect(screen.getByText(/account set up complete/i)).toBeInTheDocument();
+    });
   });
 });

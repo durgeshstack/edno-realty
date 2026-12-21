@@ -18,6 +18,7 @@ import {
   Video,
   XCircle,
 } from 'lucide-react';
+import { LoadingState } from '@/components/common/states';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -68,6 +69,7 @@ export function ProjectDetailPage({
 
   const projects = useProjectsStore((s) => s.projects);
   const history = useProjectsStore((s) => s.history);
+  const isLoading = useProjectsStore((s) => s.isLoading);
   const loadProjects = useProjectsStore((s) => s.loadProjects);
   const approveProjectAsync = useProjectsStore((s) => s.approveProjectAsync);
   const rejectProjectAsync = useProjectsStore((s) => s.rejectProjectAsync);
@@ -122,6 +124,14 @@ export function ProjectDetailPage({
     roleScope === 'city_admin'
       ? '/city-admin/projects/approvals'
       : '/super-admin/projects/pending-approval';
+
+  if (!project && isLoading) {
+    return (
+      <PageContainer>
+        <LoadingState label="Loading project details..." />
+      </PageContainer>
+    );
+  }
 
   if (!project) {
     return (

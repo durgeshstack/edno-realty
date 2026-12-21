@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import type { DropdownOption } from '@real-estate/shared';
 import { SearchInput } from '@/components/common/search-input';
+import { LoadingState } from '@/components/common/states';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
@@ -56,6 +57,7 @@ export function RolesListPage() {
   const searchParams = useSearchParams();
 
   const roles = useRolesStore((s) => s.roles);
+  const isLoading = useRolesStore((s) => s.isLoading);
   const loadError = useRolesStore((s) => s.error);
   const isUnauthorized = useRolesStore((s) => s.isUnauthorized);
   const loadRoles = useRolesStore((s) => s.loadRoles);
@@ -387,7 +389,9 @@ export function RolesListPage() {
         </div>
       </Card>
 
-      {filteredRoles.length === 0 ? (
+      {isLoading && roles.length === 0 ? (
+        <LoadingState label="Loading roles..." />
+      ) : filteredRoles.length === 0 ? (
         <Card className="p-10 text-center">
           <p className="text-base font-semibold text-foreground">No roles found matching filters</p>
           <Button

@@ -65,6 +65,7 @@ export function ProjectsListPage({
   scopedCityId = 1,
 }: ProjectsListPageProps): React.JSX.Element {
   const projects = useProjectsStore((s) => s.projects);
+  const isLoading = useProjectsStore((s) => s.isLoading);
   const loadProjects = useProjectsStore((s) => s.loadProjects);
   const unpublishProjectAsync = useProjectsStore((s) => s.unpublishProjectAsync);
   const archiveProjectAsync = useProjectsStore((s) => s.archiveProjectAsync);
@@ -414,6 +415,7 @@ export function ProjectsListPage({
         columns={columns}
         data={filtered}
         rowKey={(row) => String(row.id)}
+        isLoading={isLoading && projects.length === 0}
         sortBy={sortBy}
         sortOrder={sortOrder}
         onSortChange={handleSort}
