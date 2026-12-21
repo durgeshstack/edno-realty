@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+export NVM_DIR="$HOME/.nvm"
+source "$NVM_DIR/nvm.sh"
+nvm use 26.15.1
+
+node -v
+pnpm -v
+
 APP_DIR="/var/www/edno-realty"
 BRANCH="main"
 
