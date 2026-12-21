@@ -164,7 +164,7 @@ export function LandingPage() {
 
             <h1 className="text-4xl font-bold leading-[1.12] tracking-tight sm:text-5xl">
               <span className="block text-foreground">Redefining Real Estate.</span>
-              <span className="block text-primary"> Opportunities.</span>
+              <span className="block text-primary">Connecting Opportunities.</span>
             </h1>
 
             <p className="max-w-lg text-base leading-relaxed text-muted-foreground">
