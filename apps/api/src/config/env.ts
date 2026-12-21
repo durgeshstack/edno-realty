@@ -48,9 +48,14 @@ const envSchema = z.object({
    REDIS_USERNAME: z.string().default('default'),
 
   // Storage
-  STORAGE_DRIVER: z.enum(['local']).default('local'),
+  STORAGE_DRIVER: z.enum(['local', 's3', 'other']).default('local'),
   STORAGE_LOCAL_PATH: z.string().default('../../storage/uploads'),
   STORAGE_MAX_FILE_SIZE_MB: z.coerce.number().positive().default(10),
+  STORAGE_S3_BUCKET: z.string().default('assets'),
+  AWS_ENDPOINT_URL_S3: z.string().optional().default(''),
+  AWS_ACCESS_KEY_ID: z.string().optional().default(''),
+  AWS_SECRET_ACCESS_KEY: z.string().optional().default(''),
+  AWS_REGION: z.string().default('us-east-1'),
 
   // Queue Worker
   WORKER_POLL_INTERVAL_MS: z.coerce.number().int().min(100).default(2000),

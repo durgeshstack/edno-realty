@@ -2,6 +2,14 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { ERROR_CODES } from '@real-estate/shared';
 import { env } from '../../config/env.js';
 import { db } from '../database/index.js';
@@ -48,10 +56,11 @@ export interface UploadFileInput {
 
 export interface StorageAdapter {
   readonly driverName: string;
-  save(relativePath: string, buffer: Buffer): Promise<void>;
+  save(relativePath: string, buffer: Buffer, contentType?: string): Promise<void>;
   read(relativePath: string): Promise<Buffer>;
   delete(relativePath: string): Promise<void>;
   exists(relativePath: string): Promise<boolean>;
+  getSignedDownloadUrl?(relativePath: string, expiresInSeconds?: number): Promise<string>;
 }
 
 export const DEFAULT_ALLOWED_MIME_TYPES = [
@@ -107,6 +116,106 @@ export class LocalStorageAdapter implements StorageAdapter {
   }
 }
 
+export class S3StorageAdapter implements StorageAdapter {
+  readonly driverName = 's3';
+  private readonly client: S3Client;
+  private readonly bucket: string;
+
+  constructor(options: {
+    bucket: string;
+    endpoint?: string;
+    region: string;
+    accessKeyId: string;
+    secretAccessKey: string;
+  }) {
+    if (!options.accessKeyId || !options.secretAccessKey) {
+      throw new Error('AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY are required for S3/Object Storage');
+    }
+    this.bucket = options.bucket;
+    this.client = new S3Client({
+      region: options.region,
+      endpoint: options.endpoint || undefined,
+      forcePathStyle: true,
+      credentials: {
+        accessKeyId: options.accessKeyId,
+        secretAccessKey: options.secretAccessKey,
+      },
+    });
+  }
+
+  private normalizeKey(relativePath: string): string {
+    const clean = relativePath.replace(/\\/g, '/').replace(/^\/+/, '');
+    if (!clean || clean.includes('..')) {
+      throw new BadRequestError('Invalid storage path');
+    }
+    return clean;
+  }
+
+  async save(relativePath: string, buffer: Buffer, contentType?: string): Promise<void> {
+    const Key = this.normalizeKey(relativePath);
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key,
+        Body: buffer,
+        ContentType: contentType,
+      }),
+    );
+  }
+
+  async read(relativePath: string): Promise<Buffer> {
+    const Key = this.normalizeKey(relativePath);
+    const res = await this.client.send(
+      new GetObjectCommand({
+        Bucket: this.bucket,
+        Key,
+      }),
+    );
+    if (!res.Body) {
+      throw new NotFoundError('File not found in object storage', ERROR_CODES.FILE_NOT_FOUND);
+    }
+    const bytes = await res.Body.transformToByteArray();
+    return Buffer.from(bytes);
+  }
+
+  async delete(relativePath: string): Promise<void> {
+    const Key = this.normalizeKey(relativePath);
+    await this.client.send(
+      new DeleteObjectCommand({
+        Bucket: this.bucket,
+        Key,
+      }),
+    );
+  }
+
+  async exists(relativePath: string): Promise<boolean> {
+    const Key = this.normalizeKey(relativePath);
+    try {
+      await this.client.send(
+        new HeadObjectCommand({
+          Bucket: this.bucket,
+          Key,
+        }),
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async getSignedDownloadUrl(relativePath: string, expiresInSeconds = 3600): Promise<string> {
+    const Key = this.normalizeKey(relativePath);
+    return getSignedUrl(
+      this.client,
+      new GetObjectCommand({
+        Bucket: this.bucket,
+        Key,
+      }),
+      { expiresIn: expiresInSeconds },
+    );
+  }
+}
+
 class StorageService {
   private adapter: StorageAdapter;
 
@@ -143,7 +252,7 @@ class StorageService {
     const relativePath = path.posix.join(input.category, storedName);
     const checksumSha256 = crypto.createHash('sha256').update(input.buffer).digest('hex');
 
-    await this.adapter.save(relativePath, input.buffer);
+    await this.adapter.save(relativePath, input.buffer, input.mimeType);
 
     const [record] = await db('files')
       .insert({
@@ -198,8 +307,30 @@ class StorageService {
       updated_at: new Date(),
     });
   }
+
+  async getFileSignedUrl(fileId: string, expiresInSeconds = 3600): Promise<string | null> {
+    if (!this.adapter.getSignedDownloadUrl) {
+      return null;
+    }
+    const record = await db('files').where({ id: fileId }).whereNull('deleted_at').first();
+    if (!record) {
+      throw new NotFoundError('File not found', ERROR_CODES.FILE_NOT_FOUND);
+    }
+    return this.adapter.getSignedDownloadUrl(record.storage_path, expiresInSeconds);
+  }
 }
 
-export const storageService = new StorageService(
-  new LocalStorageAdapter(resolveStorageRoot(env.STORAGE_LOCAL_PATH)),
-);
+function createStorageAdapter(): StorageAdapter {
+  if (env.STORAGE_DRIVER === 's3' || env.STORAGE_DRIVER === 'other') {
+    return new S3StorageAdapter({
+      bucket: env.STORAGE_S3_BUCKET,
+      endpoint: env.AWS_ENDPOINT_URL_S3,
+      region: env.AWS_REGION,
+      accessKeyId: env.AWS_ACCESS_KEY_ID,
+      secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
+    });
+  }
+  return new LocalStorageAdapter(resolveStorageRoot(env.STORAGE_LOCAL_PATH));
+}
+
+export const storageService = new StorageService(createStorageAdapter());
