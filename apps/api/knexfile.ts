@@ -26,11 +26,13 @@ const config: Record<string, Knex.Config> = {
     migrations: {
       directory: path.resolve(__dirname, 'src/core/database/migrations'),
       extension: 'ts',
+      loadExtensions: ['.ts'],
       tableName: 'knex_migrations',
     },
     seeds: {
       directory: path.resolve(__dirname, 'src/core/database/seeds'),
       extension: 'ts',
+      loadExtensions: ['.ts'],
     },
   },
   test: {
@@ -46,11 +48,13 @@ const config: Record<string, Knex.Config> = {
     migrations: {
       directory: path.resolve(__dirname, 'src/core/database/migrations'),
       extension: 'ts',
+      loadExtensions: ['.ts'],
       tableName: 'knex_migrations',
     },
     seeds: {
       directory: path.resolve(__dirname, 'src/core/database/seeds'),
       extension: 'ts',
+      loadExtensions: ['.ts'],
     },
   },
   production: {
@@ -70,11 +74,13 @@ const config: Record<string, Knex.Config> = {
     migrations: {
       directory: path.resolve(__dirname, 'dist/core/database/migrations'),
       extension: 'js',
+      loadExtensions: ['.js'],
       tableName: 'knex_migrations',
     },
     seeds: {
       directory: path.resolve(__dirname, 'dist/core/database/seeds'),
       extension: 'js',
+      loadExtensions: ['.js'],
     },
   },
 };
