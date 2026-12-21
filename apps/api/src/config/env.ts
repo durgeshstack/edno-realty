@@ -45,6 +45,7 @@ const envSchema = z.object({
   REDIS_PASSWORD: z.string().optional().default(''),
   REDIS_DB: z.coerce.number().int().min(0).default(0),
   REDIS_KEY_PREFIX: z.string().default('re:'),
+   REDIS_USERNAME: z.string().default('default'),
 
   // Storage
   STORAGE_DRIVER: z.enum(['local']).default('local'),

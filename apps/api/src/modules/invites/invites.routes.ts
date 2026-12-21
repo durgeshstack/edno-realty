@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { passwordSchema } from '@real-estate/validation';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { db, withTransaction } from '../../core/database/index.js';
 import { AppError, BadRequestError, NotFoundError } from '../../core/errors/index.js';
@@ -18,13 +19,7 @@ const verifyInviteQuerySchema = z.object({
 const completeInviteSchema = z.object({
   token: z.string().trim().min(1, 'Invite token is required'),
   account_type: accountTypeSchema.optional().default('user'),
-  password: z
-    .string()
-    .min(8, 'Password must be at least 8 characters')
-    .regex(/[A-Z]/, 'Password must contain at least 1 uppercase letter')
-    .regex(/[a-z]/, 'Password must contain at least 1 lowercase letter')
-    .regex(/\d/, 'Password must contain at least 1 number')
-    .regex(/[^A-Za-z0-9]/, 'Password must contain at least 1 special character'),
+  password: passwordSchema,
   twofa_enabled: z.boolean().optional().default(false),
 });
 

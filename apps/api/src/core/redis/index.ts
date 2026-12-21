@@ -17,8 +17,10 @@ export function getRedisClient(): Redis {
   redisInstance = new Redis({
     host: env.REDIS_HOST,
     port: env.REDIS_PORT,
+    username: env.REDIS_USERNAME || "default",
     password: env.REDIS_PASSWORD || undefined,
     db: env.REDIS_DB,
+    tls: {},
     keyPrefix: env.REDIS_KEY_PREFIX,
     lazyConnect: true,
     maxRetriesPerRequest: 3,

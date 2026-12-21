@@ -17,6 +17,7 @@ const config: Record<string, Knex.Config> = {
       database: process.env.DB_NAME ?? 'real_estate_dev',
       user: process.env.DB_USER ?? 'postgres',
       password: process.env.DB_PASSWORD ?? 'postgres',
+      ssl: process.env.DB_SSL === 'true' || process.env.DB_SSL === '1' ? { rejectUnauthorized: true } : false,
     },
     pool: {
       min: Number(process.env.DB_POOL_MIN ?? 2),
@@ -40,6 +41,7 @@ const config: Record<string, Knex.Config> = {
       database: process.env.DB_NAME ?? 'real_estate_dev',
       user: process.env.DB_USER ?? 'postgres',
       password: process.env.DB_PASSWORD ?? 'postgres',
+      ssl: process.env.DB_SSL === 'true' || process.env.DB_SSL === '1' ? { rejectUnauthorized: true } : false,
     },
     migrations: {
       directory: path.resolve(__dirname, 'src/core/database/migrations'),

@@ -12,9 +12,10 @@ export const INITIAL_CITY_ADMIN_RECORDS: CityAdminRecord[] = [];
 export const INITIAL_CITY_ADMIN_AUDIT_LOGS: CityAdminAuditLog[] = [];
 
 export function validatePasswordPolicy(password: string): PasswordPolicyResult {
-  const minLength = password.length >= 8;
-  const hasUpper = /[A-Z]/.test(password);
-  const hasLower = /[a-z]/.test(password);
+  const minLength = password.length >= 6;
+  const hasLetter = /[A-Za-z]/.test(password);
+  const hasUpper = hasLetter;
+  const hasLower = hasLetter;
   const hasDigit = /\d/.test(password);
   const hasSpecial = /[^A-Za-z0-9]/.test(password);
   return {
@@ -23,7 +24,7 @@ export function validatePasswordPolicy(password: string): PasswordPolicyResult {
     hasLower,
     hasDigit,
     hasSpecial,
-    valid: minLength && hasUpper && hasLower && hasDigit && hasSpecial,
+    valid: minLength && hasLetter && hasDigit && hasSpecial,
   };
 }
 

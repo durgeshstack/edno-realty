@@ -14,13 +14,15 @@ describe('validation schemas', () => {
 
   it('passwordSchema enforces complexity rules', () => {
     expect(passwordSchema.safeParse('weak').success).toBe(false);
-    expect(passwordSchema.safeParse('StrongPass1').success).toBe(true);
+    expect(passwordSchema.safeParse('abc123').success).toBe(false);
+    expect(passwordSchema.safeParse('abc1@a').success).toBe(true);
+    expect(passwordSchema.safeParse('StrongPass1!').success).toBe(true);
   });
 
   it('registerSchema normalizes email', () => {
     const result = registerSchema.parse({
       email: '  USER@Example.COM ',
-      password: 'Password123',
+      password: 'password123!',
       firstName: 'Ada',
       lastName: 'Lovelace',
     });

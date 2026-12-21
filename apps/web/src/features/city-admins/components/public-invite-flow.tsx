@@ -313,10 +313,10 @@ export function PublicInviteFlow({
                 </div>
 
                 <ul className="space-y-1 rounded-xl border border-border bg-muted/30 p-3">
-                  <PolicyItem ok={policy.minLength} label="At least 8 characters" />
+                  <PolicyItem ok={policy.minLength} label="At least 6 characters" />
                   <PolicyItem
-                    ok={policy.hasUpper && policy.hasLower}
-                    label="1 uppercase & 1 lowercase letter"
+                    ok={policy.hasUpper || policy.hasLower}
+                    label="At least 1 letter"
                   />
                   <PolicyItem ok={policy.hasDigit} label="At least 1 number" />
                   <PolicyItem ok={policy.hasSpecial} label="At least 1 special character" />
