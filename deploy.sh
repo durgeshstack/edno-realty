@@ -38,6 +38,7 @@ export NEXT_PUBLIC_API_URL="https://api.ednorealty.com/api/v1"
 
 echo "Using API URL: $NEXT_PUBLIC_API_URL"
 
+rm -rf apps/web/.next
 pnpm --filter '@real-estate/web...' run build
 
 echo "Running production database migrations..."

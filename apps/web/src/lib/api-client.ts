@@ -29,8 +29,24 @@ export interface RequestOptions extends Omit<RequestInit, 'body'> {
   skipAuth?: boolean;
 }
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '') ?? 'http://localhost:4000/api/v1';
+export function getApiBaseUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_API_URL?.trim();
+  if (configured) {
+    return configured.replace(/\/$/, '');
+  }
+
+  if (typeof window !== 'undefined') {
+    const { hostname, protocol } = window.location;
+    if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
+      if (hostname.endsWith('ednorealty.com')) {
+        return 'https://api.ednorealty.com/api/v1';
+      }
+      return `${protocol}//api.${hostname.replace(/^www\./, '')}/api/v1`;
+    }
+  }
+
+  return 'http://localhost:4000/api/v1';
+}
 
 let accessTokenGetter: () => string | null = () => null;
 let tokenRefresher: (() => Promise<string | null>) | null = null;
@@ -56,7 +72,7 @@ export function configureApiClient(config: {
 
 function buildUrl(path: string, params?: RequestOptions['params']): string {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  const url = new URL(`${API_BASE_URL}${normalizedPath}`);
+  const url = new URL(`${getApiBaseUrl()}${normalizedPath}`);
   if (params) {
     for (const [key, value] of Object.entries(params)) {
       if (value === undefined || value === null || value === '') continue;
