@@ -30,10 +30,14 @@ git reset --hard "origin/$BRANCH"
 echo "Installing dependencies..."
 pnpm install --frozen-lockfile
 
-echo "Building API and its workspace dependencies..."
+echo "Building API..."
 pnpm --filter '@real-estate/api...' run build
 
-echo "Building frontend and its workspace dependencies..."
+echo "Building frontend..."
+export NEXT_PUBLIC_API_URL="https://api.ednorealty.com/api/v1"
+
+echo "Using API URL: $NEXT_PUBLIC_API_URL"
+
 pnpm --filter '@real-estate/web...' run build
 
 echo "Running production database migrations..."
