@@ -1,10 +1,10 @@
-import { ComingSoonPage } from '@/components/common/coming-soon';
+import { Suspense } from 'react';
+import { CityAdminDashboard } from '@/features/city-admin-dashboard/components/city-admin-dashboard';
 
 export default function CityAdminDashboardPage() {
   return (
-    <ComingSoonPage
-      title="City Admin Dashboard"
-      description="City-scoped overview for Jaipur operations, team, leads, projects, and reports."
-    />
+    <Suspense fallback={null}>
+      <CityAdminDashboard />
+    </Suspense>
   );
 }

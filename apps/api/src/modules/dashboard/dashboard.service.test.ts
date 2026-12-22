@@ -4,11 +4,15 @@ import {
   calcDashboardPercent,
   getDashboardPreviousPeriod,
 } from '@real-estate/shared';
-import { superAdminDashboardQuerySchema } from '@real-estate/validation';
+import {
+  cityAdminDashboardQuerySchema,
+  superAdminDashboardQuerySchema,
+} from '@real-estate/validation';
 import { buildApp } from '../../app.js';
 import type { DashboardRepository } from './dashboard.repository.js';
 import {
   DashboardService,
+  buildCityAdminDashboardCacheKey,
   buildDashboardCacheKey,
   type DashboardCacheAdapter,
 } from './dashboard.service.js';
@@ -101,6 +105,36 @@ function createMockRepo(): DashboardRepository {
       partners_pending_approval: 5,
       builder_commission_pending: 2,
       payouts_pending: 2,
+      sla_breached_leads: 8,
+    }),
+    getCityAdminUserScope: vi.fn().mockResolvedValue({
+      id: 1,
+      name: 'Jaipur',
+      state_code: 'RJ',
+    }),
+    getCityAdminKpiCounts: vi.fn().mockResolvedValue({
+      leadsCurr: 2400,
+      leadsPrev: 2133,
+      siteVisitsCurr: 320,
+      siteVisitsPrev: 290,
+      bookingsCurr: 140,
+      bookingsPrev: 129,
+      partnersCurr: 15,
+      partnersPrev: 14,
+      customersCurr: 1250,
+      customersPrev: 1134,
+    }),
+    getCityAdminProjectPerformance: vi.fn().mockResolvedValue({
+      projects: [
+        { id: '10', name: 'Green Valley', leads: 500, bookings: 32, conversion_percent: 6.4 },
+      ],
+      total_count: 1,
+    }),
+    getCityAdminPendingActions: vi.fn().mockResolvedValue({
+      projects_pending_approval: 3,
+      inventory_pending_verification: 15,
+      bookings_pending_verification: 5,
+      duplicate_leads_pending: 3,
       sla_breached_leads: 8,
     }),
   } as unknown as DashboardRepository;
@@ -208,6 +242,78 @@ describe('Super Admin Dashboard API', () => {
       const res = await app.inject({
         method: 'GET',
         url: '/api/v1/dashboard/super-admin/summary?from=2026-12-01&to=2026-12-31',
+      });
+      expect(res.statusCode).toBe(401);
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+describe('City Admin Dashboard API', () => {
+  it('validates date range up to 2 years and builds city-scoped cache keys', () => {
+    const valid = cityAdminDashboardQuerySchema.parse({
+      from: '2026-12-01',
+      to: '2026-12-31',
+      bypass_cache: 'true',
+    });
+    expect(valid.from).toBe('2026-12-01');
+    expect(valid.to).toBe('2026-12-31');
+    expect(valid.bypass_cache).toBe(true);
+
+    expect(() =>
+      cityAdminDashboardQuerySchema.parse({ from: '2023-01-01', to: '2026-12-31' }),
+    ).toThrow(/730 days/i);
+
+    expect(buildCityAdminDashboardCacheKey('summary', 1, '2026-12-01', '2026-12-31')).toBe(
+      'dashboard:city_admin:1:summary:2026-12-01:2026-12-31',
+    );
+  });
+
+  it('auto-scopes summary, project performance, and pending actions to city and honors cache', async () => {
+    const repo = createMockRepo();
+    const cache = createMemoryCache();
+    const service = new DashboardService(repo, cache);
+    const query = cityAdminDashboardQuerySchema.parse({
+      from: '2026-12-01',
+      to: '2026-12-31',
+    });
+
+    const first = await service.getCityAdminSummary(7, query);
+    expect(first.cacheStatus).toBe('MISS');
+    expect(first.payload.city).toEqual({ id: 1, name: 'Jaipur', state_code: 'RJ' });
+    expect(first.payload.kpi.leads.total).toBe(2400);
+    expect(first.payload.pending_actions.inventory_pending_verification).toBe(15);
+    expect(repo.getCityAdminKpiCounts).toHaveBeenCalledTimes(1);
+
+    const second = await service.getCityAdminSummary(7, query);
+    expect(second.cacheStatus).toBe('HIT');
+    expect(repo.getCityAdminKpiCounts).toHaveBeenCalledTimes(1);
+
+    const projects = await service.getCityAdminProjectPerformance(7, query);
+    expect(projects.payload.projects).toHaveLength(1);
+    expect(projects.payload.projects[0]?.name).toBe('Green Valley');
+
+    const pending = await service.getCityAdminPendingActions(7, query);
+    expect(pending.payload.pending_actions.bookings_pending_verification).toBe(5);
+  });
+
+  it('rejects City Admin without an assigned city and requires auth on mounted routes', async () => {
+    const repo = createMockRepo();
+    (repo.getCityAdminUserScope as ReturnType<typeof vi.fn>).mockResolvedValueOnce(null);
+    const service = new DashboardService(repo, createMemoryCache());
+    const query = cityAdminDashboardQuerySchema.parse({
+      from: '2026-12-01',
+      to: '2026-12-31',
+    });
+
+    await expect(service.getCityAdminSummary(99, query)).rejects.toThrow(/assigned to an active city/i);
+
+    const app = await buildApp();
+    try {
+      const res = await app.inject({
+        method: 'GET',
+        url: '/api/v1/dashboard/city-admin/summary?from=2026-12-01&to=2026-12-31',
       });
       expect(res.statusCode).toBe(401);
     } finally {

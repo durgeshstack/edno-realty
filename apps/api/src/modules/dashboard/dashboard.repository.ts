@@ -1,6 +1,9 @@
 import type { Knex } from 'knex';
 import {
   calcDashboardPercent,
+  type CityAdminDashboardCityInfo,
+  type CityAdminPendingActions,
+  type CityAdminProjectPerformanceItem,
   type DashboardActivityFeedItem,
   type DashboardActivityType,
   type DashboardAlerts,
@@ -1095,6 +1098,262 @@ export class DashboardRepository {
       partners_pending_approval: toNum(partRes?.count),
       builder_commission_pending: toNum(bcRes?.count),
       payouts_pending: toNum(payRes?.count),
+      sla_breached_leads: toNum(slaRes?.count),
+    };
+  }
+
+  async getCityAdminUserScope(userId: number): Promise<CityAdminDashboardCityInfo | null> {
+    const row = await this.database('users as u')
+      .join('cities as c', 'c.id', 'u.city_id')
+      .join('states as s', 's.id', 'c.state_id')
+      .where('u.id', userId)
+      .whereNull('u.deleted_at')
+      .whereNull('c.deleted_at')
+      .select('c.id', 'c.name', 's.code as state_code')
+      .first<{ id: string | number; name: string; state_code: string } | undefined>();
+
+    if (!row) return null;
+    return {
+      id: toNum(row.id),
+      name: String(row.name),
+      state_code: String(row.state_code),
+    };
+  }
+
+  async getCityAdminKpiCounts(
+    cityId: number,
+    from: string,
+    to: string,
+    prevFrom: string,
+    prevTo: string,
+  ): Promise<{
+    leadsCurr: number;
+    leadsPrev: number;
+    siteVisitsCurr: number;
+    siteVisitsPrev: number;
+    bookingsCurr: number;
+    bookingsPrev: number;
+    partnersCurr: number;
+    partnersPrev: number;
+    customersCurr: number;
+    customersPrev: number;
+  }> {
+    const fromTs = `${from}T00:00:00.000Z`;
+    const toTs = `${to}T23:59:59.999Z`;
+    const prevFromTs = `${prevFrom}T00:00:00.000Z`;
+    const prevToTs = `${prevTo}T23:59:59.999Z`;
+
+    const [
+      leadsCurrRes,
+      leadsPrevRes,
+      svCurrRes,
+      svPrevRes,
+      bookingsCurrRes,
+      bookingsPrevRes,
+      partnersCurrRes,
+      partnersPrevRes,
+      customersCurrRes,
+      customersPrevRes,
+    ] = await Promise.all([
+      this.database('leads')
+        .where({ city_id: cityId })
+        .whereNull('deleted_at')
+        .whereBetween('created_at', [fromTs, toTs])
+        .count<{ count: string }>('* as count')
+        .first(),
+      this.database('leads')
+        .where({ city_id: cityId })
+        .whereNull('deleted_at')
+        .whereBetween('created_at', [prevFromTs, prevToTs])
+        .count<{ count: string }>('* as count')
+        .first(),
+      this.database('site_visits as sv')
+        .join('leads as l', 'l.id', 'sv.lead_id')
+        .where('l.city_id', cityId)
+        .whereNull('l.deleted_at')
+        .whereBetween('sv.scheduled_date', [from, to])
+        .count<{ count: string }>('* as count')
+        .first(),
+      this.database('site_visits as sv')
+        .join('leads as l', 'l.id', 'sv.lead_id')
+        .where('l.city_id', cityId)
+        .whereNull('l.deleted_at')
+        .whereBetween('sv.scheduled_date', [prevFrom, prevTo])
+        .count<{ count: string }>('* as count')
+        .first(),
+      this.database('bookings as b')
+        .join('projects as p', 'p.id', 'b.project_id')
+        .where('p.city_id', cityId)
+        .whereNull('p.deleted_at')
+        .andWhere('b.status', 'confirmed')
+        .whereBetween('b.booking_date', [from, to])
+        .count<{ count: string }>('* as count')
+        .first(),
+      this.database('bookings as b')
+        .join('projects as p', 'p.id', 'b.project_id')
+        .where('p.city_id', cityId)
+        .whereNull('p.deleted_at')
+        .andWhere('b.status', 'confirmed')
+        .whereBetween('b.booking_date', [prevFrom, prevTo])
+        .count<{ count: string }>('* as count')
+        .first(),
+      this.database('partner_city_mappings as pcm')
+        .join('partners as pt', 'pt.id', 'pcm.partner_id')
+        .where('pcm.city_id', cityId)
+        .whereNull('pt.deleted_at')
+        .andWhere('pt.status', 'approved')
+        .where('pcm.created_at', '<=', toTs)
+        .count<{ count: string }>('* as count')
+        .first(),
+      this.database('partner_city_mappings as pcm')
+        .join('partners as pt', 'pt.id', 'pcm.partner_id')
+        .where('pcm.city_id', cityId)
+        .whereNull('pt.deleted_at')
+        .andWhere('pt.status', 'approved')
+        .where('pcm.created_at', '<=', prevToTs)
+        .count<{ count: string }>('* as count')
+        .first(),
+      this.database('customers')
+        .where({ city_id: cityId })
+        .whereNull('deleted_at')
+        .whereBetween('created_at', [fromTs, toTs])
+        .count<{ count: string }>('* as count')
+        .first(),
+      this.database('customers')
+        .where({ city_id: cityId })
+        .whereNull('deleted_at')
+        .whereBetween('created_at', [prevFromTs, prevToTs])
+        .count<{ count: string }>('* as count')
+        .first(),
+    ]);
+
+    return {
+      leadsCurr: toNum(leadsCurrRes?.count),
+      leadsPrev: toNum(leadsPrevRes?.count),
+      siteVisitsCurr: toNum(svCurrRes?.count),
+      siteVisitsPrev: toNum(svPrevRes?.count),
+      bookingsCurr: toNum(bookingsCurrRes?.count),
+      bookingsPrev: toNum(bookingsPrevRes?.count),
+      partnersCurr: toNum(partnersCurrRes?.count),
+      partnersPrev: toNum(partnersPrevRes?.count),
+      customersCurr: toNum(customersCurrRes?.count),
+      customersPrev: toNum(customersPrevRes?.count),
+    };
+  }
+
+  async getCityAdminProjectPerformance(
+    cityId: number,
+    from: string,
+    to: string,
+    limit = 5,
+  ): Promise<{ projects: CityAdminProjectPerformanceItem[]; total_count: number }> {
+    const fromTs = `${from}T00:00:00.000Z`;
+    const toTs = `${to}T23:59:59.999Z`;
+
+    const [rowsResult, countRow] = await Promise.all([
+      this.database.raw<{
+        rows: Array<{ id: string | number; name: string; leads: number; bookings: number }>;
+      }>(
+        `
+        WITH lead_agg AS (
+          SELECT l.project_id, COUNT(*)::int AS leads
+          FROM leads l
+          WHERE l.city_id = ?
+            AND l.deleted_at IS NULL
+            AND l.created_at BETWEEN ? AND ?
+          GROUP BY l.project_id
+        ),
+        booking_agg AS (
+          SELECT b.project_id, COUNT(*)::int AS bookings
+          FROM bookings b
+          JOIN projects p ON p.id = b.project_id
+          WHERE p.city_id = ?
+            AND p.deleted_at IS NULL
+            AND b.status = 'confirmed'
+            AND b.booking_date BETWEEN ? AND ?
+          GROUP BY b.project_id
+        )
+        SELECT
+          p.id,
+          p.name,
+          COALESCE(la.leads, 0)::int AS leads,
+          COALESCE(ba.bookings, 0)::int AS bookings
+        FROM projects p
+        LEFT JOIN lead_agg la ON la.project_id = p.id
+        LEFT JOIN booking_agg ba ON ba.project_id = p.id
+        WHERE p.city_id = ?
+          AND p.status = 'published'
+          AND p.deleted_at IS NULL
+        ORDER BY leads DESC, bookings DESC, p.name ASC
+        LIMIT ?
+        `,
+        [cityId, fromTs, toTs, cityId, from, to, cityId, limit],
+      ),
+      this.database('projects')
+        .where({ city_id: cityId, status: 'published' })
+        .whereNull('deleted_at')
+        .count<{ count: string }>('* as count')
+        .first(),
+    ]);
+
+    return {
+      projects: rowsResult.rows.map((row) => {
+        const leads = toNum(row.leads);
+        const bookings = toNum(row.bookings);
+        return {
+          id: String(row.id),
+          name: row.name,
+          leads,
+          bookings,
+          conversion_percent: calcDashboardPercent(bookings, leads),
+        };
+      }),
+      total_count: toNum(countRow?.count),
+    };
+  }
+
+  async getCityAdminPendingActions(cityId: number): Promise<CityAdminPendingActions> {
+    const [projRes, invRes, bookRes, dupRes, slaRes] = await Promise.all([
+      this.database('projects')
+        .where({ city_id: cityId, status: 'pending_approval' })
+        .whereNull('deleted_at')
+        .count<{ count: string }>('* as count')
+        .first(),
+      this.database('unit_change_requests as ucr')
+        .join('projects as p', 'p.id', 'ucr.project_id')
+        .where('p.city_id', cityId)
+        .whereNull('p.deleted_at')
+        .andWhere('ucr.status', 'pending')
+        .count<{ count: string }>('* as count')
+        .first(),
+      this.database('bookings as b')
+        .join('projects as p', 'p.id', 'b.project_id')
+        .where('p.city_id', cityId)
+        .whereNull('p.deleted_at')
+        .andWhere('b.status', 'builder_confirmed')
+        .count<{ count: string }>('* as count')
+        .first(),
+      this.database('leads')
+        .where({ city_id: cityId, duplicate_status: 'pending_review' })
+        .whereNull('deleted_at')
+        .count<{ count: string }>('* as count')
+        .first(),
+      this.database('lead_assignments as la')
+        .join('leads as l', 'l.id', 'la.lead_id')
+        .where('l.city_id', cityId)
+        .andWhere('la.sla_breached', true)
+        .whereNull('la.reassigned_at')
+        .whereNull('l.deleted_at')
+        .whereNotIn('l.status', [...SLA_EXCLUDED_LEAD_STATUSES])
+        .count<{ count: string }>('* as count')
+        .first(),
+    ]);
+
+    return {
+      projects_pending_approval: toNum(projRes?.count),
+      inventory_pending_verification: toNum(invRes?.count),
+      bookings_pending_verification: toNum(bookRes?.count),
+      duplicate_leads_pending: toNum(dupRes?.count),
       sla_breached_leads: toNum(slaRes?.count),
     };
   }

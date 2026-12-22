@@ -142,23 +142,40 @@ export const emailTemplates = {
 
   staffInvite(params: {
     name: string;
-    role: 'city_admin' | 'accountant' | 'marketing';
+    role:
+      | 'city_admin'
+      | 'accountant'
+      | 'marketing'
+      | 'call_center_manager'
+      | 'call_center_executive'
+      | 'sales_manager'
+      | 'sales_executive';
     inviteUrl: string;
     loginUrl: string;
     expiresHours: number;
     cityName?: string | null;
     isResend?: boolean;
   }): Omit<EmailMessage, 'to'> {
-    const roleLabel =
-      params.role === 'city_admin'
-        ? 'City Admin'
-        : params.role === 'accountant'
-          ? 'Accountant'
-          : 'Marketing';
-    const twoFaNote =
-      params.role === 'marketing'
-        ? 'Two-factor authentication (2FA) is optional for your account and can be enabled after login.'
-        : 'Two-factor authentication (2FA) is mandatory for your role. You will be guided to set it up on first login.';
+    const roleLabelMap: Record<typeof params.role, string> = {
+      city_admin: 'City Admin',
+      accountant: 'Accountant',
+      marketing: 'Marketing',
+      call_center_manager: 'Call Center Manager',
+      call_center_executive: 'Call Center Executive',
+      sales_manager: 'Sales Manager',
+      sales_executive: 'Sales Executive',
+    };
+    const roleLabel = roleLabelMap[params.role];
+    const twoFaOptionalRoles = new Set([
+      'marketing',
+      'call_center_manager',
+      'call_center_executive',
+      'sales_manager',
+      'sales_executive',
+    ]);
+    const twoFaNote = twoFaOptionalRoles.has(params.role)
+      ? 'Two-factor authentication (2FA) is optional for your account and can be enabled after login.'
+      : 'Two-factor authentication (2FA) is mandatory for your role. You will be guided to set it up on first login.';
     const safeName = escapeHtml(params.name);
     const safeInviteUrl = escapeHtml(params.inviteUrl);
     const safeLoginUrl = escapeHtml(params.loginUrl);

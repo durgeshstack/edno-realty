@@ -335,3 +335,92 @@ export function getCurrentMonthDateRange(now: Date = new Date()): { from: string
     to: formatUtcDate(end),
   };
 }
+
+// ---------------------------------------------------------------------------
+// City Admin Dashboard Contracts (RESPONSIBILITY-CA-01)
+// ---------------------------------------------------------------------------
+
+export interface CityAdminDashboardCityInfo {
+  id: number;
+  name: string;
+  state_code: string;
+}
+
+export interface CityAdminDashboardAppliedFilters {
+  from: string;
+  to: string;
+  previous_period: {
+    from: string;
+    to: string;
+  };
+}
+
+export interface CityAdminKpiMetric {
+  total: number;
+  previous_total: number;
+  delta_percent: number | null;
+}
+
+export interface CityAdminKpiSummary {
+  leads: CityAdminKpiMetric;
+  site_visits: CityAdminKpiMetric;
+  bookings: CityAdminKpiMetric;
+  partners: CityAdminKpiMetric;
+  customers: CityAdminKpiMetric;
+}
+
+export interface CityAdminCommissionResponse {
+  builder_received: number;
+  partner_payable: number;
+  partner_paid: number;
+  generated_at: string;
+}
+
+export interface CityAdminPendingActions {
+  projects_pending_approval: number;
+  inventory_pending_verification: number;
+  bookings_pending_verification: number;
+  duplicate_leads_pending: number;
+  sla_breached_leads: number;
+}
+
+export interface CityAdminPendingActionsResponse {
+  pending_actions: CityAdminPendingActions;
+  generated_at: string;
+}
+
+export interface CityAdminProjectPerformanceItem {
+  id: string;
+  name: string;
+  leads: number;
+  bookings: number;
+  conversion_percent: number;
+}
+
+export interface CityAdminProjectPerformanceResponse {
+  projects: CityAdminProjectPerformanceItem[];
+  total_count: number;
+  generated_at: string;
+}
+
+export interface CityAdminDashboardSummaryResponse {
+  city: CityAdminDashboardCityInfo;
+  filters: CityAdminDashboardAppliedFilters;
+  kpi: CityAdminKpiSummary;
+  lead_funnel: {
+    stages: DashboardLeadFunnelResponse['stages'];
+    conversion: {
+      lead_to_booking_percent: number;
+      lead_to_verified_percent: number;
+    };
+  };
+  commission: {
+    builder_received: number;
+    partner_payable: number;
+    partner_paid: number;
+  };
+  pending_actions: CityAdminPendingActions;
+  generated_at: string;
+  cache_ttl_seconds: number;
+  refreshed_manually: boolean;
+}

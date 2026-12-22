@@ -94,3 +94,39 @@ export const superAdminDashboardQuerySchema = z
   });
 
 export type SuperAdminDashboardQueryInput = z.infer<typeof superAdminDashboardQuerySchema>;
+
+export const cityAdminDashboardQuerySchema = z
+  .object({
+    from: isoDateString.optional(),
+    to: isoDateString.optional(),
+    bypass_cache: booleanQueryFlag,
+    limit: z.coerce.number().int().min(1).max(50).optional(),
+  })
+  .transform((parsed) => {
+    const defaults = getCurrentMonthDateRange();
+    return {
+      ...parsed,
+      from: parsed.from ?? defaults.from,
+      to: parsed.to ?? defaults.to,
+    };
+  })
+  .superRefine((val, ctx) => {
+    const span = diffCalendarDaysUtc(val.from, val.to);
+    if (span < 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['from'],
+        message: 'Invalid date range: start date must be on or before end date',
+      });
+      return;
+    }
+    if (span > DASHBOARD_MAX_DATE_RANGE_DAYS) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['to'],
+        message: `Date range cannot exceed 2 years (${DASHBOARD_MAX_DATE_RANGE_DAYS} days)`,
+      });
+    }
+  });
+
+export type CityAdminDashboardQueryInput = z.infer<typeof cityAdminDashboardQuerySchema>;

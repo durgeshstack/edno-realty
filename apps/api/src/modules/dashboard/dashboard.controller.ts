@@ -1,5 +1,9 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { superAdminDashboardQuerySchema } from '@real-estate/validation';
+import {
+  cityAdminDashboardQuerySchema,
+  superAdminDashboardQuerySchema,
+} from '@real-estate/validation';
+import { UnauthorizedError } from '../../core/errors/index.js';
 import { sendSuccess } from '../../utils/response.js';
 import { parseOrThrow } from '../../utils/validate.js';
 import type { CachedResult } from './dashboard.service.js';
@@ -82,6 +86,102 @@ export class DashboardController {
     const result = await this.service.getAlerts(query);
     applyCacheHeaders(reply, result);
     return sendSuccess(reply, result.payload, 'Alerts retrieved');
+  };
+
+  private getAuthUserId(request: FastifyRequest): number {
+    const userId = Number(request.authUser?.sub);
+    if (!Number.isInteger(userId) || userId <= 0) {
+      throw new UnauthorizedError('Valid user identity required');
+    }
+    return userId;
+  }
+
+  cityAdminSummary = async (request: FastifyRequest, reply: FastifyReply) => {
+    const userId = this.getAuthUserId(request);
+    const query = parseOrThrow(cityAdminDashboardQuerySchema, request.query ?? {});
+    const result = await this.service.getCityAdminSummary(userId, query);
+    applyCacheHeaders(reply, result);
+    return sendSuccess(reply, result.payload, 'City Admin dashboard summary retrieved');
+  };
+
+  cityAdminLeadFunnel = async (request: FastifyRequest, reply: FastifyReply) => {
+    const userId = this.getAuthUserId(request);
+    const query = parseOrThrow(cityAdminDashboardQuerySchema, request.query ?? {});
+    const result = await this.service.getCityAdminLeadFunnel(userId, query);
+    applyCacheHeaders(reply, result);
+    return sendSuccess(reply, result.payload, 'City Admin lead funnel retrieved');
+  };
+
+  cityAdminCommission = async (request: FastifyRequest, reply: FastifyReply) => {
+    const userId = this.getAuthUserId(request);
+    const query = parseOrThrow(cityAdminDashboardQuerySchema, request.query ?? {});
+    const result = await this.service.getCityAdminCommission(userId, query);
+    applyCacheHeaders(reply, result);
+    return sendSuccess(reply, result.payload, 'City Admin commission retrieved');
+  };
+
+  cityAdminTopEmployees = async (request: FastifyRequest, reply: FastifyReply) => {
+    const userId = this.getAuthUserId(request);
+    const query = parseOrThrow(cityAdminDashboardQuerySchema, request.query ?? {});
+    const result = await this.service.getCityAdminTopEmployees(userId, query);
+    applyCacheHeaders(reply, result);
+    return sendSuccess(reply, result.payload, 'City Admin top employees retrieved');
+  };
+
+  cityAdminTopPartners = async (request: FastifyRequest, reply: FastifyReply) => {
+    const userId = this.getAuthUserId(request);
+    const query = parseOrThrow(cityAdminDashboardQuerySchema, request.query ?? {});
+    const result = await this.service.getCityAdminTopPartners(userId, query);
+    applyCacheHeaders(reply, result);
+    return sendSuccess(reply, result.payload, 'City Admin top partners retrieved');
+  };
+
+  cityAdminProjectPerformance = async (request: FastifyRequest, reply: FastifyReply) => {
+    const userId = this.getAuthUserId(request);
+    const query = parseOrThrow(cityAdminDashboardQuerySchema, request.query ?? {});
+    const result = await this.service.getCityAdminProjectPerformance(userId, query);
+    applyCacheHeaders(reply, result);
+    return sendSuccess(reply, result.payload, 'City Admin project performance retrieved');
+  };
+
+  cityAdminPendingActions = async (request: FastifyRequest, reply: FastifyReply) => {
+    const userId = this.getAuthUserId(request);
+    const query = parseOrThrow(cityAdminDashboardQuerySchema, request.query ?? {});
+    const result = await this.service.getCityAdminPendingActions(userId, query);
+    applyCacheHeaders(reply, result);
+    return sendSuccess(reply, result.payload, 'City Admin pending actions retrieved');
+  };
+
+  cityAdminActivityFeed = async (request: FastifyRequest, reply: FastifyReply) => {
+    const userId = this.getAuthUserId(request);
+    const query = parseOrThrow(cityAdminDashboardQuerySchema, request.query ?? {});
+    const result = await this.service.getCityAdminActivityFeed(userId, query);
+    applyCacheHeaders(reply, result);
+    return sendSuccess(reply, result.payload, 'City Admin activity feed retrieved');
+  };
+
+  cityAdminExportPdf = async (request: FastifyRequest, reply: FastifyReply) => {
+    const userId = this.getAuthUserId(request);
+    const query = parseOrThrow(cityAdminDashboardQuerySchema, request.query ?? {});
+    const exported = await this.service.exportCityAdminDashboard(userId, query, 'pdf', {
+      ip_address: request.ip,
+      user_agent: request.headers['user-agent'] ?? null,
+    });
+    reply.header('Content-Type', exported.contentType);
+    reply.header('Content-Disposition', `attachment; filename="${exported.fileName}"`);
+    return reply.send(exported.buffer);
+  };
+
+  cityAdminExportExcel = async (request: FastifyRequest, reply: FastifyReply) => {
+    const userId = this.getAuthUserId(request);
+    const query = parseOrThrow(cityAdminDashboardQuerySchema, request.query ?? {});
+    const exported = await this.service.exportCityAdminDashboard(userId, query, 'excel', {
+      ip_address: request.ip,
+      user_agent: request.headers['user-agent'] ?? null,
+    });
+    reply.header('Content-Type', exported.contentType);
+    reply.header('Content-Disposition', `attachment; filename="${exported.fileName}"`);
+    return reply.send(exported.buffer);
   };
 }
 
