@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import { ERROR_CODES, type AuthUser } from '@real-estate/shared';
 import { env } from '../../config/env.js';
 import { recordAuditLog } from '../../core/audit/index.js';
+import { db } from '../../core/database/index.js';
+import { emailService } from '../../core/email/index.js';
 import { ConflictError, NotFoundError, UnauthorizedError } from '../../core/errors/index.js';
 import {
   hashPassword,
@@ -81,24 +83,11 @@ export class AuthService {
     return { user: toAuthUser(created, permissions) };
   }
 
-  async login(
-    input: LoginInput,
+  private async issueSessionForUser(
+    userRow: UserWithRoleRow,
     meta: RequestMeta,
+    action: 'auth.login' | 'auth.login_otp' = 'auth.login',
   ): Promise<{ user: AuthUser; accessToken: string; refreshToken: string; expiresIn: string }> {
-    const userRow = await this.repo.findUserByEmail(input.email);
-    if (!userRow) {
-      throw new UnauthorizedError('Invalid email or password', ERROR_CODES.INVALID_CREDENTIALS);
-    }
-
-    if (userRow.status !== 'active') {
-      throw new UnauthorizedError('This account has been disabled', ERROR_CODES.ACCOUNT_DISABLED);
-    }
-
-    const valid = await verifyPassword(input.password, userRow.password_hash);
-    if (!valid) {
-      throw new UnauthorizedError('Invalid email or password', ERROR_CODES.INVALID_CREDENTIALS);
-    }
-
     const permissions = await this.repo.getPermissionsForRole(userRow.role_id);
     const payload = {
       sub: String(userRow.id),
@@ -126,7 +115,7 @@ export class AuthService {
     await recordAuditLog({
       actorId: String(userRow.id),
       actorEmail: userRow.email,
-      action: 'auth.login',
+      action,
       resourceType: 'user',
       resourceId: String(userRow.id),
       ipAddress: meta.ipAddress,
@@ -140,6 +129,108 @@ export class AuthService {
       refreshToken,
       expiresIn: env.JWT_ACCESS_EXPIRES_IN,
     };
+  }
+
+  async login(
+    input: LoginInput,
+    meta: RequestMeta,
+  ): Promise<{ user: AuthUser; accessToken: string; refreshToken: string; expiresIn: string }> {
+    const userRow = await this.repo.findUserByEmail(input.email);
+    if (!userRow) {
+      throw new UnauthorizedError('Invalid email or password', ERROR_CODES.INVALID_CREDENTIALS);
+    }
+
+    if (userRow.status !== 'active') {
+      throw new UnauthorizedError('This account has been disabled', ERROR_CODES.ACCOUNT_DISABLED);
+    }
+
+    const valid = await verifyPassword(input.password, userRow.password_hash);
+    if (!valid) {
+      throw new UnauthorizedError('Invalid email or password', ERROR_CODES.INVALID_CREDENTIALS);
+    }
+
+    return this.issueSessionForUser(userRow, meta, 'auth.login');
+  }
+
+  async requestLoginOtp(email: string, meta: RequestMeta): Promise<void> {
+    const normalizedEmail = email.trim().toLowerCase();
+    const userRow = await this.repo.findUserByEmail(normalizedEmail);
+    if (!userRow || userRow.status !== 'active') {
+      return;
+    }
+
+    const code = String(crypto.randomInt(100000, 1000000));
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + 10 * 60 * 1000);
+
+    await db('otp_verifications')
+      .where({ identifier: normalizedEmail, purpose: 'login_otp' })
+      .whereNull('verified_at')
+      .update({ expires_at: now });
+
+    await db('otp_verifications').insert({
+      entity_type: 'user',
+      entity_id: userRow.id,
+      identifier: normalizedEmail,
+      otp_hash: hashToken(code),
+      purpose: 'login_otp',
+      attempts: 0,
+      expires_at: expiresAt,
+    });
+
+    await emailService.queueEmail({
+      to: userRow.email,
+      subject: 'Your Edno Realty sign-in verification code',
+      text: `Hi ${userRow.first_name ?? 'User'}, your 6-digit sign-in code is: ${code}. This code expires in 10 minutes.`,
+      html: `<p>Hi ${userRow.first_name ?? 'User'},</p><p>Your 6-digit sign-in code is: <strong>${code}</strong></p><p>This code expires in 10 minutes.</p>`,
+    });
+
+    await recordAuditLog({
+      actorId: String(userRow.id),
+      actorEmail: userRow.email,
+      action: 'auth.login_otp_requested',
+      resourceType: 'user',
+      resourceId: String(userRow.id),
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+      requestId: meta.requestId,
+    });
+  }
+
+  async loginWithOtp(
+    email: string,
+    code: string,
+    meta: RequestMeta,
+  ): Promise<{ user: AuthUser; accessToken: string; refreshToken: string; expiresIn: string }> {
+    const normalizedEmail = email.trim().toLowerCase();
+    const record = await db('otp_verifications')
+      .where({ identifier: normalizedEmail, purpose: 'login_otp' })
+      .whereNull('verified_at')
+      .where('expires_at', '>', new Date())
+      .orderBy('created_at', 'desc')
+      .first();
+
+    if (!record) {
+      throw new UnauthorizedError('Invalid or expired verification code', ERROR_CODES.INVALID_CREDENTIALS);
+    }
+
+    if (Number(record.attempts ?? 0) >= 5) {
+      throw new UnauthorizedError('Too many failed attempts. Please request a new code.', ERROR_CODES.INVALID_CREDENTIALS);
+    }
+
+    if (record.otp_hash !== hashToken(code.trim())) {
+      await db('otp_verifications').where({ id: record.id }).increment('attempts', 1);
+      throw new UnauthorizedError('Invalid or expired verification code', ERROR_CODES.INVALID_CREDENTIALS);
+    }
+
+    await db('otp_verifications').where({ id: record.id }).update({ verified_at: new Date() });
+
+    const userRow = await this.repo.findUserByEmail(normalizedEmail);
+    if (!userRow || userRow.status !== 'active') {
+      throw new UnauthorizedError('Account not found or disabled', ERROR_CODES.ACCOUNT_DISABLED);
+    }
+
+    return this.issueSessionForUser(userRow, meta, 'auth.login_otp');
   }
 
   async refresh(

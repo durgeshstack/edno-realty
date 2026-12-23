@@ -397,10 +397,14 @@ export function SettingsPage(): React.JSX.Element {
             <div className="space-y-3 py-6 text-center">
               <h2 className="text-base font-semibold text-foreground">Notification Templates</h2>
               <p className="text-sm text-muted-foreground">
-                Manage 18 configurable email templates and inspect locked OTP system templates.
+                {isCityAdmin
+                  ? 'Inspect platform notification templates and preview sample renderings (read-only).'
+                  : 'Manage 18 configurable email templates and inspect locked OTP system templates.'}
               </p>
               <Button asChild size="sm">
-                <Link href="/admin/settings/notifications">Open Template Manager</Link>
+                <Link href="/admin/settings/notifications">
+                  {isCityAdmin ? 'View Templates' : 'Open Template Manager'}
+                </Link>
               </Button>
             </div>
           ) : (
@@ -418,7 +422,9 @@ export function SettingsPage(): React.JSX.Element {
                 </div>
                 {!search && activeCategory === 'integrations' ? (
                   <Button variant="outline" size="sm" asChild>
-                    <Link href="/admin/settings/integrations">Open Connection Tester</Link>
+                    <Link href="/admin/settings/integrations">
+                      {isCityAdmin ? 'View Integration Status' : 'Open Connection Tester'}
+                    </Link>
                   </Button>
                 ) : null}
               </div>

@@ -19,20 +19,54 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { decodeRouteId } from '@/lib/url-id';
+import { useAuthStore } from '@/stores/auth-store';
+import { citySettingsApi } from '../api/settings-api';
 import { useSettingsStore } from '../stores/settings-store';
+import type { NotificationTemplateItem } from '../types';
 
 export function TemplateEditorPage({ encodedId }: { encodedId: string }): React.JSX.Element {
+  const authUser = useAuthStore((s) => s.user);
+  const isCityAdmin = authUser?.role === 'city_admin';
   const templates = useSettingsStore((s) => s.templates);
   const loadSettings = useSettingsStore((s) => s.loadSettings);
   const updateTemplateAsync = useSettingsStore((s) => s.updateTemplateAsync);
   const resetTemplateAsync = useSettingsStore((s) => s.resetTemplateAsync);
-
-  React.useEffect(() => {
-    void loadSettings(true);
-  }, [loadSettings]);
+  const [cityTemplate, setCityTemplate] = React.useState<NotificationTemplateItem | null>(null);
 
   const id = decodeRouteId(encodedId);
-  const template = templates.find((t) => t.id === id);
+
+  React.useEffect(() => {
+    if (!isCityAdmin) {
+      void loadSettings(true);
+      return;
+    }
+    if (!id) return;
+    let active = true;
+    void citySettingsApi
+      .getTemplate(id)
+      .then((t) => {
+        if (!active) return;
+        setCityTemplate({
+          id: t.id,
+          code: t.code,
+          name: t.code.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+          category: 'notification',
+          channel: t.channel === 'sms' ? 'sms' : 'email',
+          subject: t.subject,
+          body: t.body,
+          variables: t.variables,
+          is_active: t.is_active,
+          is_system: t.is_system,
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [isCityAdmin, loadSettings, id]);
+
+  const template = isCityAdmin ? cityTemplate : templates.find((t) => t.id === id);
+  const isReadOnly = Boolean(template?.is_system || isCityAdmin);
 
   const [subject, setSubject] = React.useState(template?.subject ?? '');
   const [body, setBody] = React.useState(template?.body ?? '');
@@ -84,14 +118,16 @@ export function TemplateEditorPage({ encodedId }: { encodedId: string }): React.
       </Button>
 
       <PageHeader
-        title={`${template.is_system ? 'View' : 'Edit'} Template: ${template.name}`}
+        title={`${isReadOnly ? 'View' : 'Edit'} Template: ${template.name}`}
         description={`Code: ${template.code} · Channel: ${template.channel.toUpperCase()}`}
       />
 
-      {template.is_system ? (
+      {isReadOnly ? (
         <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground">
           <Lock className="h-4 w-4" />
-          System OTP template — read-only and locked from editing.
+          {template.is_system
+            ? 'System OTP template — read-only and locked from editing.'
+            : 'Notification templates are managed by Super Admin (read-only).'}
         </div>
       ) : null}
 
@@ -113,7 +149,7 @@ export function TemplateEditorPage({ encodedId }: { encodedId: string }): React.
           <Switch
             id="tpl-active"
             checked={isActive}
-            disabled={template.is_system}
+            disabled={isReadOnly}
             onCheckedChange={setIsActive}
           />
         </div>
@@ -124,7 +160,7 @@ export function TemplateEditorPage({ encodedId }: { encodedId: string }): React.
             <Input
               id="tpl-subject"
               value={subject}
-              disabled={template.is_system}
+              disabled={isReadOnly}
               onChange={(e) => setSubject(e.target.value)}
             />
           </div>
@@ -135,7 +171,7 @@ export function TemplateEditorPage({ encodedId }: { encodedId: string }): React.
           <textarea
             id="tpl-body"
             rows={8}
-            disabled={template.is_system}
+            disabled={isReadOnly}
             value={body}
             onChange={(e) => setBody(e.target.value)}
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
@@ -151,7 +187,7 @@ export function TemplateEditorPage({ encodedId }: { encodedId: string }): React.
               <button
                 key={v}
                 type="button"
-                disabled={template.is_system}
+                disabled={isReadOnly}
                 onClick={() => setBody((prev) => `${prev} {{${v}}}`)}
                 className="rounded-full border border-border bg-muted/40 px-2.5 py-1 font-mono text-[11px] text-foreground transition-colors hover:bg-muted disabled:opacity-50"
               >
@@ -165,7 +201,7 @@ export function TemplateEditorPage({ encodedId }: { encodedId: string }): React.
           <Button variant="outline" size="sm" onClick={() => setPreviewOpen(true)}>
             <Eye className="mr-1.5 h-4 w-4" /> Preview
           </Button>
-          {!template.is_system ? (
+          {!isReadOnly ? (
             <>
               <Button
                 variant="outline"

@@ -11,6 +11,8 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { useAuthStore } from '@/stores/auth-store';
+import { citySettingsApi } from '../api/settings-api';
 import { useSettingsStore } from '../stores/settings-store';
 
 const EMAIL_PROVIDER_OPTIONS: DropdownOption<string>[] = [
@@ -24,15 +26,31 @@ const SMS_PROVIDER_OPTIONS: DropdownOption<string>[] = [
 ];
 
 export function IntegrationsPage(): React.JSX.Element {
+  const authUser = useAuthStore((s) => s.user);
+  const isCityAdmin = authUser?.role === 'city_admin';
   const values = useSettingsStore((s) => s.values);
   const loadSettings = useSettingsStore((s) => s.loadSettings);
   const saveCategoryAsync = useSettingsStore((s) => s.saveCategoryAsync);
   const testStatus = useSettingsStore((s) => s.testStatus);
   const testConnection = useSettingsStore((s) => s.testConnection);
+  const [cityIntegrations, setCityIntegrations] = React.useState<Record<string, Record<string, unknown>> | null>(null);
 
   React.useEffect(() => {
-    void loadSettings(true);
-  }, [loadSettings]);
+    if (!isCityAdmin) {
+      void loadSettings(true);
+      return;
+    }
+    let active = true;
+    void citySettingsApi
+      .getIntegrationsStatus()
+      .then((res) => {
+        if (active) setCityIntegrations(res.integrations);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [isCityAdmin, loadSettings]);
 
   const [emailProvider, setEmailProvider] = React.useState(
     String(values['integrations.email_provider'] ?? 'smtp'),
@@ -86,6 +104,81 @@ export function IntegrationsPage(): React.JSX.Element {
       res.ok
         ? { ok: true, text: 'Integration settings saved (credentials encrypted via AES-256).' }
         : { ok: false, text: res.error ?? 'Failed to save integrations.' },
+    );
+  }
+
+  if (isCityAdmin) {
+    const emailStatus = String(cityIntegrations?.email?.status ?? 'not_configured');
+    const smsStatus = String(cityIntegrations?.sms?.status ?? 'not_configured');
+    return (
+      <PageContainer className="space-y-6">
+        <Button variant="ghost" size="sm" asChild>
+          <Link href="/admin/settings">
+            <ArrowLeft className="mr-1.5 h-4 w-4" /> Back to Settings
+          </Link>
+        </Button>
+
+        <PageHeader
+          title="Integration Status (Read-Only)"
+          description="Integration configuration and credentials are managed by Super Admin."
+        />
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Card className="space-y-2 p-5">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
+                <Mail className="h-4 w-4 text-primary" /> Email
+              </span>
+              <span className="inline-flex items-center gap-1 text-xs font-medium capitalize text-foreground">
+                {emailStatus === 'connected' ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                ) : (
+                  <XCircle className="h-3.5 w-3.5 text-muted-foreground" />
+                )}
+                {emailStatus.replace(/_/g, ' ')}
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Provider: {String(cityIntegrations?.email?.provider ?? 'smtp').toUpperCase()}
+              {cityIntegrations?.email?.from_email
+                ? ` · From: ${String(cityIntegrations.email.from_email)}`
+                : ''}
+            </p>
+          </Card>
+
+          <Card className="space-y-2 p-5">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
+                <MessageSquare className="h-4 w-4 text-primary" /> SMS
+              </span>
+              <span className="inline-flex items-center gap-1 text-xs font-medium capitalize text-foreground">
+                {smsStatus === 'connected' ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                ) : (
+                  <XCircle className="h-3.5 w-3.5 text-muted-foreground" />
+                )}
+                {smsStatus.replace(/_/g, ' ')}
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Provider: {String(cityIntegrations?.sms?.provider ?? 'msg91').toUpperCase()}
+              {cityIntegrations?.sms?.sender_id
+                ? ` · Sender ID: ${String(cityIntegrations.sms.sender_id)}`
+                : ''}
+            </p>
+          </Card>
+
+          <Card className="space-y-1 p-5">
+            <h3 className="text-sm font-semibold text-foreground">WhatsApp</h3>
+            <p className="text-xs text-muted-foreground">Not configured</p>
+          </Card>
+
+          <Card className="space-y-1 p-5">
+            <h3 className="text-sm font-semibold text-foreground">Cloud Calling</h3>
+            <p className="text-xs text-muted-foreground">Not configured</p>
+          </Card>
+        </div>
+      </PageContainer>
     );
   }
 

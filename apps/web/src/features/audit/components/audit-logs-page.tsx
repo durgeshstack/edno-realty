@@ -52,8 +52,12 @@ export function AuditLogsPage(): React.JSX.Element {
   const [cityLoading, setCityLoading] = React.useState(false);
 
   const [search, setSearch] = React.useState('');
-  const [dateFrom, setDateFrom] = React.useState('2026-12-14');
-  const [dateTo, setDateTo] = React.useState('2026-12-21');
+  const [dateFrom, setDateFrom] = React.useState(() =>
+    isCityAdmin ? new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10) : '2026-12-14',
+  );
+  const [dateTo, setDateTo] = React.useState(() =>
+    isCityAdmin ? new Date().toISOString().slice(0, 10) : '2026-12-21',
+  );
   const [userType, setUserType] = React.useState('all');
   const [entityType, setEntityType] = React.useState('all');
   const [entityIdInput, setEntityIdInput] = React.useState('');
@@ -219,8 +223,10 @@ export function AuditLogsPage(): React.JSX.Element {
 
   function clearFilters(): void {
     setSearch('');
-    setDateFrom('2026-12-14');
-    setDateTo('2026-12-21');
+    setDateFrom(
+      isCityAdmin ? new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10) : '2026-12-14',
+    );
+    setDateTo(isCityAdmin ? new Date().toISOString().slice(0, 10) : '2026-12-21');
     setUserType('all');
     setEntityType('all');
     setEntityIdInput('');

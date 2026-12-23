@@ -11,6 +11,7 @@ import {
   EyeOff,
   Handshake,
   KeyRound,
+  Loader2,
   Lock,
   MessageSquare,
   ShieldCheck,
@@ -79,6 +80,10 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = React.useState(false);
   const [otpCode, setOtpCode] = React.useState('');
   const [otpNotice, setOtpNotice] = React.useState<string | null>(null);
+  const [otpError, setOtpError] = React.useState<string | null>(null);
+  const [otpSending, setOtpSending] = React.useState(false);
+  const [otpVerifying, setOtpVerifying] = React.useState(false);
+  const [isRedirecting, setIsRedirecting] = React.useState(false);
   const [parallaxOffset, setParallaxOffset] = React.useState({ x: 0, y: 0 });
 
   const activeRoleMeta = ROLE_META[selectedRole];
@@ -93,9 +98,12 @@ export default function LoginPage() {
       ApiSuccessResponse<{ user: AuthUser; accessToken: string; expiresIn: string }>
     >('/auth/login', values, { skipAuth: true });
 
+    setIsRedirecting(true);
     setSession(res.data.user, res.data.accessToken);
     router.push(getRoleDashboardPath(res.data.user.role));
   });
+
+  const isSigningIn = isSubmitting || isRedirecting;
 
   function handleEditorialMouseMove(e: React.MouseEvent<HTMLElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -108,10 +116,60 @@ export default function LoginPage() {
     setParallaxOffset({ x: 0, y: 0 });
   }
 
-  function handleOtpRequest() {
-    setOtpNotice(
-      'OTP sign-in is not yet enabled on this environment. Please switch to Password to sign in.',
-    );
+  async function handleOtpRequest() {
+    if (otpSending) return;
+    const email = form.getValues('email').trim();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setOtpError('Please enter a valid email address first.');
+      return;
+    }
+    setOtpSending(true);
+    setOtpError(null);
+    setOtpNotice(null);
+    try {
+      await apiClient.post<ApiSuccessResponse<{ sent: boolean }>>(
+        '/auth/login-otp/request',
+        { email },
+        { skipAuth: true },
+      );
+      setOtpNotice(`If an active account exists, a 6-digit code was sent to ${email}.`);
+    } catch (err) {
+      setOtpError(err instanceof Error ? err.message : 'Failed to send verification code.');
+    } finally {
+      setOtpSending(false);
+    }
+  }
+
+  async function handleOtpSignIn(e: React.FormEvent) {
+    e.preventDefault();
+    if (otpVerifying || isRedirecting) return;
+    const email = form.getValues('email').trim();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setOtpError('Please enter a valid email address.');
+      return;
+    }
+    if (!/^\d{6}$/.test(otpCode.trim())) {
+      setOtpError('Please enter the 6-digit verification code.');
+      return;
+    }
+    setOtpVerifying(true);
+    setOtpError(null);
+    try {
+      const res = await apiClient.post<
+        ApiSuccessResponse<{ user: AuthUser; accessToken: string; expiresIn: string }>
+      >(
+        '/auth/login-otp/verify',
+        { email, code: otpCode.trim() },
+        { skipAuth: true },
+      );
+      setIsRedirecting(true);
+      setSession(res.data.user, res.data.accessToken);
+      router.push(getRoleDashboardPath(res.data.user.role));
+    } catch (err) {
+      setOtpError(err instanceof Error ? err.message : 'Invalid or expired verification code.');
+    } finally {
+      setOtpVerifying(false);
+    }
   }
 
   return (
@@ -412,20 +470,36 @@ export default function LoginPage() {
                 </p>
               ) : null}
 
-              <Button type="submit" size="lg" className="mt-1 h-11 w-full" disabled={isSubmitting}>
-                <span>{isSubmitting ? 'Signing in...' : activeRoleMeta.ctaLabel}</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              <Button
+                type="submit"
+                size="lg"
+                className="mt-1 h-11 w-full"
+                disabled={isSigningIn}
+                aria-busy={isSigningIn}
+              >
+                {isSigningIn ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    <span>Signing in...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>{activeRoleMeta.ctaLabel}</span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </>
+                )}
               </Button>
             </form>
           ) : (
-            <div className="space-y-4">
+            <form onSubmit={handleOtpSignIn} className="space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="otp-email" className="text-xs font-bold">
-                  Email or Mobile Number
+                  Email Address
                 </Label>
                 <Input
                   id="otp-email"
                   type="email"
+                  autoComplete="email"
                   placeholder="name@company.com"
                   className="h-10 rounded-lg bg-card px-3.5"
                   {...form.register('email')}
@@ -439,10 +513,11 @@ export default function LoginPage() {
                   </Label>
                   <button
                     type="button"
-                    onClick={handleOtpRequest}
-                    className="text-xs font-bold text-[#785926] transition-colors hover:text-foreground dark:text-[#B8925A]"
+                    disabled={otpSending}
+                    onClick={() => void handleOtpRequest()}
+                    className="text-xs font-bold text-[#785926] transition-colors hover:text-foreground disabled:opacity-50 dark:text-[#B8925A]"
                   >
-                    Send OTP
+                    {otpSending ? 'Sending...' : otpNotice ? 'Resend OTP' : 'Send OTP'}
                   </button>
                 </div>
                 <Input
@@ -451,7 +526,10 @@ export default function LoginPage() {
                   inputMode="numeric"
                   maxLength={6}
                   value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
+                  onChange={(e) => {
+                    setOtpCode(e.target.value.replace(/\D/g, ''));
+                    setOtpError(null);
+                  }}
                   placeholder="• • • • • •"
                   className="h-10 rounded-lg bg-card px-3.5 font-mono tracking-widest tabular-nums"
                 />
@@ -460,16 +538,32 @@ export default function LoginPage() {
                 </p>
               </div>
 
+              {otpError ? (
+                <p role="alert" className="text-xs font-medium text-destructive">
+                  {otpError}
+                </p>
+              ) : null}
+
               <Button
-                type="button"
+                type="submit"
                 size="lg"
                 className="mt-1 h-11 w-full"
-                onClick={handleOtpRequest}
+                disabled={otpVerifying || isRedirecting}
+                aria-busy={otpVerifying || isRedirecting}
               >
-                <span>{activeRoleMeta.ctaLabel}</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                {otpVerifying || isRedirecting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    <span>Signing in...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>{activeRoleMeta.ctaLabel}</span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </>
+                )}
               </Button>
-            </div>
+            </form>
           )}
         </div>
 

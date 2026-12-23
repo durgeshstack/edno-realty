@@ -1,12 +1,17 @@
 'use client';
 
 import * as React from 'react';
-import { getSuperAdminSidebarConfig } from '@/config/navigation';
+import { getCityAdminSidebarConfig, getSuperAdminSidebarConfig } from '@/config/navigation';
 import { RoleDashboardShell } from '@/components/layouts/app-sidebar';
 import { ImpersonationBanner } from '@/features/city-admins/components/impersonation-banner';
+import { useAuthStore } from '@/stores/auth-store';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const config = React.useMemo(() => getSuperAdminSidebarConfig(), []);
+  const role = useAuthStore((s) => s.user?.role);
+  const config = React.useMemo(
+    () => (role === 'city_admin' ? getCityAdminSidebarConfig() : getSuperAdminSidebarConfig()),
+    [role],
+  );
   return (
     <>
       <ImpersonationBanner />

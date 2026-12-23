@@ -128,6 +128,23 @@ export const citySettingsApi = {
     >(`/city/notification-templates?${sp.toString()}`);
     return res.data;
   },
+  getTemplate: async (id: number) => {
+    const res = await apiClient.get<
+      ApiSuccessResponse<{
+        read_only: boolean;
+        id: number;
+        code: string;
+        channel: string;
+        subject: string | null;
+        body: string;
+        variables: string[];
+        is_active: boolean;
+        is_system: boolean;
+        updated_at: string;
+      }>
+    >(`/city/notification-templates/${id}`);
+    return res.data;
+  },
   getProfile: async (): Promise<CityProfileResponse> => {
     const res = await apiClient.get<ApiSuccessResponse<CityProfileResponse>>('/city/profile');
     return res.data;
