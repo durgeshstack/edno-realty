@@ -11,7 +11,9 @@ import {
   loginSchema,
   registerSchema,
   requestEmailChangeSchema,
+  requestLoginOtpSchema,
   resetPasswordSchema,
+  verifyLoginOtpSchema,
 } from './auth.schema.js';
 import { authAccountService, type AuthAccountService } from './auth.account.service.js';
 import { authService, type AuthService } from './auth.service.js';
@@ -39,6 +41,39 @@ export class AuthController {
   login = async (request: FastifyRequest, reply: FastifyReply) => {
     const input = parseOrThrow(loginSchema, request.body);
     const result = await this.service.login(input, getRequestMeta(request));
+
+    reply.setCookie(AUTH_CONSTANTS.REFRESH_COOKIE_NAME, result.refreshToken, {
+      httpOnly: true,
+      secure: env.COOKIE_SECURE,
+      sameSite: 'lax',
+      path: `${env.API_PREFIX}/auth`,
+      maxAge: AUTH_CONSTANTS.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60,
+    });
+
+    return sendSuccess(
+      reply,
+      {
+        user: result.user,
+        accessToken: result.accessToken,
+        expiresIn: result.expiresIn,
+      },
+      'Logged in successfully',
+    );
+  };
+
+  requestLoginOtp = async (request: FastifyRequest, reply: FastifyReply) => {
+    const input = parseOrThrow(requestLoginOtpSchema, request.body);
+    await this.service.requestLoginOtp(input.email, getRequestMeta(request));
+    return sendSuccess(
+      reply,
+      { sent: true },
+      'If an active account exists for this email, a verification code has been sent.',
+    );
+  };
+
+  verifyLoginOtp = async (request: FastifyRequest, reply: FastifyReply) => {
+    const input = parseOrThrow(verifyLoginOtpSchema, request.body);
+    const result = await this.service.loginWithOtp(input.email, input.code, getRequestMeta(request));
 
     reply.setCookie(AUTH_CONSTANTS.REFRESH_COOKIE_NAME, result.refreshToken, {
       httpOnly: true,

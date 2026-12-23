@@ -33,6 +33,16 @@ describe('Reports Center catalog, RBAC, and validation helpers', () => {
     const partnerCodes = partnerGroups.flatMap((g) => g.reports.map((r) => r.code));
     expect(partnerCodes).toContain('PARTNER_COMMISSION');
     expect(partnerCodes).not.toContain('SLA_BREACH');
+
+    const cityGroups = getGroupedCatalogForUser({ user: { role: 'city_admin' } });
+    const cityCodes = cityGroups.flatMap((g) => g.reports.map((r) => r.code));
+    expect(cityCodes).toHaveLength(17);
+    expect(cityCodes).toContain('PARTNER_COMMISSION');
+    expect(cityCodes).toContain('BUILDER_PERFORMANCE');
+    expect(cityCodes).toContain('CITY_PERFORMANCE');
+    expect(cityCodes).not.toContain('CITY_COMPARISON');
+    expect(cityCodes).not.toContain('TRIAL_BALANCE');
+    expect(cityCodes).not.toContain('EXPORT_HISTORY');
   });
 
   it('enforces 2-year max date range and formats export filenames per BR-30', () => {

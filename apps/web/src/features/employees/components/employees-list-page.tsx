@@ -373,7 +373,6 @@ export function EmployeesListPage({
                       <th className="px-4 py-3 font-semibold">Role</th>
                       <th className="px-4 py-3 font-semibold">Manager</th>
                       <th className="px-4 py-3 font-semibold">Status</th>
-                      <th className="px-4 py-3 font-semibold">2FA</th>
                       <th className="px-4 py-3 font-semibold">Last Login</th>
                       <th className="px-4 py-3 text-right font-semibold">Actions</th>
                     </tr>
@@ -422,9 +421,6 @@ export function EmployeesListPage({
                             >
                               {statusBadge.label}
                             </span>
-                          </td>
-                          <td className="px-4 py-3 text-muted-foreground">
-                            {emp.twofa_enabled ? 'Enabled' : '—'}
                           </td>
                           <td className="px-4 py-3 text-muted-foreground">
                             {emp.last_login_at ? formatRelativeTime(emp.last_login_at) : 'Never'}

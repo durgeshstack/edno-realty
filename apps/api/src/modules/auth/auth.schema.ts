@@ -7,6 +7,8 @@ export {
   changePasswordSchema,
   requestEmailChangeSchema,
   confirmEmailChangeSchema,
+  requestLoginOtpSchema,
+  verifyLoginOtpSchema,
   type LoginInput,
   type RegisterInput,
   type ForgotPasswordInput,
@@ -15,4 +17,6 @@ export {
   type ChangePasswordInput,
   type RequestEmailChangeInput,
   type ConfirmEmailChangeInput,
+  type RequestLoginOtpInput,
+  type VerifyLoginOtpInput,
 } from '@real-estate/validation';

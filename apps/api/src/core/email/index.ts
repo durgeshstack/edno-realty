@@ -166,16 +166,6 @@ export const emailTemplates = {
       sales_executive: 'Sales Executive',
     };
     const roleLabel = roleLabelMap[params.role];
-    const twoFaOptionalRoles = new Set([
-      'marketing',
-      'call_center_manager',
-      'call_center_executive',
-      'sales_manager',
-      'sales_executive',
-    ]);
-    const twoFaNote = twoFaOptionalRoles.has(params.role)
-      ? 'Two-factor authentication (2FA) is optional for your account and can be enabled after login.'
-      : 'Two-factor authentication (2FA) is mandatory for your role. You will be guided to set it up on first login.';
     const safeName = escapeHtml(params.name);
     const safeInviteUrl = escapeHtml(params.inviteUrl);
     const safeLoginUrl = escapeHtml(params.loginUrl);
@@ -194,13 +184,12 @@ export const emailTemplates = {
         <a href="${safeInviteUrl}" style="background:#18181b;color:#ffffff;padding:10px 20px;border-radius:6px;text-decoration:none;display:inline-block;">Accept Invite &amp; Set Password</a>
       </p>
       <p style="font-size:13px;"><strong>Login URL:</strong> <a href="${safeLoginUrl}">${safeLoginUrl}</a></p>
-      <p style="font-size:13px;color:#52525b;">${escapeHtml(twoFaNote)}</p>
       <p style="color:#71717a;font-size:12px;">This invite link expires in ${params.expiresHours} hours. If the button does not work, copy and paste this URL:<br/>${safeInviteUrl}</p>
     `;
     return {
       subject: `${prefix}You're invited to ${env.APP_NAME} as ${roleLabel}`,
       html: renderEmailLayout(`Invitation — ${roleLabel}`, body),
-      text: `Hi ${params.name},\n\nYour ${roleLabel} account on ${env.APP_NAME} is ready.\n${cityText}Set your password: ${params.inviteUrl}\nLogin URL: ${params.loginUrl}\n\n${twoFaNote}\nThis link expires in ${params.expiresHours} hours.\n`,
+      text: `Hi ${params.name},\n\nYour ${roleLabel} account on ${env.APP_NAME} is ready.\n${cityText}Set your password: ${params.inviteUrl}\nLogin URL: ${params.loginUrl}\n\nThis link expires in ${params.expiresHours} hours.\n`,
       templateName: `${params.role}_invite`,
     };
   },
@@ -230,13 +219,12 @@ export const emailTemplates = {
         <a href="${safeInviteUrl}" style="background:#18181b;color:#ffffff;padding:10px 20px;border-radius:6px;text-decoration:none;display:inline-block;">Complete Builder Setup</a>
       </p>
       <p style="font-size:13px;"><strong>Login URL:</strong> <a href="${safeLoginUrl}">${safeLoginUrl}</a></p>
-      <p style="font-size:13px;color:#52525b;">Two-factor authentication (2FA) is mandatory for Builder Portal access. You will configure your authenticator app during first login.</p>
       <p style="color:#71717a;font-size:12px;">This invite link expires in ${params.expiresHours} hours.</p>
     `;
     return {
       subject: `${prefix}Builder Portal Invite — ${params.name} (${params.builderCode})`,
       html: renderEmailLayout('Builder Portal Invitation', body),
-      text: `Hi ${params.name},\n\nYour builder account (${params.builderCode}) has been onboarded on ${env.APP_NAME}.\nLogin Email: ${params.loginEmail}\nSet up your account: ${params.inviteUrl}\nLogin URL: ${params.loginUrl}\n\n2FA setup is mandatory on first login.\nThis link expires in ${params.expiresHours} hours.\n`,
+      text: `Hi ${params.name},\n\nYour builder account (${params.builderCode}) has been onboarded on ${env.APP_NAME}.\nLogin Email: ${params.loginEmail}\nSet up your account: ${params.inviteUrl}\nLogin URL: ${params.loginUrl}\n\nThis link expires in ${params.expiresHours} hours.\n`,
       templateName: 'builder_invite',
     };
   },

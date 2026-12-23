@@ -9,5 +9,5 @@ interface PageProps {
 export default async function CityAdminInventoryDetailRoute({ params }: PageProps): Promise<React.JSX.Element> {
   const { id } = await params;
   const decodedId = decodeRouteId(id);
-  return <InventoryDetailPage requestId={decodedId} roleScope="city_admin" scopedCityId={1} />;
+  return <InventoryDetailPage requestId={decodedId} roleScope="city_admin" />;
 }

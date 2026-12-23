@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { db, withTransaction } from '../../core/database/index.js';
-import { ConflictError, NotFoundError, ValidationError } from '../../core/errors/index.js';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../core/errors/index.js';
 import { authenticate, requireRoles } from '../../middleware/auth.middleware.js';
+import { logAudit } from '../audit/audit.service.js';
 import { sendCreated, sendSuccess } from '../../utils/response.js';
 import { parseOrThrow } from '../../utils/validate.js';
 
@@ -31,19 +32,137 @@ function getActorName(request: FastifyRequest): string {
   return request.authUser?.email ?? 'Super Admin';
 }
 
+async function resolveCityScope(request: FastifyRequest): Promise<number | null> {
+  if (request.authUser?.role !== 'city_admin') {
+    return null;
+  }
+  const actorId = getActorId(request);
+  if (!actorId) {
+    throw new ForbiddenError('City Admin identity required');
+  }
+  const row = await db('users as u')
+    .join('cities as c', 'c.id', 'u.city_id')
+    .where('u.id', actorId)
+    .where('u.role_slug', 'city_admin')
+    .where('u.status', 'active')
+    .whereNull('u.deleted_at')
+    .where('c.is_active', true)
+    .whereNull('c.deleted_at')
+    .select('c.id')
+    .first();
+  if (!row) {
+    throw new ForbiddenError('City Admin must be assigned to an active city');
+  }
+  return Number(row.id);
+}
+
+async function assertRequestCityScope(
+  requestId: number,
+  cityId: number | null,
+): Promise<void> {
+  if (cityId === null) return;
+  const row = await db('unit_change_requests as r')
+    .join('projects as p', 'p.id', 'r.project_id')
+    .where('r.id', requestId)
+    .select('p.city_id')
+    .first();
+  if (!row) {
+    throw new NotFoundError('Change request not found');
+  }
+  if (Number(row.city_id) !== cityId) {
+    throw new ForbiddenError('Cannot access inventory change request outside your city');
+  }
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;');
+}
+
+function buildInventoryExcelXml(requests: Array<Record<string, unknown>>): Buffer {
+  const headers = [
+    'ID',
+    'Project',
+    'Builder',
+    'City',
+    'Unit Number',
+    'Change Type',
+    'Old Value',
+    'New Value',
+    'Submitted At',
+    'Status',
+    'Reviewed By',
+    'Reviewed At',
+    'Rejection Reason',
+  ];
+  const headerXml = headers
+    .map((h) => `<Cell><Data ss:Type="String">${escapeXml(h)}</Data></Cell>`)
+    .join('');
+
+  const dataXml = requests
+    .map((r) => {
+      const project = (r.project as Record<string, unknown>) ?? {};
+      const builder = (r.builder as Record<string, unknown>) ?? {};
+      const city = (r.city as Record<string, unknown>) ?? {};
+      const cells = [
+        r.id,
+        project.name ?? '—',
+        builder.name ?? '—',
+        city.name ?? '—',
+        r.unit_number ?? '—',
+        r.change_type ?? '—',
+        r.old_value ? JSON.stringify(r.old_value) : '—',
+        r.new_value ? JSON.stringify(r.new_value) : '—',
+        r.submitted_at ?? '—',
+        r.status ?? '—',
+        r.reviewed_by ?? '—',
+        r.reviewed_at ?? '—',
+        r.rejection_reason ?? '—',
+      ]
+        .map((c) => `<Cell><Data ss:Type="String">${escapeXml(String(c))}</Data></Cell>`)
+        .join('');
+      return `<Row>${cells}</Row>`;
+    })
+    .join('');
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+<Worksheet ss:Name="Inventory Changes"><Table><Row>${headerXml}</Row>${dataXml}</Table></Worksheet>
+</Workbook>`;
+
+  return Buffer.from(xml, 'utf8');
+}
+
 function toIso(value: unknown): string {
   if (value instanceof Date) return value.toISOString();
   return value ? String(value) : new Date().toISOString();
 }
 
-async function listInventoryPayload() {
+async function listInventoryPayload(cityId: number | null = null) {
+  const unitsQuery = db('units').orderBy('id', 'asc');
+  if (cityId !== null) {
+    unitsQuery.whereIn('project_id', db('projects').where('city_id', cityId).select('id'));
+  }
+
+  const reqQuery = db('unit_change_requests as r')
+    .join('projects as p', 'p.id', 'r.project_id')
+    .join('builders as b', 'b.id', 'r.builder_id')
+    .join('cities as c', 'c.id', 'r.city_id')
+    .join('states as s', 's.id', 'c.state_id');
+
+  if (cityId !== null) {
+    reqQuery.where('p.city_id', cityId);
+  }
+
   const [unitRows, requestRows] = await Promise.all([
-    db('units').orderBy('id', 'asc'),
-    db('unit_change_requests as r')
-      .join('projects as p', 'p.id', 'r.project_id')
-      .join('builders as b', 'b.id', 'r.builder_id')
-      .join('cities as c', 'c.id', 'r.city_id')
-      .join('states as s', 's.id', 'c.state_id')
+    unitsQuery,
+    reqQuery
       .select(
         'r.*',
         'p.project_code',
@@ -139,6 +258,15 @@ async function applyVerifyRequest(requestId: number, actorId: number | null, act
     if (unit.status === 'booked' || unit.status === 'sold') {
       throw new ConflictError(`Cannot verify: unit ${unit.unit_number} is booked/sold`);
     }
+    const activeBooking = await trx('bookings')
+      .where({ unit_id: unit.id })
+      .whereIn('status', ['pending', 'builder_confirmed', 'crm_verified', 'confirmed'])
+      .first();
+    if (activeBooking) {
+      throw new ConflictError(
+        `Cannot verify: unit ${unit.unit_number} has an active booking (${String(activeBooking.booking_code)})`,
+      );
+    }
     if (reqRow.change_type === 'price' && nv.price !== undefined) {
       await trx('units').where({ id: unit.id }).update({
         price: Number(nv.price),
@@ -187,10 +315,100 @@ async function applyVerifyRequest(requestId: number, actorId: number | null, act
 
 export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
   const preHandler = [authenticate, requireRoles('super_admin')];
+  const sharedPreHandler = [authenticate, requireRoles('super_admin', 'city_admin')];
 
-  app.get('/', { preHandler }, async (_req, reply) => {
-    return sendSuccess(reply, await listInventoryPayload(), 'Inventory retrieved');
-  });
+  const handleList = async (request: FastifyRequest, reply: FastifyReply) => {
+    const cityId = await resolveCityScope(request);
+    return sendSuccess(reply, await listInventoryPayload(cityId), 'Inventory retrieved');
+  };
+
+  app.get('/', { preHandler: sharedPreHandler }, handleList);
+  app.get('/change-requests', { preHandler: sharedPreHandler }, handleList);
+
+  const handleStats = async (request: FastifyRequest, reply: FastifyReply) => {
+    const cityId = await resolveCityScope(request);
+    const payload = await listInventoryPayload(cityId);
+    const pending = payload.requests.filter((r) => r.status === 'pending');
+    const by_change_type: Record<string, number> = {
+      price: 0,
+      status: 0,
+      new_unit: 0,
+      removal: 0,
+    };
+    const projectMap = new Map<number, { project_id: number; project_name: string; pending: number }>();
+
+    for (const r of pending) {
+      const ct = String(r.change_type);
+      by_change_type[ct] = (by_change_type[ct] ?? 0) + 1;
+      const pid = Number(r.project.id);
+      const existing = projectMap.get(pid) ?? {
+        project_id: pid,
+        project_name: String(r.project.name),
+        pending: 0,
+      };
+      existing.pending += 1;
+      projectMap.set(pid, existing);
+    }
+
+    return sendSuccess(
+      reply,
+      {
+        city_id: cityId,
+        pending_count: pending.length,
+        by_change_type,
+        by_project: Array.from(projectMap.values()),
+      },
+      'Inventory stats retrieved',
+    );
+  };
+
+  app.get('/requests/stats', { preHandler: sharedPreHandler }, handleStats);
+  app.get('/change-requests/stats', { preHandler: sharedPreHandler }, handleStats);
+
+  const handleExport = async (request: FastifyRequest, reply: FastifyReply) => {
+    const cityId = await resolveCityScope(request);
+    const actorId = getActorId(request);
+    const payload = await listInventoryPayload(cityId);
+    const buffer = buildInventoryExcelXml(payload.requests);
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const fileName = `InventoryChanges_${dateStr}.xls`;
+
+    if (actorId) {
+      await logAudit({
+        user_type: 'user',
+        user_id: actorId,
+        entity_type: 'report_export',
+        entity_id: cityId ?? 0,
+        entity_label: 'InventoryChanges',
+        city_id: cityId,
+        action: 'export',
+        old_value: null,
+        new_value: { exported_count: payload.requests.length },
+        ip_address: request.ip,
+        user_agent: request.headers['user-agent'] ?? null,
+      });
+    }
+
+    reply.header('Content-Type', 'application/vnd.ms-excel; charset=utf-8');
+    reply.header('Content-Disposition', `attachment; filename="${fileName}"`);
+    return reply.send(buffer);
+  };
+
+  app.get('/requests/export', { preHandler: sharedPreHandler }, handleExport);
+  app.get('/change-requests/export', { preHandler: sharedPreHandler }, handleExport);
+
+  const handleGetById = async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id } = parseOrThrow(idParamSchema, request.params);
+    const cityId = await resolveCityScope(request);
+    await assertRequestCityScope(id, cityId);
+    const payload = await listInventoryPayload(cityId);
+    const item = payload.requests.find((r) => r.id === id);
+    if (!item) throw new NotFoundError('Change request not found');
+    return sendSuccess(reply, item, 'Change request retrieved');
+  };
+
+  app.get('/requests/:id', { preHandler: sharedPreHandler }, handleGetById);
+  app.get('/change-requests/:id', { preHandler: sharedPreHandler }, handleGetById);
 
   app.post('/requests', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
     const input = parseOrThrow(proposeSchema, request.body);
@@ -240,19 +458,26 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
     return sendCreated(reply, payload.requests.find((r) => r.id === createdId), 'Change request created');
   });
 
-  app.post('/requests/:id/verify', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+  const handleVerify = async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = parseOrThrow(idParamSchema, request.params);
     const actorId = getActorId(request);
     const actorName = getActorName(request);
+    const cityId = await resolveCityScope(request);
+    await assertRequestCityScope(id, cityId);
     await withTransaction((trx) => applyVerifyRequest(id, actorId, actorName, trx));
-    return sendSuccess(reply, await listInventoryPayload(), 'Change verified');
-  });
+    return sendSuccess(reply, await listInventoryPayload(cityId), 'Change verified');
+  };
 
-  app.post('/requests/:id/reject', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+  app.post('/requests/:id/verify', { preHandler: sharedPreHandler }, handleVerify);
+  app.post('/change-requests/:id/verify', { preHandler: sharedPreHandler }, handleVerify);
+
+  const handleReject = async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = parseOrThrow(idParamSchema, request.params);
     const { reason } = parseOrThrow(rejectSchema, request.body);
     const actorId = getActorId(request);
     const actorName = getActorName(request);
+    const cityId = await resolveCityScope(request);
+    await assertRequestCityScope(id, cityId);
 
     await withTransaction(async (trx) => {
       const reqRow = await trx('unit_change_requests').where({ id }).first();
@@ -269,25 +494,33 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
         user_id: actorId,
         entity_type: 'unit_change_request',
         entity_id: id,
+        city_id: cityId,
         action: 'reject',
         old_value: null,
         new_value: JSON.stringify({ reason, summary: `Rejected ${reqRow.change_type} on ${reqRow.unit_number}` }),
+        ip_address: request.ip,
+        user_agent: request.headers['user-agent'] ?? null,
       });
     });
 
-    return sendSuccess(reply, await listInventoryPayload(), 'Change rejected');
-  });
+    return sendSuccess(reply, await listInventoryPayload(cityId), 'Change rejected');
+  };
 
-  app.post('/requests/bulk-verify', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+  app.post('/requests/:id/reject', { preHandler: sharedPreHandler }, handleReject);
+  app.post('/change-requests/:id/reject', { preHandler: sharedPreHandler }, handleReject);
+
+  const handleBulkVerify = async (request: FastifyRequest, reply: FastifyReply) => {
     const { ids } = parseOrThrow(bulkVerifySchema, request.body);
     const actorId = getActorId(request);
     const actorName = getActorName(request);
+    const cityId = await resolveCityScope(request);
 
     const verified: Array<{ id: number; change_type: string; unit_number: string; status: 'verified' }> = [];
     const failed: Array<{ id: number; change_type: string; unit_number: string; error: string; message: string }> = [];
 
     for (const id of ids) {
       try {
+        await assertRequestCityScope(id, cityId);
         const res = await withTransaction((trx) => applyVerifyRequest(id, actorId, actorName, trx));
         verified.push({ ...res, status: 'verified' });
       } catch (err) {
@@ -295,10 +528,26 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
           id,
           change_type: 'unknown',
           unit_number: '',
-          error: err instanceof Error ? err.name : 'ERROR',
+          error: err instanceof ForbiddenError ? 'out_of_scope' : err instanceof Error ? err.name : 'ERROR',
           message: err instanceof Error ? err.message : 'Verification failed',
         });
       }
+    }
+
+    if (actorId) {
+      await logAudit({
+        user_type: 'user',
+        user_id: actorId,
+        entity_type: 'unit_change_request',
+        entity_id: cityId ?? 0,
+        entity_label: 'bulk_verify',
+        city_id: cityId,
+        action: 'bulk_verify',
+        old_value: null,
+        new_value: { total: ids.length, verified: verified.length, failed: failed.length },
+        ip_address: request.ip,
+        user_agent: request.headers['user-agent'] ?? null,
+      });
     }
 
     return sendSuccess(
@@ -310,5 +559,8 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
       },
       'Bulk verification finished',
     );
-  });
+  };
+
+  app.post('/requests/bulk-verify', { preHandler: sharedPreHandler }, handleBulkVerify);
+  app.post('/change-requests/bulk-verify', { preHandler: sharedPreHandler }, handleBulkVerify);
 }

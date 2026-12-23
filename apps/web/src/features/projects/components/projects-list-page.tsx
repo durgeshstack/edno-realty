@@ -62,7 +62,7 @@ interface ProjectsListPageProps {
 
 export function ProjectsListPage({
   roleScope,
-  scopedCityId = 1,
+  scopedCityId,
 }: ProjectsListPageProps): React.JSX.Element {
   const projects = useProjectsStore((s) => s.projects);
   const isLoading = useProjectsStore((s) => s.isLoading);
@@ -135,7 +135,7 @@ export function ProjectsListPage({
       projects.filter(
         (p) =>
           p.status === 'pending_approval' &&
-          (roleScope === 'super_admin' || p.city.id === scopedCityId),
+          (roleScope === 'super_admin' || scopedCityId === undefined || p.city.id === scopedCityId),
       ).length,
     [projects, roleScope, scopedCityId],
   );
@@ -149,7 +149,7 @@ export function ProjectsListPage({
     const q = search.trim().toLowerCase();
     return projects
       .filter((p) => {
-        if (roleScope === 'city_admin' && p.city.id !== scopedCityId) return false;
+        if (roleScope === 'city_admin' && scopedCityId !== undefined && p.city.id !== scopedCityId) return false;
         if (!showArchived && statusFilter !== 'archived' && p.status === 'archived') return false;
         if (roleScope === 'super_admin' && cityFilter !== 'all' && String(p.city.id) !== cityFilter) {
           return false;

@@ -11,6 +11,8 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { encodeRouteId } from '@/lib/url-id';
+import { useAuthStore } from '@/stores/auth-store';
+import { citySettingsApi } from '../api/settings-api';
 import { useSettingsStore } from '../stores/settings-store';
 import type { NotificationTemplateItem } from '../types';
 
@@ -21,19 +23,57 @@ const CHANNEL_OPTIONS: DropdownOption<string>[] = [
 ];
 
 export function NotificationTemplatesPage(): React.JSX.Element {
+  const authUser = useAuthStore((s) => s.user);
+  const isCityAdmin = authUser?.role === 'city_admin';
   const templates = useSettingsStore((s) => s.templates);
   const isLoading = useSettingsStore((s) => s.isLoading);
   const loadSettings = useSettingsStore((s) => s.loadSettings);
+  const [cityTemplates, setCityTemplates] = React.useState<NotificationTemplateItem[]>([]);
+  const [cityLoading, setCityLoading] = React.useState(false);
   const [search, setSearch] = React.useState('');
   const [channel, setChannel] = React.useState('all');
 
   React.useEffect(() => {
-    void loadSettings(true);
-  }, [loadSettings]);
+    if (!isCityAdmin) {
+      void loadSettings(true);
+      return;
+    }
+    let active = true;
+    setCityLoading(true);
+    void citySettingsApi
+      .listTemplates()
+      .then((res) => {
+        if (!active) return;
+        setCityTemplates(
+          res.data.map((t) => ({
+            id: t.id,
+            code: t.code,
+            name: t.code.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+            category: 'notification',
+            channel: (t.channel === 'sms' ? 'sms' : 'email') as 'email' | 'sms',
+            subject: t.subject,
+            body: '',
+            variables: [],
+            is_active: t.is_active,
+            is_system: t.is_system,
+            updated_at: t.updated_at,
+          })),
+        );
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setCityLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isCityAdmin, loadSettings]);
+
+  const effectiveTemplates = isCityAdmin ? cityTemplates : templates;
 
   const filtered = React.useMemo(
     () =>
-      templates.filter((t) => {
+      effectiveTemplates.filter((t) => {
         if (channel !== 'all' && t.channel !== channel) return false;
         if (search.trim()) {
           const q = search.trim().toLowerCase();
@@ -45,7 +85,7 @@ export function NotificationTemplatesPage(): React.JSX.Element {
         }
         return true;
       }),
-    [templates, channel, search],
+    [effectiveTemplates, channel, search],
   );
 
   const columns: DataTableColumn<NotificationTemplateItem>[] = [
@@ -90,7 +130,7 @@ export function NotificationTemplatesPage(): React.JSX.Element {
       cell: (row) => (
         <Button size="sm" variant="outline" asChild>
           <Link href={`/admin/settings/notifications/${encodeRouteId(row.id)}`}>
-            {row.is_system ? (
+            {row.is_system || isCityAdmin ? (
               <>
                 <Eye className="mr-1 h-3.5 w-3.5" /> View
               </>
@@ -115,7 +155,11 @@ export function NotificationTemplatesPage(): React.JSX.Element {
 
       <PageHeader
         title="Notification Templates"
-        description="Edit email templates with dynamic variables and preview. System OTP templates are locked read-only."
+        description={
+          isCityAdmin
+            ? 'Read-only view of platform notification templates. Managed by Super Admin.'
+            : 'Edit email templates with dynamic variables and preview. System OTP templates are locked read-only.'
+        }
       />
 
       <Card className="flex flex-wrap gap-3 p-4">
@@ -141,7 +185,7 @@ export function NotificationTemplatesPage(): React.JSX.Element {
         columns={columns}
         data={filtered}
         rowKey={(r) => String(r.id)}
-        isLoading={isLoading && templates.length === 0}
+        isLoading={isCityAdmin ? cityLoading : isLoading && templates.length === 0}
         emptyTitle="No templates available"
       />
     </PageContainer>

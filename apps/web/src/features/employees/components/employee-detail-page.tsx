@@ -187,12 +187,6 @@ export function EmployeeDetailPage({ employeeId }: { employeeId: number }) {
             </p>
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">2FA</p>
-            <p className="text-sm font-medium text-foreground">
-              {employee.twofa_enabled ? 'Enabled' : 'Not enabled'}
-            </p>
-          </div>
-          <div>
             <p className="text-xs text-muted-foreground">Last Login</p>
             <p className="text-sm font-medium text-foreground">
               {employee.last_login_at

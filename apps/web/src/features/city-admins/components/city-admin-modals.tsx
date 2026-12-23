@@ -102,7 +102,7 @@ export function AddCityAdminModal({
         <DialogHeader>
           <DialogTitle>Add City Admin</DialogTitle>
           <DialogDescription>
-            Invite-based onboarding — user sets their own password and mandatory 2FA.
+            Invite-based onboarding — user sets their own password via email invite.
           </DialogDescription>
         </DialogHeader>
 
@@ -201,7 +201,7 @@ export function AddCityAdminModal({
           <div className="flex items-start gap-2 rounded-xl border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
             <span>
-              An invite email will be sent to this address. The user will set password + 2FA
+              An invite email will be sent to this address. The user will set their password
               during setup.
             </span>
           </div>

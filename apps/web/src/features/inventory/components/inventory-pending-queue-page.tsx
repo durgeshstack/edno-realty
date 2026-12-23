@@ -56,7 +56,7 @@ export interface InventoryPendingQueuePageProps {
 
 export function InventoryPendingQueuePage({
   roleScope,
-  scopedCityId = 1,
+  scopedCityId,
 }: InventoryPendingQueuePageProps): React.JSX.Element {
   const requests = useInventoryStore((s) => s.requests);
   const isLoading = useInventoryStore((s) => s.isLoading);
@@ -134,7 +134,7 @@ export function InventoryPendingQueuePage({
       map.set(r.project.id, { name: r.project.name, city_id: r.city.id, builder_id: r.builder.id });
     }
     const filteredProjects = Array.from(map.entries()).filter(([, p]) => {
-      if (roleScope === 'city_admin' && p.city_id !== scopedCityId) return false;
+      if (roleScope === 'city_admin' && scopedCityId !== undefined && p.city_id !== scopedCityId) return false;
       if (roleScope === 'super_admin' && cityFilter !== 'all' && String(p.city_id) !== cityFilter) {
         return false;
       }
@@ -151,7 +151,7 @@ export function InventoryPendingQueuePage({
     () =>
       requests.filter((r) => {
         if (r.status !== 'pending') return false;
-        if (roleScope === 'city_admin' && r.city.id !== scopedCityId) return false;
+        if (roleScope === 'city_admin' && scopedCityId !== undefined && r.city.id !== scopedCityId) return false;
         return true;
       }),
     [requests, roleScope, scopedCityId],

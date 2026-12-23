@@ -2,10 +2,11 @@ import { z } from 'zod';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { db, withTransaction } from '../../core/database/index.js';
 import { emailService, emailTemplates } from '../../core/email/index.js';
-import { ConflictError, NotFoundError, ValidationError } from '../../core/errors/index.js';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../core/errors/index.js';
 import { logger } from '../../core/logger/index.js';
 import { cacheInvalidatePattern } from '../../core/redis/index.js';
 import { authenticate, requireRoles } from '../../middleware/auth.middleware.js';
+import { logAudit } from '../audit/audit.service.js';
 import { sendCreated, sendSuccess } from '../../utils/response.js';
 import { parseOrThrow } from '../../utils/validate.js';
 
@@ -42,6 +43,102 @@ function getActorName(request: FastifyRequest): string {
   return request.authUser?.email ?? 'Super Admin';
 }
 
+async function resolveCityScope(request: FastifyRequest): Promise<number | null> {
+  if (request.authUser?.role !== 'city_admin') {
+    return null;
+  }
+  const actorId = getActorId(request);
+  if (!actorId) {
+    throw new ForbiddenError('City Admin identity required');
+  }
+  const row = await db('users as u')
+    .join('cities as c', 'c.id', 'u.city_id')
+    .where('u.id', actorId)
+    .where('u.role_slug', 'city_admin')
+    .where('u.status', 'active')
+    .whereNull('u.deleted_at')
+    .where('c.is_active', true)
+    .whereNull('c.deleted_at')
+    .select('c.id')
+    .first();
+  if (!row) {
+    throw new ForbiddenError('City Admin must be assigned to an active city');
+  }
+  return Number(row.id);
+}
+
+async function assertProjectCityScope(
+  projectId: number,
+  cityId: number | null,
+): Promise<void> {
+  if (cityId === null) return;
+  const row = await db('projects')
+    .where({ id: projectId })
+    .whereNull('deleted_at')
+    .select('city_id')
+    .first();
+  if (!row) {
+    throw new NotFoundError('Project not found');
+  }
+  if (Number(row.city_id) !== cityId) {
+    throw new ForbiddenError('Cannot access project outside your city');
+  }
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;');
+}
+
+function buildProjectsExcelXml(projects: Array<Record<string, unknown>>): Buffer {
+  const headers = [
+    'Project Code',
+    'Name',
+    'Builder',
+    'City',
+    'Type',
+    'RERA Number',
+    'Status',
+    'Created At',
+  ];
+  const headerXml = headers
+    .map((h) => `<Cell><Data ss:Type="String">${escapeXml(h)}</Data></Cell>`)
+    .join('');
+
+  const dataXml = projects
+    .map((p) => {
+      const builder = (p.builder as Record<string, unknown>) ?? {};
+      const city = (p.city as Record<string, unknown>) ?? {};
+      const cells = [
+        p.project_code,
+        p.name,
+        builder.name ?? '—',
+        city.name ?? '—',
+        p.project_type ?? '—',
+        p.rera_number ?? '—',
+        p.status ?? '—',
+        p.created_at ?? '—',
+      ]
+        .map((c) => `<Cell><Data ss:Type="String">${escapeXml(String(c))}</Data></Cell>`)
+        .join('');
+      return `<Row>${cells}</Row>`;
+    })
+    .join('');
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+<Worksheet ss:Name="Projects"><Table><Row>${headerXml}</Row>${dataXml}</Table></Worksheet>
+</Workbook>`;
+
+  return Buffer.from(xml, 'utf8');
+}
+
 function toIso(value: unknown): string {
   if (value instanceof Date) return value.toISOString();
   return value ? String(value) : new Date().toISOString();
@@ -55,13 +152,19 @@ async function invalidateDashboard(): Promise<void> {
   }
 }
 
-async function listProjectsPayload() {
+async function listProjectsPayload(cityId: number | null = null) {
+  const projectsQuery = db('projects as p')
+    .join('builders as b', 'b.id', 'p.builder_id')
+    .join('cities as c', 'c.id', 'p.city_id')
+    .join('states as s', 's.id', 'c.state_id')
+    .whereNull('p.deleted_at');
+
+  if (cityId !== null) {
+    projectsQuery.where('p.city_id', cityId);
+  }
+
   const [rows, mediaRows, unitRows, activeBookingCounts, historyRows] = await Promise.all([
-    db('projects as p')
-      .join('builders as b', 'b.id', 'p.builder_id')
-      .join('cities as c', 'c.id', 'p.city_id')
-      .join('states as s', 's.id', 'c.state_id')
-      .whereNull('p.deleted_at')
+    projectsQuery
       .select(
         'p.*',
         'b.builder_code',
@@ -203,9 +306,87 @@ async function listProjectsPayload() {
 
 export async function projectsRoutes(app: FastifyInstance): Promise<void> {
   const preHandler = [authenticate, requireRoles('super_admin')];
+  const sharedPreHandler = [authenticate, requireRoles('super_admin', 'city_admin')];
 
-  app.get('/', { preHandler }, async (_req, reply) => {
-    return sendSuccess(reply, await listProjectsPayload(), 'Projects retrieved');
+  app.get('/', { preHandler: sharedPreHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+    const cityId = await resolveCityScope(request);
+    return sendSuccess(reply, await listProjectsPayload(cityId), 'Projects retrieved');
+  });
+
+  app.get('/stats', { preHandler: sharedPreHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+    const cityId = await resolveCityScope(request);
+    const payload = await listProjectsPayload(cityId);
+    const byStatus: Record<string, number> = {
+      draft: 0,
+      pending_approval: 0,
+      published: 0,
+      rejected: 0,
+      archived: 0,
+    };
+    for (const p of payload.projects) {
+      const st = String(p.status ?? 'draft');
+      byStatus[st] = (byStatus[st] ?? 0) + 1;
+    }
+    return sendSuccess(
+      reply,
+      {
+        city_id: cityId,
+        total_projects: payload.projects.length,
+        pending_approval: byStatus.pending_approval ?? 0,
+        published: byStatus.published ?? 0,
+        rejected: byStatus.rejected ?? 0,
+        by_status: byStatus,
+      },
+      'Project stats retrieved',
+    );
+  });
+
+  app.get('/export', { preHandler: sharedPreHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+    const cityId = await resolveCityScope(request);
+    const actorId = getActorId(request);
+    const payload = await listProjectsPayload(cityId);
+    const buffer = buildProjectsExcelXml(payload.projects);
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const fileName = `Projects_${dateStr}.xls`;
+
+    if (actorId) {
+      await logAudit({
+        user_type: 'user',
+        user_id: actorId,
+        entity_type: 'report_export',
+        entity_id: cityId ?? 0,
+        entity_label: 'Projects',
+        city_id: cityId,
+        action: 'export',
+        old_value: null,
+        new_value: { exported_count: payload.projects.length, summary: `Exported ${payload.projects.length} projects` },
+        ip_address: request.ip,
+        user_agent: request.headers['user-agent'] ?? null,
+      });
+    }
+
+    reply.header('Content-Type', 'application/vnd.ms-excel; charset=utf-8');
+    reply.header('Content-Disposition', `attachment; filename="${fileName}"`);
+    return reply.send(buffer);
+  });
+
+  app.get('/:id', { preHandler: sharedPreHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id } = parseOrThrow(idParamSchema, request.params);
+    const cityId = await resolveCityScope(request);
+    await assertProjectCityScope(id, cityId);
+    const payload = await listProjectsPayload(cityId);
+    const project = payload.projects.find((p) => p.id === id);
+    if (!project) throw new NotFoundError('Project not found');
+    return sendSuccess(reply, project, 'Project retrieved');
+  });
+
+  app.get('/:id/history', { preHandler: sharedPreHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id } = parseOrThrow(idParamSchema, request.params);
+    const cityId = await resolveCityScope(request);
+    await assertProjectCityScope(id, cityId);
+    const payload = await listProjectsPayload(cityId);
+    const history = payload.history.filter((h) => h.project_id === id);
+    return sendSuccess(reply, { project_id: id, history }, 'Project history retrieved');
   });
 
   app.post('/', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
@@ -272,11 +453,13 @@ export async function projectsRoutes(app: FastifyInstance): Promise<void> {
     return sendCreated(reply, payload.projects.find((p) => p.id === createdId), 'Project created');
   });
 
-  app.post('/:id/approve', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+  app.post('/:id/approve', { preHandler: sharedPreHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = parseOrThrow(idParamSchema, request.params);
     const { internal_notes } = parseOrThrow(approveSchema, request.body ?? {});
     const actorId = getActorId(request);
     const actorName = getActorName(request);
+    const cityId = await resolveCityScope(request);
+    await assertProjectCityScope(id, cityId);
 
     await withTransaction(async (trx) => {
       const target = await trx('projects').where({ id }).whereNull('deleted_at').first();
@@ -318,7 +501,7 @@ export async function projectsRoutes(app: FastifyInstance): Promise<void> {
     });
 
     await invalidateDashboard();
-    const payload = await listProjectsPayload();
+    const payload = await listProjectsPayload(cityId);
     const approvedProject = payload.projects.find((p) => p.id === id);
     if (approvedProject?.builder.id) {
       const b = await db('builders').where({ id: approvedProject.builder.id }).select('name', 'login_email', 'contact_email').first();
@@ -339,11 +522,13 @@ export async function projectsRoutes(app: FastifyInstance): Promise<void> {
     return sendSuccess(reply, approvedProject, 'Project approved');
   });
 
-  app.post('/:id/reject', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+  app.post('/:id/reject', { preHandler: sharedPreHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = parseOrThrow(idParamSchema, request.params);
     const { reason } = parseOrThrow(reasonSchema, request.body);
     const actorId = getActorId(request);
     const actorName = getActorName(request);
+    const cityId = await resolveCityScope(request);
+    await assertProjectCityScope(id, cityId);
 
     await withTransaction(async (trx) => {
       const target = await trx('projects').where({ id }).whereNull('deleted_at').first();
@@ -381,7 +566,7 @@ export async function projectsRoutes(app: FastifyInstance): Promise<void> {
     });
 
     await invalidateDashboard();
-    const payload = await listProjectsPayload();
+    const payload = await listProjectsPayload(cityId);
     const rejectedProject = payload.projects.find((p) => p.id === id);
     if (rejectedProject?.builder.id) {
       const b = await db('builders').where({ id: rejectedProject.builder.id }).select('name', 'login_email', 'contact_email').first();
@@ -403,11 +588,13 @@ export async function projectsRoutes(app: FastifyInstance): Promise<void> {
     return sendSuccess(reply, rejectedProject, 'Project rejected');
   });
 
-  app.post('/:id/unpublish', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+  app.post('/:id/unpublish', { preHandler: sharedPreHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = parseOrThrow(idParamSchema, request.params);
     const { reason } = parseOrThrow(reasonSchema, request.body);
     const actorId = getActorId(request);
     const actorName = getActorName(request);
+    const cityId = await resolveCityScope(request);
+    await assertProjectCityScope(id, cityId);
 
     await withTransaction(async (trx) => {
       const target = await trx('projects').where({ id }).whereNull('deleted_at').first();
@@ -445,7 +632,7 @@ export async function projectsRoutes(app: FastifyInstance): Promise<void> {
     });
 
     await invalidateDashboard();
-    const payload = await listProjectsPayload();
+    const payload = await listProjectsPayload(cityId);
     const unpublishedProject = payload.projects.find((p) => p.id === id);
     if (unpublishedProject?.builder.id) {
       const b = await db('builders').where({ id: unpublishedProject.builder.id }).select('name', 'login_email', 'contact_email').first();
@@ -467,11 +654,13 @@ export async function projectsRoutes(app: FastifyInstance): Promise<void> {
     return sendSuccess(reply, unpublishedProject, 'Project unpublished');
   });
 
-  app.post('/:id/archive', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+  app.post('/:id/archive', { preHandler: sharedPreHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = parseOrThrow(idParamSchema, request.params);
     const { reason } = parseOrThrow(reasonSchema, request.body);
     const actorId = getActorId(request);
     const actorName = getActorName(request);
+    const cityId = await resolveCityScope(request);
+    await assertProjectCityScope(id, cityId);
 
     await withTransaction(async (trx) => {
       const target = await trx('projects').where({ id }).whereNull('deleted_at').first();
@@ -514,15 +703,17 @@ export async function projectsRoutes(app: FastifyInstance): Promise<void> {
     });
 
     await invalidateDashboard();
-    const payload = await listProjectsPayload();
+    const payload = await listProjectsPayload(cityId);
     return sendSuccess(reply, payload.projects.find((p) => p.id === id), 'Project archived');
   });
 
-  app.patch('/:id/notes', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+  app.patch('/:id/notes', { preHandler: sharedPreHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = parseOrThrow(idParamSchema, request.params);
     const { internal_notes } = parseOrThrow(notesSchema, request.body);
     const actorId = getActorId(request);
     const actorName = getActorName(request);
+    const cityId = await resolveCityScope(request);
+    await assertProjectCityScope(id, cityId);
 
     await withTransaction(async (trx) => {
       const target = await trx('projects').where({ id }).whereNull('deleted_at').first();
@@ -550,7 +741,7 @@ export async function projectsRoutes(app: FastifyInstance): Promise<void> {
       });
     });
 
-    const payload = await listProjectsPayload();
+    const payload = await listProjectsPayload(cityId);
     return sendSuccess(reply, payload.projects.find((p) => p.id === id), 'Notes saved');
   });
 }

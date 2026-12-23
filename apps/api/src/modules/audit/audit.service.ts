@@ -99,6 +99,67 @@ export function extractAuditContext(req: AuditRequestLike): Partial<LogAuditInpu
  * - Masks sensitive fields recursively BEFORE storage.
  * - Never breaks the caller's main transaction flow if logging fails.
  */
+async function resolveAuditEntityCityId(
+  entityType: string,
+  entityId: number,
+  dbOrTrx: Knex | Knex.Transaction,
+): Promise<number | null> {
+  try {
+    switch (entityType) {
+      case 'lead': {
+        const r = await dbOrTrx('leads').select('city_id').where({ id: entityId }).first();
+        return r?.city_id ? Number(r.city_id) : null;
+      }
+      case 'customer': {
+        const r = await dbOrTrx('customers').select('city_id').where({ id: entityId }).first();
+        return r?.city_id ? Number(r.city_id) : null;
+      }
+      case 'booking': {
+        const r = await dbOrTrx('bookings as b')
+          .join('projects as p', 'p.id', 'b.project_id')
+          .select('p.city_id')
+          .where('b.id', entityId)
+          .first();
+        return r?.city_id ? Number(r.city_id) : null;
+      }
+      case 'project': {
+        const r = await dbOrTrx('projects').select('city_id').where({ id: entityId }).first();
+        return r?.city_id ? Number(r.city_id) : null;
+      }
+      case 'unit': {
+        const r = await dbOrTrx('units as u')
+          .join('projects as p', 'p.id', 'u.project_id')
+          .select('p.city_id')
+          .where('u.id', entityId)
+          .first();
+        return r?.city_id ? Number(r.city_id) : null;
+      }
+      case 'site_visit': {
+        const r = await dbOrTrx('site_visits as sv')
+          .join('projects as p', 'p.id', 'sv.project_id')
+          .select('p.city_id')
+          .where('sv.id', entityId)
+          .first();
+        return r?.city_id ? Number(r.city_id) : null;
+      }
+      case 'user': {
+        const r = await dbOrTrx('users').select('city_id').where({ id: entityId }).first();
+        return r?.city_id ? Number(r.city_id) : null;
+      }
+      case 'partner': {
+        const r = await dbOrTrx('partners').select('city_id').where({ id: entityId }).first();
+        return r?.city_id ? Number(r.city_id) : null;
+      }
+      case 'city':
+        return entityId;
+      default:
+        return null;
+    }
+  } catch {
+    return null;
+  }
+}
+
 export async function logAudit(
   rawParams: LogAuditInput,
   dbOrTrx: Knex | Knex.Transaction = db,
@@ -113,6 +174,8 @@ export async function logAudit(
     const p = parsed.data;
     const maskedOld = p.old_value ? (maskSensitiveData(p.old_value) as Record<string, unknown>) : null;
     const maskedNew = p.new_value ? (maskSensitiveData(p.new_value) as Record<string, unknown>) : null;
+    const resolvedCityId =
+      p.city_id ?? (await resolveAuditEntityCityId(p.entity_type, p.entity_id, dbOrTrx));
 
     await dbOrTrx('audit_logs').insert({
       user_type: p.user_type,
@@ -120,7 +183,7 @@ export async function logAudit(
       entity_type: p.entity_type,
       entity_id: p.entity_id,
       entity_label: p.entity_label ?? null,
-      city_id: p.city_id ?? null,
+      city_id: resolvedCityId,
       action: p.action,
       old_value: maskedOld ? JSON.stringify(maskedOld) : null,
       new_value: maskedNew ? JSON.stringify(maskedNew) : null,
@@ -346,10 +409,15 @@ export async function listLoginHistory(
     .limit(q.limit)
     .offset(offset);
 
-  if (user.role !== 'super_admin') {
+  if (user.role === 'super_admin') {
+    if (q.user_id) query = query.where({ user_id: q.user_id });
+  } else if (user.role === 'city_admin' && user.city_id) {
+    query = query
+      .where({ user_type: 'user' })
+      .whereIn('user_id', dbOrTrx('users').select('id').where({ city_id: user.city_id }));
+    if (q.user_id) query = query.andWhere({ user_id: q.user_id });
+  } else {
     query = query.where({ user_id: user.id });
-  } else if (q.user_id) {
-    query = query.where({ user_id: q.user_id });
   }
 
   if (q.user_type !== 'all') query = query.andWhere({ user_type: q.user_type });

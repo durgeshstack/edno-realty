@@ -44,7 +44,7 @@ const DOC_TYPE_DROPDOWN: DropdownOption<BookingDocType>[] = BOOKING_DOC_TYPE_OPT
 export function BookingDetailPage({
   bookingId,
   roleScope,
-  scopedCityId = 1,
+  scopedCityId,
 }: BookingDetailPageProps): React.JSX.Element {
   const bookings = useBookingsStore((s) => s.bookings);
   const isLoading = useBookingsStore((s) => s.isLoading);
@@ -100,7 +100,7 @@ export function BookingDetailPage({
     );
   }
 
-  if (roleScope === 'city_admin' && booking.project.city.id !== scopedCityId) {
+  if (roleScope === 'city_admin' && scopedCityId !== undefined && booking.project.city.id !== scopedCityId) {
     return (
       <PageContainer>
         <Card className="p-8 text-center">

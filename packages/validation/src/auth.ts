@@ -46,6 +46,15 @@ export const confirmEmailChangeSchema = z.object({
   code: otpCodeSchema,
 });
 
+export const requestLoginOtpSchema = z.object({
+  email: emailSchema,
+});
+
+export const verifyLoginOtpSchema = z.object({
+  email: emailSchema,
+  code: otpCodeSchema,
+});
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
@@ -54,3 +63,5 @@ export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type RequestEmailChangeInput = z.infer<typeof requestEmailChangeSchema>;
 export type ConfirmEmailChangeInput = z.infer<typeof confirmEmailChangeSchema>;
+export type RequestLoginOtpInput = z.infer<typeof requestLoginOtpSchema>;
+export type VerifyLoginOtpInput = z.infer<typeof verifyLoginOtpSchema>;

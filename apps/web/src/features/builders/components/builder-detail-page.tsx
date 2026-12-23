@@ -14,7 +14,6 @@ import {
   MapPin,
   Monitor,
   Plus,
-  ShieldCheck,
   Trash2,
   Upload,
   X,
@@ -179,19 +178,6 @@ export function BuilderDetailPage({ builderId }: BuilderDetailPageProps) {
             <div className="flex justify-between py-2.5">
               <span className="text-muted-foreground">Login Email</span>
               <span className="text-xs font-medium">{builder.login_email}</span>
-            </div>
-            <div className="flex justify-between py-2.5">
-              <span className="text-muted-foreground">2FA</span>
-              <span className="inline-flex items-center gap-1 font-medium">
-                {builder.twofa_enabled ? (
-                  <>
-                    <ShieldCheck className="h-4 w-4 text-success" />
-                    Enabled (mandatory)
-                  </>
-                ) : (
-                  'Pending setup'
-                )}
-              </span>
             </div>
             <div className="flex justify-between py-2.5">
               <span className="text-muted-foreground">Last Login</span>

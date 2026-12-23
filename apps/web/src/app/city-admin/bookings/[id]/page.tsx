@@ -9,5 +9,5 @@ interface PageProps {
 export default async function CityAdminBookingDetailRoute({ params }: PageProps): Promise<React.JSX.Element> {
   const { id } = await params;
   const decodedId = decodeRouteId(id);
-  return <BookingDetailPage bookingId={decodedId} roleScope="city_admin" scopedCityId={1} />;
+  return <BookingDetailPage bookingId={decodedId} roleScope="city_admin" />;
 }

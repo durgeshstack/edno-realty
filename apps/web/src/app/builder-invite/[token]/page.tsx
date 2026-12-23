@@ -3,7 +3,7 @@ import { PublicInviteFlow } from '@/features/city-admins/components/public-invit
 
 export const metadata: Metadata = {
   title: 'Builder Portal Setup | Edno Realty',
-  description: 'Set your Builder Portal password, enable mandatory 2FA, and save backup codes.',
+  description: 'Set your Builder Portal password and activate your account.',
 };
 
 export default async function BuilderInvitePage({
@@ -12,6 +12,5 @@ export default async function BuilderInvitePage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  // Builders always require mandatory 2FA (same flow as City Admin / Accountant).
-  return <PublicInviteFlow token={token} role="accountant" accountType="builder" />;
+  return <PublicInviteFlow token={token} accountType="builder" />;
 }

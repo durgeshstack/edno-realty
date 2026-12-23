@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeRouteId } from '@/lib/url-id';
-import { settingsApi } from '../../api/settings-api';
+import { useAuthStore } from '@/stores/auth-store';
+import { citySettingsApi, settingsApi } from '../../api/settings-api';
 import { useSettingsStore } from '../../stores/settings-store';
 import { IntegrationsPage } from '../integrations-page';
 import { NotificationTemplatesPage } from '../notification-templates-page';
@@ -20,6 +21,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  useAuthStore.setState({ user: null, accessToken: null });
   useSettingsStore.getState().resetDemoData();
 });
 
@@ -92,5 +94,35 @@ describe('Settings & Configuration UI (Responsibility #16)', () => {
     // Settings history
     rerender(<SettingsHistoryPage />);
     expect(screen.getByRole('heading', { level: 1, name: 'Settings Change History' })).toBeInTheDocument();
+  });
+
+  it('renders read-only SettingsPage for city_admin with Super Admin banner', async () => {
+    vi.spyOn(citySettingsApi, 'getAllSettings').mockResolvedValue({
+      city: { id: 1, name: 'Jaipur', state_code: 'RJ' },
+      read_only: true,
+      categories: { company: { 'company.name': 'ABC Realty' } },
+      warnings: ['Tax configuration — CA review required for changes. Contact Super Admin.'],
+      metadata: { last_updated_at: '2026-12-20T10:00:00Z', managed_by: 'Super Admin' },
+    });
+
+    useAuthStore.setState({
+      user: {
+        id: '2',
+        email: 'city@example.com',
+        firstName: 'City',
+        lastName: 'Admin',
+        role: 'city_admin',
+        permissions: [],
+        isActive: true,
+        emailVerifiedAt: null,
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+      accessToken: 'test-token',
+    });
+
+    render(<SettingsPage />);
+    expect(await screen.findByText(/Settings are managed by Super Admin/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Export JSON/i })).not.toBeInTheDocument();
   });
 });

@@ -14,7 +14,6 @@ import {
   Plus,
   Power,
   RotateCcw,
-  ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import type { DropdownOption, SortDirection } from '@real-estate/shared';
@@ -209,22 +208,6 @@ export function ExternalUsersListPage() {
         cell: (row) => <StatusBadge status={row.status} />,
       },
       {
-        key: 'twofa',
-        header: '2FA',
-        className: 'text-center',
-        cell: (row) =>
-          row.twofa_enabled ? (
-            <span
-              className="inline-flex items-center justify-center rounded-full bg-success/10 p-1 text-success"
-              title="2FA Enabled"
-            >
-              <ShieldCheck className="h-4 w-4" />
-            </span>
-          ) : (
-            <span className="text-xs text-muted-foreground">—</span>
-          ),
-      },
-      {
         key: 'last_login_at',
         header: 'Last Login',
         sortable: true,
@@ -354,7 +337,7 @@ export function ExternalUsersListPage() {
     <PageContainer className="max-w-[1440px] space-y-5">
       <PageHeader
         title="External Users"
-        description="Manage central Accountant (2FA mandatory) and Marketing (2FA optional) accounts. No city assignment."
+        description="Manage central Accountant and Marketing accounts. No city assignment."
         className="border-b-0 pb-0"
         actions={
           <div className="flex flex-wrap items-center gap-2">

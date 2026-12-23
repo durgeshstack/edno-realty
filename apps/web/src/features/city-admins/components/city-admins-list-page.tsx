@@ -15,7 +15,6 @@ import {
   Plus,
   Power,
   RotateCcw,
-  ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import type { DropdownOption, SortDirection } from '@real-estate/shared';
@@ -257,19 +256,6 @@ export function CityAdminsListPage() {
         cell: (row) => <StatusBadge status={row.status} />,
       },
       {
-        key: 'twofa',
-        header: '2FA',
-        className: 'text-center',
-        cell: (row) =>
-          row.twofa_enabled ? (
-            <span className="inline-flex items-center justify-center rounded-full bg-success/10 p-1 text-success" title="2FA Enabled">
-              <ShieldCheck className="h-4 w-4" />
-            </span>
-          ) : (
-            <span className="text-xs text-muted-foreground">—</span>
-          ),
-      },
-      {
         key: 'last_login_at',
         header: 'Last Login',
         sortable: true,
@@ -424,7 +410,7 @@ export function CityAdminsListPage() {
     <PageContainer className="max-w-[1440px] space-y-5">
       <PageHeader
         title="City Admins"
-        description="Invite-based onboarding with mandatory 2FA, 1 City Admin = 1 city, force logout, and audited impersonation."
+        description="Invite-based onboarding, 1 City Admin = 1 city, force logout, and audited impersonation."
         className="border-b-0 pb-0"
         actions={
           <div className="flex flex-wrap items-center gap-2">

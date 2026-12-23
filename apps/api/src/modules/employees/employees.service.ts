@@ -54,7 +54,6 @@ function buildEmployeesExcelXml(rows: EmployeeRecord[]): Buffer {
     'Role',
     'Manager',
     'Status',
-    '2FA',
     'Last Login',
     'Created At',
   ];
@@ -72,7 +71,6 @@ function buildEmployeesExcelXml(rows: EmployeeRecord[]): Buffer {
         emp.role.name,
         emp.manager?.name ?? '—',
         emp.status,
-        emp.twofa_enabled ? 'Enabled' : 'Disabled',
         emp.last_login_at ?? 'Never',
         emp.created_at,
       ]

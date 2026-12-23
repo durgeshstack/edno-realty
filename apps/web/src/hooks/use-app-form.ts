@@ -91,19 +91,27 @@ export function useFormSubmit<TValues extends FieldValues>(
 ) {
   const { applyServerErrors } = useFormValidation(form);
   const [serverError, setServerError] = React.useState<string | null>(null);
+  const [isPending, setIsPending] = React.useState(false);
+  const inFlightRef = React.useRef(false);
 
   const handleSubmit: SubmitHandler<TValues> = async (values) => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    setIsPending(true);
     setServerError(null);
     try {
       await onSubmit(values);
     } catch (error) {
       setServerError(applyServerErrors(error));
+    } finally {
+      inFlightRef.current = false;
+      setIsPending(false);
     }
   };
 
   return {
     onSubmit: form.handleSubmit(handleSubmit),
-    isSubmitting: form.formState.isSubmitting,
+    isSubmitting: isPending || form.formState.isSubmitting,
     serverError,
     clearServerError: () => setServerError(null),
   };

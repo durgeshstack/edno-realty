@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { passwordSchema } from '@real-estate/validation';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { db, withTransaction } from '../../core/database/index.js';
-import { AppError, BadRequestError, NotFoundError } from '../../core/errors/index.js';
+import { AppError, NotFoundError } from '../../core/errors/index.js';
 import { logger } from '../../core/logger/index.js';
 import { cacheInvalidatePattern } from '../../core/redis/index.js';
 import { hashPassword } from '../../core/security/index.js';
@@ -57,7 +57,7 @@ export async function invitesRoutes(app: FastifyInstance): Promise<void> {
           role: 'builder',
           name: String(builder.authorized_contact || builder.name),
           email: String(builder.login_email),
-          twofa_required: true,
+          twofa_required: false,
           expires_at: builder.invite_expires_at
             ? new Date(builder.invite_expires_at).toISOString()
             : null,
@@ -103,7 +103,6 @@ export async function invitesRoutes(app: FastifyInstance): Promise<void> {
         });
       }
     const roleSlug = String(user.role_slug ?? 'city_admin');
-    const twofaRequired = roleSlug !== 'marketing';
     const fullName = `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim() || String(user.email);
 
     return sendSuccess(
@@ -114,7 +113,7 @@ export async function invitesRoutes(app: FastifyInstance): Promise<void> {
         role: roleSlug,
         name: fullName,
         email: String(user.email),
-        twofa_required: twofaRequired,
+        twofa_required: false,
         expires_at: user.invite_expires_at ? new Date(user.invite_expires_at).toISOString() : null,
       },
       'Invite link verified',
@@ -141,9 +140,6 @@ export async function invitesRoutes(app: FastifyInstance): Promise<void> {
           code: 'INVITE_EXPIRED',
         });
         }
-        if (!input.twofa_enabled) {
-          throw new BadRequestError('Two-factor authentication (2FA) is mandatory for builders.');
-        }
 
         await trx('builders')
           .where({ id: builder.id })
@@ -151,7 +147,7 @@ export async function invitesRoutes(app: FastifyInstance): Promise<void> {
             password_hash: passwordHash,
             email_verified_at: builder.email_verified_at ?? trx.fn.now(),
             status: 'active',
-            twofa_enabled: true,
+            twofa_enabled: false,
             invite_completed_at: trx.fn.now(),
             invite_token: null,
             updated_at: trx.fn.now(),
@@ -166,7 +162,6 @@ export async function invitesRoutes(app: FastifyInstance): Promise<void> {
           old_value: JSON.stringify({ status: builder.status }),
           new_value: JSON.stringify({
             status: 'active',
-            twofa_enabled: true,
             summary: `Builder "${builder.name}" completed invite setup and activated account`,
           }),
           ip_address: request.ip,
@@ -177,7 +172,7 @@ export async function invitesRoutes(app: FastifyInstance): Promise<void> {
           status: 'active',
           account_type: 'builder' as const,
           email: String(builder.login_email),
-          twofa_enabled: true,
+          twofa_enabled: false,
         };
       }
 
@@ -240,12 +235,6 @@ export async function invitesRoutes(app: FastifyInstance): Promise<void> {
           code: 'INVITE_EXPIRED',
         });
       }
-      const roleSlug = String(user.role_slug ?? 'city_admin');
-      const twofaRequired = roleSlug !== 'marketing';
-      if (twofaRequired && !input.twofa_enabled) {
-        throw new BadRequestError('Two-factor authentication (2FA) is mandatory for this role.');
-      }
-
       await trx('users')
         .where({ id: user.id })
         .update({
@@ -253,7 +242,7 @@ export async function invitesRoutes(app: FastifyInstance): Promise<void> {
           password_changed_at: trx.fn.now(),
           email_verified_at: user.email_verified_at ?? trx.fn.now(),
           status: 'active',
-          twofa_enabled: input.twofa_enabled,
+          twofa_enabled: false,
           invite_completed_at: trx.fn.now(),
           invite_token: null,
           updated_at: trx.fn.now(),
@@ -268,7 +257,6 @@ export async function invitesRoutes(app: FastifyInstance): Promise<void> {
         old_value: JSON.stringify({ status: user.status }),
         new_value: JSON.stringify({
           status: 'active',
-          twofa_enabled: input.twofa_enabled,
           summary: `User "${user.email}" completed invite setup and activated account`,
         }),
         ip_address: request.ip,

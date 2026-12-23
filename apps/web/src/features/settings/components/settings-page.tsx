@@ -40,6 +40,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/stores/auth-store';
+import { citySettingsApi } from '../api/settings-api';
 import { SETTINGS_PERSONAS, formatSettingsIST } from '../data/mock-settings-data';
 import { useSettingsStore } from '../stores/settings-store';
 import type { SettingsPersona } from '../types';
@@ -50,6 +52,8 @@ const PERSONA_OPTIONS: DropdownOption<string>[] = SETTINGS_PERSONAS.map((p) => (
 }));
 
 export function SettingsPage(): React.JSX.Element {
+  const authUser = useAuthStore((s) => s.user);
+  const isCityAdmin = authUser?.role === 'city_admin';
   const activePersona = useSettingsStore((s) => s.activePersona);
   const setActivePersona = useSettingsStore((s) => s.setActivePersona);
   const values = useSettingsStore((s) => s.values);
@@ -60,13 +64,39 @@ export function SettingsPage(): React.JSX.Element {
   const lastUpdatedAt = useSettingsStore((s) => s.lastUpdatedAt);
   const lastUpdatedBy = useSettingsStore((s) => s.lastUpdatedBy);
 
-  React.useEffect(() => {
-    void loadSettings(true);
-  }, [loadSettings]);
+  const [cityMeta, setCityMeta] = React.useState<{ cityName: string; updatedAt: string } | null>(null);
 
+  React.useEffect(() => {
+    if (!isCityAdmin) {
+      void loadSettings(true);
+      return;
+    }
+    let active = true;
+    void citySettingsApi
+      .getAllSettings()
+      .then((res) => {
+        if (!active) return;
+        setDraft((prev) => {
+          const merged: Record<string, SettingPrimitive> = { ...prev };
+          Object.values(res.categories).forEach((catMap) => {
+            Object.entries(catMap).forEach(([k, v]) => {
+              merged[k] = v;
+            });
+          });
+          return merged;
+        });
+        setCityMeta({ cityName: res.city.name, updatedAt: res.metadata.last_updated_at });
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [isCityAdmin, loadSettings]);
+
+  const effectiveRole = isCityAdmin ? 'city_admin' : activePersona.role;
   const visibleCategories = React.useMemo(
-    () => SETTINGS_CATEGORIES.filter((c) => canViewSettingsCategory(c.key, { role: activePersona.role })),
-    [activePersona.role],
+    () => SETTINGS_CATEGORIES.filter((c) => canViewSettingsCategory(c.key, { role: effectiveRole })),
+    [effectiveRole],
   );
   const [activeCategory, setActiveCategory] = React.useState<SettingCategory>('company');
   const [search, setSearch] = React.useState('');
@@ -88,14 +118,14 @@ export function SettingsPage(): React.JSX.Element {
     }
   }, [visibleCategories, activeCategory]);
 
-  const editable = canEditSettings({ role: activePersona.role });
+  const editable = canEditSettings({ role: effectiveRole });
   const activeMeta = SETTINGS_CATEGORIES.find((c) => c.key === activeCategory);
 
   const displayedDefs = React.useMemo(() => {
     const q = search.trim().toLowerCase();
     if (q) {
       return SETTINGS_DEFINITIONS.filter((def) => {
-        if (!canViewSettingsCategory(def.category, { role: activePersona.role })) return false;
+        if (!canViewSettingsCategory(def.category, { role: effectiveRole })) return false;
         return (
           def.label.toLowerCase().includes(q) ||
           def.key.toLowerCase().includes(q) ||
@@ -103,8 +133,10 @@ export function SettingsPage(): React.JSX.Element {
         );
       });
     }
-    return SETTINGS_DEFINITIONS.filter((def) => def.category === activeCategory);
-  }, [search, activeCategory, activePersona.role]);
+    return SETTINGS_DEFINITIONS.filter(
+      (def) => def.category === activeCategory && (!def.is_encrypted || !isCityAdmin),
+    );
+  }, [search, activeCategory, effectiveRole, isCityAdmin]);
 
   function handleExport(): void {
     const json = exportJson();
@@ -278,35 +310,39 @@ export function SettingsPage(): React.JSX.Element {
   return (
     <PageContainer className="space-y-6">
       <PageHeader
-        title="Settings & Configuration"
-        description={`Single source of truth for platform configuration. Last updated ${formatSettingsIST(lastUpdatedAt)} by ${lastUpdatedBy}.`}
+        title={isCityAdmin && cityMeta ? `Settings · ${cityMeta.cityName}` : 'Settings & Configuration'}
+        description={`Single source of truth for platform configuration. Last updated ${formatSettingsIST(cityMeta?.updatedAt ?? lastUpdatedAt)} by ${lastUpdatedBy}.`}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="w-60">
-              <StaticDropdown<string>
-                options={PERSONA_OPTIONS}
-                value={activePersona.role}
-                onChange={(v) =>
-                  setActivePersona((typeof v === 'string' ? v : 'super_admin') as SettingsPersona['role'])
-                }
-              />
+          !isCityAdmin ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="w-60">
+                <StaticDropdown<string>
+                  options={PERSONA_OPTIONS}
+                  value={activePersona.role}
+                  onChange={(v) =>
+                    setActivePersona((typeof v === 'string' ? v : 'super_admin') as SettingsPersona['role'])
+                  }
+                />
+              </div>
+              <Button variant="outline" size="sm" asChild>
+                <Link href="/admin/settings/history">
+                  <History className="mr-1.5 h-4 w-4" /> History
+                </Link>
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleExport}>
+                <Download className="mr-1.5 h-4 w-4" /> Export JSON
+              </Button>
             </div>
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/admin/settings/history">
-                <History className="mr-1.5 h-4 w-4" /> History
-              </Link>
-            </Button>
-            <Button variant="outline" size="sm" onClick={handleExport}>
-              <Download className="mr-1.5 h-4 w-4" /> Export JSON
-            </Button>
-          </div>
+          ) : null
         }
       />
 
       {!editable ? (
         <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-300">
           <ShieldAlert className="h-4 w-4 shrink-0" />
-          View-only mode: Accountant can inspect finance-related settings (Tax &amp; Business) only.
+          {isCityAdmin
+            ? 'Settings are managed by Super Admin. You can view city-relevant settings below.'
+            : 'View-only mode: Accountant can inspect finance-related settings (Tax & Business) only.'}
         </div>
       ) : null}
 
@@ -361,10 +397,14 @@ export function SettingsPage(): React.JSX.Element {
             <div className="space-y-3 py-6 text-center">
               <h2 className="text-base font-semibold text-foreground">Notification Templates</h2>
               <p className="text-sm text-muted-foreground">
-                Manage 18 configurable email templates and inspect locked OTP system templates.
+                {isCityAdmin
+                  ? 'Inspect platform notification templates and preview sample renderings (read-only).'
+                  : 'Manage 18 configurable email templates and inspect locked OTP system templates.'}
               </p>
               <Button asChild size="sm">
-                <Link href="/admin/settings/notifications">Open Template Manager</Link>
+                <Link href="/admin/settings/notifications">
+                  {isCityAdmin ? 'View Templates' : 'Open Template Manager'}
+                </Link>
               </Button>
             </div>
           ) : (
@@ -382,7 +422,9 @@ export function SettingsPage(): React.JSX.Element {
                 </div>
                 {!search && activeCategory === 'integrations' ? (
                   <Button variant="outline" size="sm" asChild>
-                    <Link href="/admin/settings/integrations">Open Connection Tester</Link>
+                    <Link href="/admin/settings/integrations">
+                      {isCityAdmin ? 'View Integration Status' : 'Open Connection Tester'}
+                    </Link>
                   </Button>
                 ) : null}
               </div>

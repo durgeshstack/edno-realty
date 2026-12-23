@@ -14,11 +14,32 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { encodeRouteId } from '@/lib/url-id';
+import { useAuthStore } from '@/stores/auth-store';
 import { formatAuditIST } from '../lib/audit-export';
 import type { AuditLogItem } from '../types';
 
-function resolveEntityHref(item: AuditLogItem): string | null {
+function resolveEntityHref(item: AuditLogItem, isCityAdmin: boolean): string | null {
   const encoded = encodeRouteId(item.entity_id);
+  if (isCityAdmin) {
+    switch (item.entity_type) {
+      case 'lead':
+        return `/city-admin/leads/${encoded}`;
+      case 'customer':
+        return `/city-admin/customers/${encoded}`;
+      case 'booking':
+        return `/city-admin/bookings/${encoded}`;
+      case 'partner':
+        return `/city-admin/partners/${encoded}`;
+      case 'builder':
+        return `/city-admin/builders/${encoded}`;
+      case 'project':
+        return `/city-admin/projects/${encoded}`;
+      case 'user':
+        return `/city-admin/employees/${encoded}`;
+      default:
+        return null;
+    }
+  }
   switch (item.entity_type) {
     case 'booking':
       return `/super-admin/bookings`;
@@ -56,6 +77,7 @@ export function AuditDetailModal({
   item: AuditLogItem | null;
   onClose: () => void;
 }): React.JSX.Element {
+  const isCityAdmin = useAuthStore((s) => s.user?.role === 'city_admin');
   const maskedOld = item?.old_value
     ? (maskSensitiveData(item.old_value) as Record<string, unknown>)
     : null;
@@ -63,7 +85,7 @@ export function AuditDetailModal({
     ? (maskSensitiveData(item.new_value) as Record<string, unknown>)
     : null;
   const diffRows = item ? computeAuditDiff(maskedOld, maskedNew) : [];
-  const entityHref = item ? resolveEntityHref(item) : null;
+  const entityHref = item ? resolveEntityHref(item, isCityAdmin) : null;
 
   return (
     <Dialog open={Boolean(item)} onOpenChange={(o) => !o && onClose()}>

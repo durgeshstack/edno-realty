@@ -3,13 +3,22 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ChevronDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { Bell, ChevronDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { NavItem, SidebarConfig } from '@/config/navigation';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSidebarStore } from '@/stores/sidebar-store';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { ThemeSwitcher } from '@/components/common/theme-switcher';
+import { EdnoLogo } from '@/components/common/edno-logo';
 import { Breadcrumb } from './breadcrumb';
 
 function SidebarNavGroup({
@@ -111,25 +120,21 @@ export interface AppSidebarProps {
  */
 export function AppSidebar({ config }: AppSidebarProps) {
   const pathname = usePathname();
-  const router = useRouter();
-  const clearSession = useAuthStore((s) => s.clearSession);
   const { isCollapsed, isMobileOpen, toggleCollapsed, setMobileOpen } = useSidebarStore();
-  const HeaderIcon = config.header.icon;
-
-  const handleLogout = () => {
-    clearSession();
-    setMobileOpen(false);
-    router.push('/login');
-  };
+  const footerNavItems = config.footerItems.filter((item) => item.action !== 'logout');
 
   const sidebarBody = (
     <div className="flex h-full flex-col">
       {/* Header */}
       <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-3.5">
         <div className={cn('flex min-w-0 items-center gap-2.5', isCollapsed && 'justify-center')}>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-muted shadow-card-inner">
-            <HeaderIcon className="h-4 w-4 text-foreground" />
-          </span>
+          <Link
+            href="/"
+            aria-label="EDNO Realty home"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-card shadow-card-inner transition-colors hover:border-[#B8925A]/60"
+          >
+            <EdnoLogo variant="symbol" className="h-6 w-6" />
+          </Link>
           {!isCollapsed ? (
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold leading-tight tracking-tight">
@@ -194,47 +199,32 @@ export function AppSidebar({ config }: AppSidebarProps) {
       </nav>
 
       {/* Pinned Footer Actions */}
-      <div className="space-y-1 border-t border-border p-3">
-        {config.footerItems.map((item) => {
-          const Icon = item.action === 'logout' ? LogOut : item.icon;
-          if (item.action === 'logout') {
+      {footerNavItems.length > 0 ? (
+        <div className="space-y-1 border-t border-border p-3">
+          {footerNavItems.map((item) => {
+            const Icon = item.icon;
+            const active = item.href ? pathname === item.href : false;
             return (
-              <button
+              <Link
                 key={item.id}
-                type="button"
-                onClick={handleLogout}
+                href={item.href ?? '#'}
+                onClick={() => setMobileOpen(false)}
                 title={isCollapsed ? item.label : undefined}
                 className={cn(
-                  'flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive',
+                  'flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
+                  active
+                    ? 'bg-primary text-primary-foreground shadow-sm'
+                    : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
                   isCollapsed && 'justify-center px-2',
                 )}
               >
                 <Icon className="h-4 w-4 shrink-0" />
                 {!isCollapsed ? <span className="truncate">{item.label}</span> : null}
-              </button>
+              </Link>
             );
-          }
-          const active = item.href ? pathname === item.href : false;
-          return (
-            <Link
-              key={item.id}
-              href={item.href ?? '#'}
-              onClick={() => setMobileOpen(false)}
-              title={isCollapsed ? item.label : undefined}
-              className={cn(
-                'flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
-                active
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
-                isCollapsed && 'justify-center px-2',
-              )}
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              {!isCollapsed ? <span className="truncate">{item.label}</span> : null}
-            </Link>
-          );
-        })}
-      </div>
+          })}
+        </div>
+      ) : null}
     </div>
   );
 
@@ -268,7 +258,15 @@ export function RoleDashboardShell({
   config: SidebarConfig;
   children: React.ReactNode;
 }) {
+  const router = useRouter();
+  const clearSession = useAuthStore((s) => s.clearSession);
   const setMobileOpen = useSidebarStore((s) => s.setMobileOpen);
+
+  const handleLogout = () => {
+    clearSession();
+    setMobileOpen(false);
+    router.push('/login');
+  };
 
   return (
     <div className="flex min-h-screen bg-background">
@@ -288,8 +286,43 @@ export function RoleDashboardShell({
             </Button>
             <Breadcrumb />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="ghost" size="icon" aria-label="Notifications">
+                  <Bell className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-72">
+                <DropdownMenuLabel className="text-xs font-semibold">
+                  Notifications
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <div className="px-2 py-4 text-center text-xs text-muted-foreground">
+                  You&apos;re all caught up — no unread notifications.
+                </div>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link href="/admin/settings/notifications" className="cursor-pointer text-xs">
+                    Notification settings
+                  </Link>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
             <ThemeSwitcher />
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleLogout}
+              aria-label="Logout"
+              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            >
+              <LogOut className="h-4 w-4" />
+              <span className="hidden sm:inline">Logout</span>
+            </Button>
           </div>
         </header>
         <main className="flex-1">{children}</main>

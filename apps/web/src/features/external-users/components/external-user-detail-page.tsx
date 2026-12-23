@@ -10,7 +10,6 @@ import {
   LogOut,
   Mail,
   Monitor,
-  ShieldCheck,
   UserCheck,
 } from 'lucide-react';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
@@ -73,7 +72,6 @@ export function ExternalUserDetailPage({ userId }: ExternalUserDetailPageProps) 
 
   const fullName = `${record.first_name} ${record.last_name}`.trim();
   const roleLabel = formatRoleLabel(record.role);
-  const twofaPolicyLabel = record.role === 'accountant' ? 'mandatory' : 'optional';
 
   return (
     <PageContainer className="max-w-6xl space-y-5">
@@ -152,19 +150,6 @@ export function ExternalUserDetailPage({ userId }: ExternalUserDetailPageProps) 
               </span>
             </div>
             <div className="flex justify-between py-2.5">
-              <span className="text-muted-foreground">2FA</span>
-              <span className="inline-flex items-center gap-1 font-medium">
-                {record.twofa_enabled ? (
-                  <>
-                    <ShieldCheck className="h-4 w-4 text-success" />
-                    Enabled ({twofaPolicyLabel})
-                  </>
-                ) : (
-                  `Not enabled (${twofaPolicyLabel})`
-                )}
-              </span>
-            </div>
-            <div className="flex justify-between py-2.5">
               <span className="text-muted-foreground">Last Login</span>
               <span className="tabular-nums text-foreground">
                 {formatRelativeLogin(record.last_login_at)}
@@ -189,9 +174,7 @@ export function ExternalUserDetailPage({ userId }: ExternalUserDetailPageProps) 
                 </span>
                 <div>
                   <CardTitle>Invite History</CardTitle>
-                  <CardDescription>
-                    Single-use link ({twofaPolicyLabel} 2FA flow)
-                  </CardDescription>
+                  <CardDescription>Single-use password setup link</CardDescription>
                 </div>
               </div>
               {record.status === 'pending_setup' ? (

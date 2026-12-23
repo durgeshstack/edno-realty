@@ -3,7 +3,7 @@ import { PublicInviteFlow } from '@/features/city-admins/components/public-invit
 
 export const metadata: Metadata = {
   title: 'Set Up Account | Edno Realty',
-  description: 'Set your password, configure 2FA, and activate your account.',
+  description: 'Set your password and activate your account.',
 };
 
 export default async function PublicInvitePage({

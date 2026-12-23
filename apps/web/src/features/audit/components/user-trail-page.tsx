@@ -8,6 +8,8 @@ import { DataTable, type DataTableColumn } from '@/components/data-table/data-ta
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { decodeRouteId } from '@/lib/url-id';
+import { useAuthStore } from '@/stores/auth-store';
+import { cityAuditApi } from '../api/audit-api';
 import { formatAuditIST } from '../lib/audit-export';
 import { useAuditStore } from '../stores/audit-store';
 import type { AuditLogItem } from '../types';
@@ -20,31 +22,63 @@ export function UserTrailPage({
   userType: string;
   encodedUserId: string;
 }): React.JSX.Element {
+  const authUser = useAuthStore((s) => s.user);
+  const isCityAdmin = authUser?.role === 'city_admin';
   const auditLogs = useAuditStore((s) => s.auditLogs);
   const isLoading = useAuditStore((s) => s.isLoading);
   const loadAudit = useAuditStore((s) => s.loadAudit);
   const [page, setPage] = React.useState(1);
   const [selected, setSelected] = React.useState<AuditLogItem | null>(null);
-
-  React.useEffect(() => {
-    void loadAudit(true);
-  }, [loadAudit]);
+  const [cityTrail, setCityTrail] = React.useState<{
+    userName: string;
+    entries: AuditLogItem[];
+    totalPages: number;
+  } | null>(null);
 
   const userId = decodeRouteId(encodedUserId);
 
+  React.useEffect(() => {
+    if (!isCityAdmin) {
+      void loadAudit(true);
+      return;
+    }
+    if (!userId) return;
+    let active = true;
+    void cityAuditApi
+      .getUserTrail(userType, userId, page)
+      .then((res) => {
+        if (active) {
+          setCityTrail({
+            userName: res.user_name,
+            entries: res.entries,
+            totalPages: res.pagination.total_pages,
+          });
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [isCityAdmin, loadAudit, userType, userId, page]);
+
   const entries = React.useMemo(() => {
+    if (isCityAdmin) return cityTrail?.entries ?? [];
     if (!userId) return [];
     return auditLogs
       .filter((r) => r.user_type === userType && r.user_id === userId)
       .sort((a, b) => b.created_at.localeCompare(a.created_at));
-  }, [auditLogs, userType, userId]);
+  }, [isCityAdmin, cityTrail, auditLogs, userType, userId]);
 
-  const userName = entries[0]?.user_name ?? `${userType} #${userId ?? '?'}`;
-  const totalPages = Math.max(1, Math.ceil(entries.length / AUDIT_DEFAULT_PAGE_SIZE));
-  const paged = entries.slice(
-    (page - 1) * AUDIT_DEFAULT_PAGE_SIZE,
-    page * AUDIT_DEFAULT_PAGE_SIZE,
-  );
+  const userName = cityTrail?.userName ?? entries[0]?.user_name ?? `${userType} #${userId ?? '?'}`;
+  const totalPages = isCityAdmin
+    ? (cityTrail?.totalPages ?? 1)
+    : Math.max(1, Math.ceil(entries.length / AUDIT_DEFAULT_PAGE_SIZE));
+  const paged = isCityAdmin
+    ? entries
+    : entries.slice(
+        (page - 1) * AUDIT_DEFAULT_PAGE_SIZE,
+        page * AUDIT_DEFAULT_PAGE_SIZE,
+      );
 
   const columns: DataTableColumn<AuditLogItem>[] = [
     {

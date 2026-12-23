@@ -34,7 +34,7 @@ interface ProjectsPendingQueuePageProps {
 
 export function ProjectsPendingQueuePage({
   roleScope,
-  scopedCityId = 1,
+  scopedCityId,
 }: ProjectsPendingQueuePageProps): React.JSX.Element {
   const projects = useProjectsStore((s) => s.projects);
   const isLoading = useProjectsStore((s) => s.isLoading);
@@ -89,7 +89,7 @@ export function ProjectsPendingQueuePage({
     return projects
       .filter((p) => {
         if (p.status !== 'pending_approval') return false;
-        if (roleScope === 'city_admin' && p.city.id !== scopedCityId) return false;
+        if (roleScope === 'city_admin' && scopedCityId !== undefined && p.city.id !== scopedCityId) return false;
         if (roleScope === 'super_admin' && cityFilter !== 'all' && String(p.city.id) !== cityFilter) {
           return false;
         }

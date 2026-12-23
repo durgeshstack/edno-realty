@@ -8,6 +8,8 @@ import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { decodeRouteId } from '@/lib/url-id';
+import { useAuthStore } from '@/stores/auth-store';
+import { cityAuditApi } from '../api/audit-api';
 import { formatAuditIST } from '../lib/audit-export';
 import { useAuditStore } from '../stores/audit-store';
 import type { AuditLogItem } from '../types';
@@ -20,26 +22,50 @@ export function EntityTrailPage({
   entityType: string;
   encodedEntityId: string;
 }): React.JSX.Element {
+  const authUser = useAuthStore((s) => s.user);
+  const isCityAdmin = authUser?.role === 'city_admin';
   const auditLogs = useAuditStore((s) => s.auditLogs);
   const loadAudit = useAuditStore((s) => s.loadAudit);
   const [selected, setSelected] = React.useState<AuditLogItem | null>(null);
-
-  React.useEffect(() => {
-    void loadAudit(true);
-  }, [loadAudit]);
+  const [cityTrail, setCityTrail] = React.useState<{ label: string; entries: AuditLogItem[] } | null>(null);
+  const [forbiddenError, setForbiddenError] = React.useState<string | null>(null);
 
   const entityId = decodeRouteId(encodedEntityId);
 
+  React.useEffect(() => {
+    if (!isCityAdmin) {
+      void loadAudit(true);
+      return;
+    }
+    if (!entityId) return;
+    let active = true;
+    setForbiddenError(null);
+    void cityAuditApi
+      .getEntityTrail(entityType, entityId)
+      .then((res) => {
+        if (active) setCityTrail({ label: res.entity_label, entries: res.entries });
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setForbiddenError(err instanceof Error ? err.message : "You don't have access to this entity");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [isCityAdmin, loadAudit, entityType, entityId]);
+
   // BR-18 chronological oldest -> newest; BR-19 max 100 entries
   const entries = React.useMemo(() => {
+    if (isCityAdmin) return cityTrail?.entries ?? [];
     if (!entityId) return [];
     return auditLogs
       .filter((r) => r.entity_type === entityType && r.entity_id === entityId)
       .sort((a, b) => a.created_at.localeCompare(b.created_at))
       .slice(0, ENTITY_TRAIL_MAX_ENTRIES);
-  }, [auditLogs, entityType, entityId]);
+  }, [isCityAdmin, cityTrail, auditLogs, entityType, entityId]);
 
-  const entityLabel = entries[0]?.entity_label ?? `${entityType} #${entityId ?? '?'}`;
+  const entityLabel = cityTrail?.label ?? entries[0]?.entity_label ?? `${entityType} #${entityId ?? '?'}`;
 
   return (
     <PageContainer className="space-y-6">
@@ -54,7 +80,9 @@ export function EntityTrailPage({
         description={`Chronological history (oldest first, max ${ENTITY_TRAIL_MAX_ENTRIES} actions) · ${entries.length} action${entries.length === 1 ? '' : 's'}`}
       />
 
-      {entries.length === 0 ? (
+      {forbiddenError ? (
+        <Card className="p-8 text-center text-sm text-destructive">{forbiddenError}</Card>
+      ) : entries.length === 0 ? (
         <Card className="p-8 text-center text-sm text-muted-foreground">
           No actions found for this entity.
         </Card>

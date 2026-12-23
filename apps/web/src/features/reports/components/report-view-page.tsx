@@ -51,10 +51,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { encodeRouteId } from '@/lib/url-id';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/stores/auth-store';
 import { useBuildersStore } from '@/features/builders/stores/builders-store';
 import { useCitiesStore } from '@/features/cities/stores/cities-store';
 import { usePartnersStore } from '@/features/partners/stores/partners-store';
 import { useProjectsStore } from '@/features/projects/stores/projects-store';
+import { cityReportsApi, type CityReportApiPayload } from '../api/reports-api';
 import {
   REPORT_EMPLOYEE_OPTIONS,
   REPORT_SOURCE_OPTIONS,
@@ -63,7 +65,7 @@ import {
 } from '../data/mock-reports-data';
 import { formatCellValue, formatISTDateTime, triggerDownload } from '../lib/report-export';
 import { useReportsStore } from '../stores/reports-store';
-import type { ReportFilterState, ReportRow } from '../types';
+import type { ReportFilterState, ReportRow, SavedReportFilterItem } from '../types';
 import { ReportChart } from './report-chart';
 
 const PRESET_OPTIONS: DropdownOption<ReportFilterState['preset']>[] = [
@@ -157,16 +159,25 @@ export function ReportViewPage({ reportSlug }: { reportSlug: string }): React.JS
     [partners],
   );
 
+  const authUser = useAuthStore((s) => s.user);
+  const isCityAdmin = authUser?.role === 'city_admin';
+  const effectiveRole = isCityAdmin ? 'city_admin' : activePersona.role;
+
   const reportDef = React.useMemo(() => getReportBySlug(reportSlug), [reportSlug]);
+
+  const [citySavedFilters, setCitySavedFilters] = React.useState<SavedReportFilterItem[]>([]);
+  const [cityPayload, setCityPayload] = React.useState<CityReportApiPayload | null>(null);
 
   const mySaved = React.useMemo(
     () =>
-      reportDef
-        ? savedFilters.filter(
-            (f) => f.user_id === activePersona.id && f.report_code === reportDef.code,
-          )
-        : [],
-    [savedFilters, activePersona.id, reportDef],
+      isCityAdmin
+        ? citySavedFilters
+        : reportDef
+          ? savedFilters.filter(
+              (f) => f.user_id === activePersona.id && f.report_code === reportDef.code,
+            )
+          : [],
+    [isCityAdmin, citySavedFilters, savedFilters, activePersona.id, reportDef],
   );
 
   const [filters, setFilters] = React.useState<ReportFilterState>(() => {
@@ -229,11 +240,52 @@ export function ReportViewPage({ reportSlug }: { reportSlug: string }): React.JS
   const [pendingExport, setPendingExport] = React.useState<ReportExportFormat | null>(null);
 
   const hasAccess = reportDef
-    ? canAccessReport(reportDef.code, { role: activePersona.role })
+    ? canAccessReport(reportDef.code, { role: effectiveRole })
     : false;
 
-  const payload = React.useMemo(() => {
-    if (!reportDef || reportDef.linked || !hasAccess) return null;
+  React.useEffect(() => {
+    if (!isCityAdmin || !reportDef || reportDef.linked || !hasAccess) return;
+    const dateCheck = validateReportDateRange(filters.from, filters.to);
+    if (!dateCheck.valid) return;
+    let active = true;
+    void cityReportsApi
+      .getReport(reportDef.code, {
+        from: filters.from,
+        to: filters.to,
+        page,
+        limit: 20,
+        sort_by: sortBy,
+        sort_order: sortOrder,
+        source: filters.source,
+        status: filters.status,
+      })
+      .then((data) => {
+        if (active) setCityPayload(data);
+      })
+      .catch(() => {
+        if (active) setCityPayload(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isCityAdmin, reportDef, hasAccess, filters, page, sortBy, sortOrder, cacheVersion]);
+
+  React.useEffect(() => {
+    if (!isCityAdmin || !reportDef || !hasAccess) return;
+    let active = true;
+    void cityReportsApi
+      .listSavedFilters(reportDef.code)
+      .then((rows) => {
+        if (active) setCitySavedFilters(rows);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [isCityAdmin, reportDef, hasAccess]);
+
+  const mockPayload = React.useMemo(() => {
+    if (isCityAdmin || !reportDef || reportDef.linked || !hasAccess) return null;
     const dateCheck = validateReportDateRange(filters.from, filters.to);
     if (!dateCheck.valid) return null;
     return buildReportDataPayload({
@@ -246,7 +298,9 @@ export function ReportViewPage({ reportSlug }: { reportSlug: string }): React.JS
       sortOrder,
       cacheHit: cacheVersion === 1,
     });
-  }, [reportDef, hasAccess, filters, activePersona, page, sortBy, sortOrder, cacheVersion]);
+  }, [isCityAdmin, reportDef, hasAccess, filters, activePersona, page, sortBy, sortOrder, cacheVersion]);
+
+  const payload = isCityAdmin ? cityPayload : mockPayload;
 
   function syncUrl(next: ReportFilterState): void {
     if (!reportDef) return;
@@ -282,6 +336,29 @@ export function ReportViewPage({ reportSlug }: { reportSlug: string }): React.JS
         ok: false,
         text: `Export limit exceeded (max ${MAX_EXPORT_ROWS.toLocaleString('en-IN')} rows). Narrow filters.`,
       });
+      return;
+    }
+    if (isCityAdmin) {
+      void cityReportsApi
+        .exportExcel(reportDef.code, {
+          from: filters.from,
+          to: filters.to,
+          source: filters.source,
+          status: filters.status,
+        })
+        .then((fileName) => {
+          setPendingExport(null);
+          setNotice({
+            ok: true,
+            text: `Exported ${fileName} (${payload.export_estimated_rows.toLocaleString('en-IN')} rows) and logged to Export History.`,
+          });
+        })
+        .catch((err: unknown) => {
+          setNotice({
+            ok: false,
+            text: err instanceof Error ? err.message : 'Export failed.',
+          });
+        });
       return;
     }
     void logExportAsync({
@@ -469,9 +546,11 @@ export function ReportViewPage({ reportSlug }: { reportSlug: string }): React.JS
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-44">
-                <DropdownMenuItem onClick={() => handleExportClick('pdf')}>
-                  <FileText className="mr-2 h-4 w-4" /> Export PDF
-                </DropdownMenuItem>
+                {!isCityAdmin ? (
+                  <DropdownMenuItem onClick={() => handleExportClick('pdf')}>
+                    <FileText className="mr-2 h-4 w-4" /> Export PDF
+                  </DropdownMenuItem>
+                ) : null}
                 <DropdownMenuItem onClick={() => handleExportClick('excel')}>
                   <FileSpreadsheet className="mr-2 h-4 w-4" /> Export Excel
                 </DropdownMenuItem>
@@ -527,7 +606,7 @@ export function ReportViewPage({ reportSlug }: { reportSlug: string }): React.JS
             />
           </div>
 
-          {reportDef.filters.includes('city_id') ? (
+          {reportDef.filters.includes('city_id') && !isCityAdmin ? (
             <div className="space-y-1">
               <Label className="text-xs">City</Label>
               <StaticDropdown<string>
@@ -759,6 +838,22 @@ export function ReportViewPage({ reportSlug }: { reportSlug: string }): React.JS
                       className="h-6 w-6"
                       aria-label={`Set ${sf.filter_name} as default`}
                       onClick={() => {
+                        if (isCityAdmin) {
+                          void cityReportsApi
+                            .updateSavedFilter(sf.id, { is_default: true })
+                            .then(() => cityReportsApi.listSavedFilters(reportDef.code))
+                            .then((rows) => {
+                              setCitySavedFilters(rows);
+                              setNotice({ ok: true, text: `"${sf.filter_name}" set as default.` });
+                            })
+                            .catch((err: unknown) => {
+                              setNotice({
+                                ok: false,
+                                text: err instanceof Error ? err.message : 'Failed to update default.',
+                              });
+                            });
+                          return;
+                        }
                         void setDefaultFilterPresetAsync(sf.id).then((res) => {
                           setNotice(
                             res.ok
@@ -776,6 +871,22 @@ export function ReportViewPage({ reportSlug }: { reportSlug: string }): React.JS
                       className="h-6 w-6 text-destructive"
                       aria-label={`Delete ${sf.filter_name}`}
                       onClick={() => {
+                        if (isCityAdmin) {
+                          void cityReportsApi
+                            .deleteSavedFilter(sf.id)
+                            .then(() => cityReportsApi.listSavedFilters(reportDef.code))
+                            .then((rows) => {
+                              setCitySavedFilters(rows);
+                              setNotice({ ok: true, text: `Deleted "${sf.filter_name}".` });
+                            })
+                            .catch((err: unknown) => {
+                              setNotice({
+                                ok: false,
+                                text: err instanceof Error ? err.message : 'Failed to delete filter.',
+                              });
+                            });
+                          return;
+                        }
                         void deleteFilterPresetAsync(sf.id).then((res) => {
                           setNotice(
                             res.ok
@@ -855,6 +966,28 @@ export function ReportViewPage({ reportSlug }: { reportSlug: string }): React.JS
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              if (isCityAdmin) {
+                void cityReportsApi
+                  .createSavedFilter({
+                    report_code: reportDef.code,
+                    filter_name: filterName,
+                    filter_config: filters,
+                    is_default: isDefault,
+                  })
+                  .then(() => cityReportsApi.listSavedFilters(reportDef.code))
+                  .then((rows) => {
+                    setCitySavedFilters(rows);
+                    setNotice({ ok: true, text: `Filter "${filterName}" saved.` });
+                    setSaveOpen(false);
+                  })
+                  .catch((err: unknown) => {
+                    setNotice({
+                      ok: false,
+                      text: err instanceof Error ? err.message : 'Failed to save filter.',
+                    });
+                  });
+                return;
+              }
               void saveFilterPresetAsync({
                 report_code: reportDef.code,
                 filter_name: filterName,

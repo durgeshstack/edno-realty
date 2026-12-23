@@ -4,7 +4,7 @@ import { ExternalUsersListPage } from '@/features/external-users/components/exte
 
 export const metadata: Metadata = {
   title: 'External Users | Super Admin | Edno Realty',
-  description: 'Manage central Accountant and Marketing accounts with role-aware 2FA onboarding.',
+  description: 'Manage central Accountant and Marketing accounts.',
 };
 
 export default function SuperAdminExternalUsersPage() {
