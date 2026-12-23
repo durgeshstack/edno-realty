@@ -2,28 +2,17 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import {
-  AlertTriangle,
-  Building2,
-  Check,
-  CheckCircle2,
-  Copy,
-  Download,
-  Loader2,
-  QrCode,
-  ShieldCheck,
-} from 'lucide-react';
+import { AlertTriangle, Building2, Check, CheckCircle2, Loader2 } from 'lucide-react';
 import type { ApiSuccessResponse } from '@real-estate/shared';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { apiClient, ApiClientError } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
-import { generateMockBackupCodes, validatePasswordPolicy } from '../data/mock-city-admins-data';
+import { validatePasswordPolicy } from '../data/mock-city-admins-data';
 
-type InviteStep = 'landing' | 'password' | 'twofa' | 'backup_codes' | 'complete';
+type InviteStep = 'landing' | 'password' | 'complete';
 type InviteAccountType = 'user' | 'builder' | 'partner';
 
 interface VerifyInviteResponse {
@@ -35,8 +24,6 @@ interface VerifyInviteResponse {
   twofa_required: boolean;
   expires_at: string | null;
 }
-
-const DEMO_SECRET = 'JBSWY3DPEHPK3PXP';
 
 interface PublicInviteFlowProps {
   token: string;
@@ -100,7 +87,6 @@ export function PublicInviteFlow({
         ? 'accountant'
         : 'city_admin');
   const resolvedRole = inviteInfo?.role ?? fallbackRole;
-  const twofaRequired = inviteInfo ? inviteInfo.twofa_required : fallbackRole !== 'marketing';
   const roleLabel =
     resolvedRole === 'builder'
       ? 'Builder'
@@ -116,16 +102,10 @@ export function PublicInviteFlow({
   const [password, setPassword] = React.useState('');
   const [confirmPassword, setConfirmPassword] = React.useState('');
   const [passwordError, setPasswordError] = React.useState<string | null>(null);
-  const [otp, setOtp] = React.useState('');
-  const [otpError, setOtpError] = React.useState<string | null>(null);
-  const [skippedTwofa, setSkippedTwofa] = React.useState(false);
-  const [backupCodes] = React.useState<string[]>(() => generateMockBackupCodes());
-  const [codesSaved, setCodesSaved] = React.useState(false);
-  const [copied, setCopied] = React.useState(false);
 
   const policy = validatePasswordPolicy(password);
 
-  const finalizeAccountSetup = async (twofaEnabled: boolean) => {
+  const finalizeAccountSetup = async () => {
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -133,9 +113,8 @@ export function PublicInviteFlow({
         token,
         account_type: accountType,
         password,
-        twofa_enabled: twofaEnabled,
+        twofa_enabled: false,
       });
-      setSkippedTwofa(!twofaEnabled);
       setStep('complete');
     } catch (err) {
       setSubmitError(
@@ -189,39 +168,7 @@ export function PublicInviteFlow({
       return;
     }
     setPasswordError(null);
-    setStep('twofa');
-  };
-
-  const handleVerifyOtp = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!/^\d{6}$/.test(otp.trim())) {
-      setOtpError('Please enter a valid 6-digit code from your authenticator app.');
-      return;
-    }
-    setOtpError(null);
-    setSkippedTwofa(false);
-    setStep('backup_codes');
-  };
-
-  const handleCopyCodes = async () => {
-    if (typeof navigator === 'undefined' || !navigator.clipboard) return;
-    try {
-      await navigator.clipboard.writeText(backupCodes.join('\n'));
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // Ignore clipboard permission errors.
-    }
-  };
-
-  const handleDownloadCodes = () => {
-    const blob = new Blob([backupCodes.join('\n')], { type: 'text/plain;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'edno-backup-codes.txt';
-    link.click();
-    URL.revokeObjectURL(url);
+    void finalizeAccountSetup();
   };
 
   const PolicyItem = ({ ok, label }: { ok: boolean; label: string }) => (
@@ -247,7 +194,7 @@ export function PublicInviteFlow({
               </div>
               <CardTitle className="text-xl">Welcome to Edno Realty</CardTitle>
               <CardDescription>
-                Your {roleLabel} account is ready. Complete these steps to activate it.
+                Your {roleLabel} account is ready. Set your password to activate it.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
@@ -262,13 +209,7 @@ export function PublicInviteFlow({
                   <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
                     2
                   </span>
-                  <span>{twofaRequired ? 'Set up mandatory 2FA' : 'Set up 2FA (Optional)'}</span>
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-                    3
-                  </span>
-                  <span>{twofaRequired ? 'Save your 10 backup codes' : 'Finish account setup'}</span>
+                  <span>Activate account &amp; sign in</span>
                 </li>
               </ol>
 
@@ -282,7 +223,7 @@ export function PublicInviteFlow({
         {step === 'password' ? (
           <>
             <CardHeader>
-              <CardTitle>Step 1 of 3: Set Password</CardTitle>
+              <CardTitle>Set Password</CardTitle>
               <CardDescription>Choose a strong password for your account.</CardDescription>
             </CardHeader>
             <CardContent>
@@ -326,143 +267,14 @@ export function PublicInviteFlow({
                   <p className="text-xs font-medium text-destructive">{passwordError}</p>
                 ) : null}
 
-                <Button type="submit" className="w-full">
-                  Set Password
-                </Button>
-              </form>
-            </CardContent>
-          </>
-        ) : null}
-
-        {step === 'twofa' ? (
-          <>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-primary" />
-                {twofaRequired ? 'Step 2 of 3: Set up 2FA' : 'Step 2: 2FA Setup (Optional)'}
-              </CardTitle>
-              <CardDescription>
-                {twofaRequired
-                  ? 'Scan with Google Authenticator or Authy, then enter the 6-digit code.'
-                  : '2FA adds an extra layer of security. Enable it now or later from your profile settings.'}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleVerifyOtp} className="space-y-4">
-                <div className="flex flex-col items-center gap-2 rounded-xl border border-border bg-muted/20 p-5">
-                  <div className="flex h-32 w-32 items-center justify-center rounded-xl border border-border bg-card">
-                    <QrCode className="h-20 w-20 text-foreground" />
-                  </div>
-                  <p className="text-xs text-muted-foreground">Or enter key manually:</p>
-                  <code className="rounded bg-muted px-2.5 py-1 text-xs font-semibold tracking-wider">
-                    {DEMO_SECRET}
-                  </code>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="invite-otp">6-digit Verification Code</Label>
-                  <Input
-                    id="invite-otp"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={otp}
-                    onChange={(e) => {
-                      setOtp(e.target.value.replace(/\D/g, '').slice(0, 6));
-                      setOtpError(null);
-                    }}
-                    placeholder="123456"
-                    className="text-center text-lg tracking-widest tabular-nums"
-                  />
-                </div>
-
-                {otpError ? (
-                  <p className="text-xs font-medium text-destructive">{otpError}</p>
-                ) : null}
-
                 {submitError ? (
                   <p className="text-xs font-medium text-destructive">{submitError}</p>
                 ) : null}
 
-                <div className={cn('grid gap-2', !twofaRequired && 'grid-cols-2')}>
-                  <Button type="submit" className="w-full" disabled={submitting}>
-                    {twofaRequired ? 'Verify & Continue' : 'Set up 2FA'}
-                  </Button>
-                  {!twofaRequired ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={submitting}
-                      onClick={() => void finalizeAccountSetup(false)}
-                    >
-                      {submitting ? 'Activating…' : 'Skip for now'}
-                    </Button>
-                  ) : null}
-                </div>
+                <Button type="submit" className="w-full" disabled={submitting}>
+                  {submitting ? 'Activating Account…' : 'Set Password & Activate'}
+                </Button>
               </form>
-            </CardContent>
-          </>
-        ) : null}
-
-        {step === 'backup_codes' ? (
-          <>
-            <CardHeader>
-              <CardTitle>Step 3 of 3: Save Backup Codes</CardTitle>
-              <CardDescription>
-                Save these 10 codes in a safe place. They will NOT be shown again.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-muted/30 p-3.5 font-mono text-xs">
-                {backupCodes.map((code) => (
-                  <span key={code} className="rounded bg-card px-2 py-1 text-center">
-                    {code}
-                  </span>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={handleCopyCodes}>
-                  {copied ? (
-                    <>
-                      <Check className="mr-1.5 h-3.5 w-3.5 text-success" />
-                      Copied
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="mr-1.5 h-3.5 w-3.5" />
-                      Copy
-                    </>
-                  )}
-                </Button>
-                <Button type="button" variant="outline" size="sm" onClick={handleDownloadCodes}>
-                  <Download className="mr-1.5 h-3.5 w-3.5" />
-                  Download
-                </Button>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  id="codes-saved"
-                  checked={codesSaved}
-                  onCheckedChange={(checked) => setCodesSaved(Boolean(checked))}
-                />
-                <Label htmlFor="codes-saved" className="text-xs font-normal">
-                  I have saved these backup codes in a safe place
-                </Label>
-              </div>
-
-              {submitError ? (
-                <p className="text-xs font-medium text-destructive">{submitError}</p>
-              ) : null}
-
-              <Button
-                type="button"
-                className="w-full"
-                disabled={!codesSaved || submitting}
-                onClick={() => void finalizeAccountSetup(true)}
-              >
-                {submitting ? 'Activating Account…' : 'Complete Setup'}
-              </Button>
             </CardContent>
           </>
         ) : null}
@@ -476,9 +288,7 @@ export function PublicInviteFlow({
               Account Set Up Complete
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              {skippedTwofa
-                ? `Your ${roleLabel} account is now active. You can enable 2FA anytime from your profile.`
-                : `Your ${roleLabel} account is now active with 2FA enabled.`}
+              Your {roleLabel} account is now active. You can sign in with your email and password.
             </p>
             <Button asChild className="mt-6 w-full">
               <Link href="/login">Go to Login</Link>

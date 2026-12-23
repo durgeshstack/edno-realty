@@ -346,10 +346,15 @@ export async function listLoginHistory(
     .limit(q.limit)
     .offset(offset);
 
-  if (user.role !== 'super_admin') {
+  if (user.role === 'super_admin') {
+    if (q.user_id) query = query.where({ user_id: q.user_id });
+  } else if (user.role === 'city_admin' && user.city_id) {
+    query = query
+      .where({ user_type: 'user' })
+      .whereIn('user_id', dbOrTrx('users').select('id').where({ city_id: user.city_id }));
+    if (q.user_id) query = query.andWhere({ user_id: q.user_id });
+  } else {
     query = query.where({ user_id: user.id });
-  } else if (q.user_id) {
-    query = query.where({ user_id: q.user_id });
   }
 
   if (q.user_type !== 'all') query = query.andWhere({ user_type: q.user_type });

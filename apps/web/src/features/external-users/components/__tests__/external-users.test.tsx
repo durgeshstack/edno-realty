@@ -83,16 +83,15 @@ describe('External Users (RESPONSIBILITY-06)', () => {
     expect(screen.queryByText('Ritesh Agarwal')).not.toBeInTheDocument(); // deleted hidden
   });
 
-  it('renders External User detail without City field and shows 2FA policy', () => {
+  it('renders External User detail without City field', () => {
     render(<ExternalUserDetailPage userId={20} />);
 
     expect(screen.getByRole('heading', { name: /rajesh kumar · accountant/i })).toBeInTheDocument();
-    expect(screen.getByText(/enabled \(mandatory\)/i)).toBeInTheDocument();
     expect(screen.getByText(/active sessions \(2\)/i)).toBeInTheDocument();
     expect(screen.queryByText('Jaipur')).not.toBeInTheDocument();
   });
 
-  it('allows Marketing invite flow to skip 2FA while Accountant requires it', async () => {
+  it('completes invite flow by setting password without 2FA', async () => {
     vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
       success: true,
       message: 'ok',
@@ -115,15 +114,13 @@ describe('External Users (RESPONSIBILITY-06)', () => {
     render(<PublicInviteFlow token="demo-marketing-invite" />);
 
     await waitFor(() => {
-      expect(screen.getByText(/set up 2fa \(optional\)/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /continue/i })).toBeInTheDocument();
     });
     fireEvent.click(screen.getByRole('button', { name: /continue/i }));
     fireEvent.change(screen.getByLabelText(/new password/i), { target: { value: 'Strong@123' } });
     fireEvent.change(screen.getByLabelText(/confirm password/i), { target: { value: 'Strong@123' } });
-    fireEvent.click(screen.getByRole('button', { name: /set password/i }));
+    fireEvent.click(screen.getByRole('button', { name: /set password & activate/i }));
 
-    expect(screen.getByRole('button', { name: /skip for now/i })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /skip for now/i }));
     await waitFor(() => {
       expect(postSpy).toHaveBeenCalledWith('/invites/complete', {
         token: 'demo-marketing-invite',

@@ -144,7 +144,7 @@ export function EarlyAccessCard({
               </span>
               ).{' '}
               {submittedData.input.role === 'builder'
-                ? 'We sent an invite email to set up your Builder Portal password & 2FA.'
+                ? 'We sent an invite email to set up your Builder Portal password.'
                 : 'A confirmation email has been sent to your inbox.'}
             </p>
             <Button

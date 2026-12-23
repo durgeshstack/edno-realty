@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeRouteId } from '@/lib/url-id';
+import { useAuthStore } from '@/stores/auth-store';
+import { cityAuditApi } from '../../api/audit-api';
 import { useAuditStore } from '../../stores/audit-store';
 import {
   AUDIT_ROLE_PERSONAS,
@@ -22,6 +24,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  useAuthStore.setState({ user: null, accessToken: null });
   useAuditStore.setState({
     activePersona: AUDIT_ROLE_PERSONAS[0]!,
     auditLogs: INITIAL_AUDIT_LOGS,
@@ -68,5 +71,40 @@ describe('Audit Logs UI screens (Responsibility #15)', () => {
     rerender(<LoginHistoryPage />);
     expect(screen.getByRole('heading', { level: 1, name: 'Login History' })).toBeInTheDocument();
     expect(screen.getByText('bad_password')).toBeInTheDocument();
+  });
+
+  it('scopes AuditLogsPage and LoginHistoryPage to own city when user is city_admin', async () => {
+    vi.spyOn(cityAuditApi, 'listAuditLogs').mockResolvedValue({
+      city: { id: 1, name: 'Jaipur' },
+      data: INITIAL_AUDIT_LOGS.filter((r) => r.city_id === 1),
+      pagination: { current_page: 1, per_page: 50, total: 1, total_pages: 1 },
+    });
+    vi.spyOn(cityAuditApi, 'listLoginHistory').mockResolvedValue({
+      city: { id: 1, name: 'Jaipur' },
+      data: INITIAL_LOGIN_HISTORY,
+      pagination: { current_page: 1, per_page: 50, total: 1, total_pages: 1 },
+    });
+
+    useAuthStore.setState({
+      user: {
+        id: '2',
+        email: 'city@example.com',
+        firstName: 'City',
+        lastName: 'Admin',
+        role: 'city_admin',
+        permissions: [],
+        isActive: true,
+        emailVerifiedAt: null,
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+      accessToken: 'test-token',
+    });
+
+    render(<AuditLogsPage />);
+    expect(await screen.findByText(/Global configuration changes \(roles, settings\)/i)).toBeInTheDocument();
+
+    render(<LoginHistoryPage />);
+    expect(await screen.findByRole('heading', { level: 1, name: /Login History · Jaipur/i })).toBeInTheDocument();
   });
 });

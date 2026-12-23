@@ -2,10 +2,11 @@ import { z } from 'zod';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { db, withTransaction } from '../../core/database/index.js';
 import { emailService, emailTemplates } from '../../core/email/index.js';
-import { ConflictError, NotFoundError, ValidationError } from '../../core/errors/index.js';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../core/errors/index.js';
 import { logger } from '../../core/logger/index.js';
 import { cacheInvalidatePattern } from '../../core/redis/index.js';
 import { authenticate, requireRoles } from '../../middleware/auth.middleware.js';
+import { logAudit } from '../audit/audit.service.js';
 import { sendCreated, sendSuccess } from '../../utils/response.js';
 import { parseOrThrow } from '../../utils/validate.js';
 
@@ -69,6 +70,118 @@ function getActorName(request: FastifyRequest): string {
   return request.authUser?.email ?? 'Super Admin';
 }
 
+async function resolveCityScope(request: FastifyRequest): Promise<number | null> {
+  if (request.authUser?.role !== 'city_admin') {
+    return null;
+  }
+  const actorId = getActorId(request);
+  if (!actorId) {
+    throw new ForbiddenError('City Admin identity required');
+  }
+  const row = await db('users as u')
+    .join('cities as c', 'c.id', 'u.city_id')
+    .where('u.id', actorId)
+    .where('u.role_slug', 'city_admin')
+    .where('u.status', 'active')
+    .whereNull('u.deleted_at')
+    .where('c.is_active', true)
+    .whereNull('c.deleted_at')
+    .select('c.id')
+    .first();
+  if (!row) {
+    throw new ForbiddenError('City Admin must be assigned to an active city');
+  }
+  return Number(row.id);
+}
+
+async function assertBookingCityScope(
+  bookingId: number,
+  cityId: number | null,
+): Promise<void> {
+  if (cityId === null) return;
+  const row = await db('bookings as bk')
+    .join('projects as p', 'p.id', 'bk.project_id')
+    .where('bk.id', bookingId)
+    .select('p.city_id')
+    .first();
+  if (!row) {
+    throw new NotFoundError('Booking not found');
+  }
+  if (Number(row.city_id) !== cityId) {
+    throw new ForbiddenError('Cannot access booking outside your city');
+  }
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;');
+}
+
+function buildBookingsExcelXml(bookings: Array<Record<string, unknown>>): Buffer {
+  const headers = [
+    'Booking Code',
+    'Customer',
+    'Project',
+    'Unit',
+    'Partner',
+    'Booking Amount',
+    'Total Value',
+    'Agreement Value',
+    'Status',
+    'Booking Date',
+    'Builder Confirmed At',
+    'CRM Verified At',
+    'Confirmed At',
+    'Cancelled At',
+    'Cancellation Reason',
+  ];
+  const headerXml = headers
+    .map((h) => `<Cell><Data ss:Type="String">${escapeXml(h)}</Data></Cell>`)
+    .join('');
+
+  const dataXml = bookings
+    .map((b) => {
+      const cust = (b.customer as Record<string, unknown>) ?? {};
+      const proj = (b.project as Record<string, unknown>) ?? {};
+      const unit = (b.unit as Record<string, unknown>) ?? {};
+      const partner = (b.partner as Record<string, unknown> | null) ?? null;
+      const cells = [
+        b.booking_code,
+        cust.name ?? '—',
+        proj.name ?? '—',
+        unit.unit_number ?? '—',
+        partner?.name ?? 'Direct',
+        b.booking_amount ?? 0,
+        b.total_value ?? 0,
+        b.agreement_value ?? 0,
+        b.status ?? '—',
+        b.booking_date ?? '—',
+        b.builder_confirmed_at ?? '—',
+        b.crm_verified_at ?? '—',
+        b.confirmed_at ?? '—',
+        b.cancelled_at ?? '—',
+        b.cancellation_reason ?? '—',
+      ]
+        .map((c) => `<Cell><Data ss:Type="String">${escapeXml(String(c))}</Data></Cell>`)
+        .join('');
+      return `<Row>${cells}</Row>`;
+    })
+    .join('');
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+<Worksheet ss:Name="Bookings"><Table><Row>${headerXml}</Row>${dataXml}</Table></Worksheet>
+</Workbook>`;
+
+  return Buffer.from(xml, 'utf8');
+}
+
 function toIso(value: unknown): string {
   if (value instanceof Date) return value.toISOString();
   return value ? String(value) : new Date().toISOString();
@@ -87,19 +200,30 @@ async function invalidateDashboard(): Promise<void> {
   }
 }
 
-async function listBookingsPayload() {
+async function listBookingsPayload(cityId: number | null = null) {
+  const bookingsQuery = db('bookings as bk')
+    .join('leads as l', 'l.id', 'bk.lead_id')
+    .join('customers as cu', 'cu.id', 'bk.customer_id')
+    .join('projects as p', 'p.id', 'bk.project_id')
+    .join('builders as b', 'b.id', 'p.builder_id')
+    .join('cities as c', 'c.id', 'p.city_id')
+    .join('states as s', 's.id', 'c.state_id')
+    .join('units as u', 'u.id', 'bk.unit_id')
+    .leftJoin('partners as pt', 'pt.id', 'bk.partner_id')
+    .leftJoin('users as se', 'se.id', 'bk.sales_exec_id')
+    .leftJoin('users as cce', 'cce.id', 'bk.call_center_exec_id');
+
+  if (cityId !== null) {
+    bookingsQuery.where('p.city_id', cityId);
+  }
+
+  const unitsQuery = db('units').whereNull('deleted_at').orderBy('id', 'asc');
+  if (cityId !== null) {
+    unitsQuery.whereIn('project_id', db('projects').where('city_id', cityId).select('id'));
+  }
+
   const [rows, docRows, historyRows, unitRows] = await Promise.all([
-    db('bookings as bk')
-      .join('leads as l', 'l.id', 'bk.lead_id')
-      .join('customers as cu', 'cu.id', 'bk.customer_id')
-      .join('projects as p', 'p.id', 'bk.project_id')
-      .join('builders as b', 'b.id', 'p.builder_id')
-      .join('cities as c', 'c.id', 'p.city_id')
-      .join('states as s', 's.id', 'c.state_id')
-      .join('units as u', 'u.id', 'bk.unit_id')
-      .leftJoin('partners as pt', 'pt.id', 'bk.partner_id')
-      .leftJoin('users as se', 'se.id', 'bk.sales_exec_id')
-      .leftJoin('users as cce', 'cce.id', 'bk.call_center_exec_id')
+    bookingsQuery
       .select(
         'bk.*',
         'l.lead_code',
@@ -136,7 +260,7 @@ async function listBookingsPayload() {
         db.raw("NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '') AS changed_by_name"),
       )
       .orderBy('h.created_at', 'desc'),
-    db('units').whereNull('deleted_at').orderBy('id', 'asc'),
+    unitsQuery,
   ]);
 
   const docsMap = new Map<number, Array<Record<string, unknown>>>();
@@ -264,9 +388,132 @@ async function listBookingsPayload() {
 
 export async function bookingsRoutes(app: FastifyInstance): Promise<void> {
   const preHandler = [authenticate, requireRoles('super_admin')];
+  const sharedPreHandler = [authenticate, requireRoles('super_admin', 'city_admin')];
 
-  app.get('/', { preHandler }, async (_req, reply) => {
-    return sendSuccess(reply, await listBookingsPayload(), 'Bookings retrieved');
+  app.get('/', { preHandler: sharedPreHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+    const cityId = await resolveCityScope(request);
+    return sendSuccess(reply, await listBookingsPayload(cityId), 'Bookings retrieved');
+  });
+
+  app.get('/stats', { preHandler: sharedPreHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+    const cityId = await resolveCityScope(request);
+    const payload = await listBookingsPayload(cityId);
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const monthPrefix = todayStr.slice(0, 7);
+
+    const byStatus: Record<string, number> = {
+      pending: 0,
+      builder_confirmed: 0,
+      crm_verified: 0,
+      confirmed: 0,
+      cancelled: 0,
+      rejected: 0,
+      auto_cancelled: 0,
+    };
+
+    let todayCreated = 0;
+    let todayConfirmed = 0;
+    let todayCancelled = 0;
+    let monthTotal = 0;
+    let monthValue = 0;
+
+    for (const b of payload.bookings) {
+      const st = String(b.status ?? 'pending');
+      byStatus[st] = (byStatus[st] ?? 0) + 1;
+      const createdDate = String(b.created_at ?? '').slice(0, 10);
+      const confirmedDate = String(b.confirmed_at ?? '').slice(0, 10);
+      const cancelledDate = String(b.cancelled_at ?? '').slice(0, 10);
+
+      if (createdDate === todayStr) todayCreated += 1;
+      if (confirmedDate === todayStr) todayConfirmed += 1;
+      if (cancelledDate === todayStr) todayCancelled += 1;
+
+      if (createdDate.startsWith(monthPrefix)) {
+        monthTotal += 1;
+        monthValue += Number(b.total_value ?? 0);
+      }
+    }
+
+    return sendSuccess(
+      reply,
+      {
+        city_id: cityId,
+        today: {
+          bookings_created: todayCreated,
+          bookings_confirmed: todayConfirmed,
+          bookings_cancelled: todayCancelled,
+        },
+        this_month: {
+          total_bookings: monthTotal,
+          pending_builder_confirmation: byStatus.pending ?? 0,
+          pending_crm_verification: byStatus.builder_confirmed ?? 0,
+          confirmed: byStatus.confirmed ?? 0,
+          cancelled: byStatus.cancelled ?? 0,
+          rejected: byStatus.rejected ?? 0,
+          total_value: monthValue,
+          avg_booking_value: monthTotal > 0 ? Math.round(monthValue / monthTotal) : 0,
+        },
+        by_status: byStatus,
+      },
+      'Booking stats retrieved',
+    );
+  });
+
+  app.get('/export', { preHandler: sharedPreHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+    const cityId = await resolveCityScope(request);
+    const actorId = getActorId(request);
+    const payload = await listBookingsPayload(cityId);
+    const buffer = buildBookingsExcelXml(payload.bookings);
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const fileName = `Bookings_${dateStr}.xls`;
+
+    if (actorId) {
+      await logAudit({
+        user_type: 'user',
+        user_id: actorId,
+        entity_type: 'report_export',
+        entity_id: cityId ?? 0,
+        entity_label: 'Bookings',
+        city_id: cityId,
+        action: 'export',
+        old_value: null,
+        new_value: { exported_count: payload.bookings.length, summary: `Exported ${payload.bookings.length} bookings` },
+        ip_address: request.ip,
+        user_agent: request.headers['user-agent'] ?? null,
+      });
+    }
+
+    reply.header('Content-Type', 'application/vnd.ms-excel; charset=utf-8');
+    reply.header('Content-Disposition', `attachment; filename="${fileName}"`);
+    return reply.send(buffer);
+  });
+
+  app.get('/:id', { preHandler: sharedPreHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id } = parseOrThrow(idParamSchema, request.params);
+    const cityId = await resolveCityScope(request);
+    await assertBookingCityScope(id, cityId);
+    const payload = await listBookingsPayload(cityId);
+    const booking = payload.bookings.find((b) => b.id === id);
+    if (!booking) throw new NotFoundError('Booking not found');
+    return sendSuccess(reply, booking, 'Booking retrieved');
+  });
+
+  app.get('/:id/timeline', { preHandler: sharedPreHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id } = parseOrThrow(idParamSchema, request.params);
+    const cityId = await resolveCityScope(request);
+    await assertBookingCityScope(id, cityId);
+    const payload = await listBookingsPayload(cityId);
+    const booking = payload.bookings.find((b) => b.id === id);
+    if (!booking) throw new NotFoundError('Booking not found');
+    return sendSuccess(
+      reply,
+      {
+        booking_id: id,
+        booking_code: booking.booking_code,
+        timeline: booking.status_history,
+      },
+      'Booking timeline retrieved',
+    );
   });
 
   app.post('/', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
@@ -355,14 +602,21 @@ export async function bookingsRoutes(app: FastifyInstance): Promise<void> {
     return sendCreated(reply, createdBooking, 'Booking created');
   });
 
-  app.patch('/:id', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+  app.patch('/:id', { preHandler: sharedPreHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = parseOrThrow(idParamSchema, request.params);
     const input = parseOrThrow(editBookingSchema, request.body);
     const actorId = getActorId(request);
+    const cityId = await resolveCityScope(request);
+    await assertBookingCityScope(id, cityId);
 
     await withTransaction(async (trx) => {
       const bk = await trx('bookings').where({ id }).first();
       if (!bk) throw new NotFoundError('Booking not found');
+      if (String(bk.status) !== 'pending') {
+        throw new ConflictError(
+          `Booking can only be edited while pending. Current status: ${String(bk.status)}`,
+        );
+      }
       await trx('bookings').where({ id }).update({
         booking_amount: input.booking_amount,
         agreement_value: input.agreement_value,
@@ -370,18 +624,36 @@ export async function bookingsRoutes(app: FastifyInstance): Promise<void> {
         call_center_exec_id: input.call_center_exec_id,
         updated_at: trx.fn.now(),
       });
-      await trx('audit_logs').insert({
-        user_type: 'user',
-        user_id: actorId,
-        entity_type: 'booking',
-        entity_id: id,
-        action: 'update',
-        old_value: null,
-        new_value: JSON.stringify({ summary: `Edited booking ${bk.booking_code}` }),
+      await trx('booking_status_history').insert({
+        booking_id: id,
+        from_status: 'pending',
+        to_status: 'pending',
+        changed_by: actorId,
+        notes: `Booking edited (${input.notes || 'amounts updated'})`,
       });
+      await logAudit(
+        {
+          user_type: 'user',
+          user_id: actorId,
+          entity_type: 'booking',
+          entity_id: id,
+          entity_label: String(bk.booking_code),
+          city_id: cityId,
+          action: 'update',
+          old_value: { booking_amount: bk.booking_amount, agreement_value: bk.agreement_value },
+          new_value: {
+            booking_amount: input.booking_amount,
+            agreement_value: input.agreement_value,
+            summary: `Edited booking ${bk.booking_code}`,
+          },
+          ip_address: request.ip,
+          user_agent: request.headers['user-agent'] ?? null,
+        },
+        trx,
+      );
     });
 
-    const payload = await listBookingsPayload();
+    const payload = await listBookingsPayload(cityId);
     return sendSuccess(reply, payload.bookings.find((b) => b.id === id), 'Booking updated');
   });
 
@@ -450,14 +722,19 @@ export async function bookingsRoutes(app: FastifyInstance): Promise<void> {
     return sendSuccess(reply, confirmedBooking, 'Builder confirmed');
   });
 
-  app.post('/:id/crm-verify', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+  const handleCrmVerify = async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = parseOrThrow(idParamSchema, request.params);
     const { notes } = parseOrThrow(notesOnlySchema, request.body ?? {});
     const actorId = getActorId(request);
+    const cityId = await resolveCityScope(request);
+    await assertBookingCityScope(id, cityId);
 
     await withTransaction(async (trx) => {
       const bk = await trx('bookings').where({ id }).first();
       if (!bk) throw new NotFoundError('Booking not found');
+      if (request.authUser?.role === 'city_admin' && String(bk.status) !== 'builder_confirmed') {
+        throw new ValidationError('Booking must be builder_confirmed before CRM verification');
+      }
       const nextStatus = bk.status === 'builder_confirmed' ? 'confirmed' : 'crm_verified';
       await trx('bookings').where({ id }).update({
         status: nextStatus,
@@ -476,10 +753,26 @@ export async function bookingsRoutes(app: FastifyInstance): Promise<void> {
         changed_by: actorId,
         notes: notes ?? 'CRM verified',
       });
+      await logAudit(
+        {
+          user_type: 'user',
+          user_id: actorId,
+          entity_type: 'booking',
+          entity_id: id,
+          entity_label: String(bk.booking_code),
+          city_id: cityId,
+          action: 'crm_verify',
+          old_value: { status: bk.status },
+          new_value: { status: nextStatus, notes: notes ?? null, summary: `CRM verified ${bk.booking_code}` },
+          ip_address: request.ip,
+          user_agent: request.headers['user-agent'] ?? null,
+        },
+        trx,
+      );
     });
 
     await invalidateDashboard();
-    const payload = await listBookingsPayload();
+    const payload = await listBookingsPayload(cityId);
     const verifiedBooking = payload.bookings.find((b) => b.id === id);
     if (verifiedBooking?.status === 'confirmed') {
       const b = await db('builders').where({ id: verifiedBooking.builder.id }).select('name', 'login_email', 'contact_email').first();
@@ -513,16 +806,24 @@ export async function bookingsRoutes(app: FastifyInstance): Promise<void> {
       }
     }
     return sendSuccess(reply, verifiedBooking, 'CRM verified');
-  });
+  };
 
-  app.post('/:id/reject', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+  app.post('/:id/crm-verify', { preHandler: sharedPreHandler }, handleCrmVerify);
+  app.post('/:id/verify', { preHandler: sharedPreHandler }, handleCrmVerify);
+
+  app.post('/:id/reject', { preHandler: sharedPreHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = parseOrThrow(idParamSchema, request.params);
     const { reason } = parseOrThrow(reasonSchema, request.body);
     const actorId = getActorId(request);
+    const cityId = await resolveCityScope(request);
+    await assertBookingCityScope(id, cityId);
 
     await withTransaction(async (trx) => {
       const bk = await trx('bookings').where({ id }).first();
       if (!bk) throw new NotFoundError('Booking not found');
+      if (request.authUser?.role === 'city_admin' && String(bk.status) !== 'builder_confirmed') {
+        throw new ValidationError('Only builder_confirmed bookings can be CRM rejected');
+      }
       await trx('bookings').where({ id }).update({
         status: 'rejected',
         crm_rejection_reason: reason,
@@ -536,10 +837,26 @@ export async function bookingsRoutes(app: FastifyInstance): Promise<void> {
         changed_by: actorId,
         notes: reason,
       });
+      await logAudit(
+        {
+          user_type: 'user',
+          user_id: actorId,
+          entity_type: 'booking',
+          entity_id: id,
+          entity_label: String(bk.booking_code),
+          city_id: cityId,
+          action: 'crm_reject',
+          old_value: { status: bk.status },
+          new_value: { status: 'rejected', reason, summary: `CRM rejected ${bk.booking_code}` },
+          ip_address: request.ip,
+          user_agent: request.headers['user-agent'] ?? null,
+        },
+        trx,
+      );
     });
 
     await invalidateDashboard();
-    const payload = await listBookingsPayload();
+    const payload = await listBookingsPayload(cityId);
     const rejectedBooking = payload.bookings.find((b) => b.id === id);
     if (rejectedBooking?.builder.id) {
       const b = await db('builders').where({ id: rejectedBooking.builder.id }).select('name', 'login_email', 'contact_email').first();
@@ -561,15 +878,30 @@ export async function bookingsRoutes(app: FastifyInstance): Promise<void> {
     return sendSuccess(reply, rejectedBooking, 'Booking rejected');
   });
 
-  app.post('/:id/cancel', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+  app.post('/:id/cancel', { preHandler: sharedPreHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = parseOrThrow(idParamSchema, request.params);
     const input = parseOrThrow(cancelSchema, request.body);
     const actorId = getActorId(request);
     const actorName = getActorName(request);
+    const cityId = await resolveCityScope(request);
+    await assertBookingCityScope(id, cityId);
 
     await withTransaction(async (trx) => {
       const bk = await trx('bookings').where({ id }).first();
       if (!bk) throw new NotFoundError('Booking not found');
+      if (!['pending', 'builder_confirmed', 'crm_verified', 'confirmed'].includes(String(bk.status))) {
+        throw new ConflictError(`Cannot cancel booking in ${String(bk.status)} status`);
+      }
+
+      const wasConfirmed = String(bk.status) === 'confirmed';
+      let clawbackStatus = String(bk.clawback_status ?? 'none');
+      if (wasConfirmed && bk.confirmed_at) {
+        const daysSince = Math.floor(
+          (Date.now() - new Date(String(bk.confirmed_at)).getTime()) / (1000 * 60 * 60 * 24),
+        );
+        clawbackStatus = daysSince <= 30 ? 'triggered' : 'manual_review';
+      }
+
       await trx('bookings').where({ id }).update({
         status: 'cancelled',
         cancellation_date: trx.fn.now(),
@@ -577,6 +909,7 @@ export async function bookingsRoutes(app: FastifyInstance): Promise<void> {
         cancellation_reason: input.reason,
         cancelled_at: trx.fn.now(),
         cancelled_by: actorName,
+        clawback_status: clawbackStatus,
         updated_at: trx.fn.now(),
       });
       await trx('units').where({ id: bk.unit_id }).update({ status: 'available', updated_at: trx.fn.now() });
@@ -587,10 +920,32 @@ export async function bookingsRoutes(app: FastifyInstance): Promise<void> {
         changed_by: actorId,
         notes: `${input.category}: ${input.reason}`,
       });
+      await logAudit(
+        {
+          user_type: 'user',
+          user_id: actorId,
+          entity_type: 'booking',
+          entity_id: id,
+          entity_label: String(bk.booking_code),
+          city_id: cityId,
+          action: 'cancel',
+          old_value: { status: bk.status },
+          new_value: {
+            status: 'cancelled',
+            category: input.category,
+            reason: input.reason,
+            clawback_status: clawbackStatus,
+            summary: `Cancelled booking ${bk.booking_code}`,
+          },
+          ip_address: request.ip,
+          user_agent: request.headers['user-agent'] ?? null,
+        },
+        trx,
+      );
     });
 
     await invalidateDashboard();
-    const payload = await listBookingsPayload();
+    const payload = await listBookingsPayload(cityId);
     const cancelledBooking = payload.bookings.find((b) => b.id === id);
     if (cancelledBooking?.builder.id) {
       const b = await db('builders').where({ id: cancelledBooking.builder.id }).select('name', 'login_email', 'contact_email').first();
@@ -628,25 +983,90 @@ export async function bookingsRoutes(app: FastifyInstance): Promise<void> {
     return sendSuccess(reply, cancelledBooking, 'Booking cancelled');
   });
 
-  app.post('/:id/documents', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+  app.get('/:id/documents', { preHandler: sharedPreHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id } = parseOrThrow(idParamSchema, request.params);
+    const cityId = await resolveCityScope(request);
+    await assertBookingCityScope(id, cityId);
+    const docs = await db('booking_documents').where({ booking_id: id }).orderBy('uploaded_at', 'desc');
+    return sendSuccess(reply, docs, 'Documents retrieved');
+  });
+
+  app.post('/:id/documents', { preHandler: sharedPreHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = parseOrThrow(idParamSchema, request.params);
     const input = parseOrThrow(docSchema, request.body);
+    const actorId = getActorId(request);
     const actorName = getActorName(request);
-    await db('booking_documents').insert({
-      booking_id: id,
-      doc_type: input.doc_type,
-      file_name: input.file_name,
-      file_url: `/uploads/bookings/${id}/${encodeURIComponent(input.file_name)}`,
-      uploaded_by: actorName,
+    const cityId = await resolveCityScope(request);
+    await assertBookingCityScope(id, cityId);
+
+    const [inserted] = await db('booking_documents')
+      .insert({
+        booking_id: id,
+        doc_type: input.doc_type,
+        file_name: input.file_name,
+        file_url: `/uploads/bookings/${id}/${encodeURIComponent(input.file_name)}`,
+        uploaded_by: actorName,
+      })
+      .returning('id');
+
+    await logAudit({
+      user_type: 'user',
+      user_id: actorId,
+      entity_type: 'booking_document',
+      entity_id: Number(inserted?.id ?? id),
+      entity_label: input.file_name,
+      city_id: cityId,
+      action: 'create',
+      old_value: null,
+      new_value: { booking_id: id, doc_type: input.doc_type, file_name: input.file_name },
+      ip_address: request.ip,
+      user_agent: request.headers['user-agent'] ?? null,
     });
-    const payload = await listBookingsPayload();
+
+    const payload = await listBookingsPayload(cityId);
     return sendCreated(reply, payload.bookings.find((b) => b.id === id), 'Document added');
   });
 
-  app.delete('/:id/documents/:docId', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+  app.delete('/:id/documents/:docId', { preHandler: sharedPreHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
     const { id, docId } = parseOrThrow(docParamSchema, request.params);
+    const actorId = getActorId(request);
+    const cityId = await resolveCityScope(request);
+    await assertBookingCityScope(id, cityId);
+
     await db('booking_documents').where({ id: docId, booking_id: id }).del();
-    const payload = await listBookingsPayload();
+    await logAudit({
+      user_type: 'user',
+      user_id: actorId,
+      entity_type: 'booking_document',
+      entity_id: docId,
+      entity_label: `doc-${docId}`,
+      city_id: cityId,
+      action: 'delete',
+      old_value: { booking_id: id, doc_id: docId },
+      new_value: null,
+      ip_address: request.ip,
+      user_agent: request.headers['user-agent'] ?? null,
+    });
+
+    const payload = await listBookingsPayload(cityId);
     return sendSuccess(reply, payload.bookings.find((b) => b.id === id), 'Document removed');
+  });
+
+  app.get('/:id/documents/:docId/download', { preHandler: sharedPreHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id, docId } = parseOrThrow(docParamSchema, request.params);
+    const cityId = await resolveCityScope(request);
+    await assertBookingCityScope(id, cityId);
+    const doc = await db('booking_documents').where({ id: docId, booking_id: id }).first();
+    if (!doc) throw new NotFoundError('Document not found');
+    return sendSuccess(
+      reply,
+      {
+        id: Number(doc.id),
+        file_name: String(doc.file_name),
+        download_url: String(doc.file_url),
+        expires_in_seconds: 300,
+      },
+      'Download URL generated',
+    );
   });
 }

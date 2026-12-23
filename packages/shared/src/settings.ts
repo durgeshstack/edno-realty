@@ -342,6 +342,9 @@ export function canViewSettingsCategory(
   if (user.role === 'accountant') {
     return category === 'tax' || category === 'business';
   }
+  if (user.role === 'city_admin') {
+    return category !== 'system';
+  }
   return false;
 }
 

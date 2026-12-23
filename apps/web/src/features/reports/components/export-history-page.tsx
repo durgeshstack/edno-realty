@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { ArrowLeft, FileSpreadsheet, FileText, Search } from 'lucide-react';
-import { REPORT_CATALOG, type DropdownOption } from '@real-estate/shared';
+import { DEFAULT_ROLE_REPORT_MATRIX, REPORT_CATALOG, type DropdownOption } from '@real-estate/shared';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { DataTable, type DataTableColumn } from '@/components/data-table/data-table';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
@@ -11,6 +11,8 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useAuthStore } from '@/stores/auth-store';
+import { cityReportsApi } from '../api/reports-api';
 import { formatISTDateTime } from '../lib/report-export';
 import { useReportsStore } from '../stores/reports-store';
 import type { ReportExportHistoryItem } from '../types';
@@ -27,14 +29,35 @@ const REPORT_OPTIONS: DropdownOption<string>[] = [
 ];
 
 export function ExportHistoryPage(): React.JSX.Element {
+  const authUser = useAuthStore((s) => s.user);
+  const isCityAdmin = authUser?.role === 'city_admin';
   const activePersona = useReportsStore((s) => s.activePersona);
   const exportHistory = useReportsStore((s) => s.exportHistory);
   const isLoading = useReportsStore((s) => s.isLoading);
   const loadReportsState = useReportsStore((s) => s.loadReportsState);
+  const [cityHistory, setCityHistory] = React.useState<ReportExportHistoryItem[]>([]);
 
   React.useEffect(() => {
-    void loadReportsState(true);
-  }, [loadReportsState]);
+    if (isCityAdmin) {
+      void cityReportsApi
+        .listExportHistory()
+        .then(setCityHistory)
+        .catch(() => undefined);
+    } else {
+      void loadReportsState(true);
+    }
+  }, [isCityAdmin, loadReportsState]);
+
+  const effectiveRole = isCityAdmin ? 'city_admin' : activePersona.role;
+  const effectiveHistory = isCityAdmin ? cityHistory : exportHistory;
+  const reportOptions = React.useMemo<DropdownOption<string>[]>(() => {
+    if (!isCityAdmin) return REPORT_OPTIONS;
+    const allowed = new Set(DEFAULT_ROLE_REPORT_MATRIX.city_admin ?? []);
+    return [
+      { value: 'all', label: 'All Reports' },
+      ...REPORT_CATALOG.filter((r) => allowed.has(r.code)).map((r) => ({ value: r.code, label: r.name })),
+    ];
+  }, [isCityAdmin]);
 
   const [search, setSearch] = React.useState('');
   const [reportFilter, setReportFilter] = React.useState('all');
@@ -44,11 +67,13 @@ export function ExportHistoryPage(): React.JSX.Element {
 
   // BR-17 RBAC scoping: Super Admin all; City Admin own city; others own only
   const scopedRows = React.useMemo(() => {
-    return exportHistory.filter((item) => {
-      if (activePersona.role === 'city_admin' && activePersona.city_id) {
-        if (item.user_city_id !== activePersona.city_id) return false;
-      } else if (activePersona.role !== 'super_admin') {
-        if (item.user_id !== activePersona.id) return false;
+    return effectiveHistory.filter((item) => {
+      if (!isCityAdmin) {
+        if (activePersona.role === 'city_admin' && activePersona.city_id) {
+          if (item.user_city_id !== activePersona.city_id) return false;
+        } else if (activePersona.role !== 'super_admin') {
+          if (item.user_id !== activePersona.id) return false;
+        }
       }
       if (reportFilter !== 'all' && item.report_code !== reportFilter) return false;
       if (formatFilter !== 'all' && item.export_format !== formatFilter) return false;
@@ -64,7 +89,7 @@ export function ExportHistoryPage(): React.JSX.Element {
       }
       return true;
     });
-  }, [exportHistory, activePersona, reportFilter, formatFilter, dateFrom, dateTo, search]);
+  }, [effectiveHistory, isCityAdmin, activePersona, reportFilter, formatFilter, dateFrom, dateTo, search]);
 
   const columns: DataTableColumn<ReportExportHistoryItem>[] = [
     {
@@ -130,7 +155,7 @@ export function ExportHistoryPage(): React.JSX.Element {
 
       <PageHeader
         title="Export History"
-        description={`Audit log of PDF and Excel exports (scoped to ${activePersona.role.replace(/_/g, ' ')}).`}
+        description={`Audit log of PDF and Excel exports (scoped to ${effectiveRole.replace(/_/g, ' ')}).`}
         actions={
           <Button
             variant="outline"
@@ -190,7 +215,7 @@ export function ExportHistoryPage(): React.JSX.Element {
         <div className="space-y-1">
           <Label className="text-xs">Report</Label>
           <StaticDropdown<string>
-            options={REPORT_OPTIONS}
+            options={reportOptions}
             value={reportFilter}
             onChange={(v) => setReportFilter((v as string) ?? 'all')}
           />

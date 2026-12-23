@@ -12,7 +12,6 @@ import {
   LogOut,
   Mail,
   Monitor,
-  ShieldCheck,
   UserCheck,
 } from 'lucide-react';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
@@ -166,7 +165,7 @@ export function CityAdminDetailPage({ userId }: CityAdminDetailPageProps) {
             </span>
             <div>
               <CardTitle>Basic Info</CardTitle>
-              <CardDescription>Account metadata & 2FA status</CardDescription>
+              <CardDescription>Account metadata &amp; status</CardDescription>
             </div>
           </CardHeader>
           <CardContent className="divide-y divide-border pt-2 text-sm">
@@ -218,19 +217,6 @@ export function CityAdminDetailPage({ userId }: CityAdminDetailPageProps) {
                 )}
               >
                 {record.status.replace('_', ' ')}
-              </span>
-            </div>
-            <div className="flex justify-between py-2.5">
-              <span className="text-muted-foreground">2FA</span>
-              <span className="inline-flex items-center gap-1 font-medium">
-                {record.twofa_enabled ? (
-                  <>
-                    <ShieldCheck className="h-4 w-4 text-success" />
-                    Enabled
-                  </>
-                ) : (
-                  'Pending setup'
-                )}
               </span>
             </div>
             <div className="flex justify-between py-2.5">

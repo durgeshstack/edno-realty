@@ -17,6 +17,8 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useAuthStore } from '@/stores/auth-store';
+import { cityAuditApi } from '../api/audit-api';
 import {
   AUDIT_ACTION_OPTIONS,
   AUDIT_ENTITY_OPTIONS,
@@ -34,6 +36,8 @@ const ROLE_OPTIONS: DropdownOption<string>[] = AUDIT_ROLE_PERSONAS.map((p) => ({
 }));
 
 export function AuditLogsPage(): React.JSX.Element {
+  const authUser = useAuthStore((s) => s.user);
+  const isCityAdmin = authUser?.role === 'city_admin';
   const activePersona = useAuditStore((s) => s.activePersona);
   const setActivePersona = useAuditStore((s) => s.setActivePersona);
   const auditLogs = useAuditStore((s) => s.auditLogs);
@@ -41,9 +45,11 @@ export function AuditLogsPage(): React.JSX.Element {
   const loadAudit = useAuditStore((s) => s.loadAudit);
   const recordExportAuditAsync = useAuditStore((s) => s.recordExportAuditAsync);
 
-  React.useEffect(() => {
-    void loadAudit(true);
-  }, [loadAudit]);
+  const [cityRows, setCityRows] = React.useState<AuditLogItem[]>([]);
+  const [cityTotal, setCityTotal] = React.useState(0);
+  const [cityTotalPages, setCityTotalPages] = React.useState(1);
+  const [cityName, setCityName] = React.useState<string>('your city');
+  const [cityLoading, setCityLoading] = React.useState(false);
 
   const [search, setSearch] = React.useState('');
   const [dateFrom, setDateFrom] = React.useState('2026-12-14');
@@ -58,7 +64,60 @@ export function AuditLogsPage(): React.JSX.Element {
   const [selected, setSelected] = React.useState<AuditLogItem | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
 
-  const scope = resolveAuditReadScope({ role: activePersona.role });
+  React.useEffect(() => {
+    if (!isCityAdmin) {
+      void loadAudit(true);
+    }
+  }, [isCityAdmin, loadAudit]);
+
+  React.useEffect(() => {
+    if (!isCityAdmin) return;
+    let active = true;
+    setCityLoading(true);
+    void cityAuditApi
+      .listAuditLogs({
+        search: search.trim() || undefined,
+        date_from: dateFrom || undefined,
+        date_to: dateTo || undefined,
+        user_type: userType !== 'all' ? userType : undefined,
+        entity_type: entityType !== 'all' ? entityType : undefined,
+        entity_id: entityIdInput.trim() ? Number(entityIdInput.trim()) : undefined,
+        action: action !== 'all' ? action : undefined,
+        ip_address: ipFilter.trim() || undefined,
+        impersonation_only: impersonationOnly || undefined,
+        page,
+        limit: AUDIT_DEFAULT_PAGE_SIZE,
+      })
+      .then((res) => {
+        if (!active) return;
+        setCityRows(res.data);
+        setCityTotal(res.pagination.total);
+        setCityTotalPages(res.pagination.total_pages);
+        setCityName(res.city.name);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setCityLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [
+    isCityAdmin,
+    search,
+    dateFrom,
+    dateTo,
+    userType,
+    entityType,
+    entityIdInput,
+    action,
+    ipFilter,
+    impersonationOnly,
+    page,
+  ]);
+
+  const effectiveRole = isCityAdmin ? 'city_admin' : activePersona.role;
+  const scope = resolveAuditReadScope({ role: effectiveRole });
 
   const filtered = React.useMemo(() => {
     if (scope === 'none') return [];
@@ -108,13 +167,39 @@ export function AuditLogsPage(): React.JSX.Element {
     search,
   ]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / AUDIT_DEFAULT_PAGE_SIZE));
-  const pagedRows = filtered.slice(
-    (page - 1) * AUDIT_DEFAULT_PAGE_SIZE,
-    page * AUDIT_DEFAULT_PAGE_SIZE,
-  );
+  const totalCount = isCityAdmin ? cityTotal : filtered.length;
+  const totalPages = isCityAdmin
+    ? cityTotalPages
+    : Math.max(1, Math.ceil(filtered.length / AUDIT_DEFAULT_PAGE_SIZE));
+  const pagedRows = isCityAdmin
+    ? cityRows
+    : filtered.slice(
+        (page - 1) * AUDIT_DEFAULT_PAGE_SIZE,
+        page * AUDIT_DEFAULT_PAGE_SIZE,
+      );
 
   function handleExportExcel(): void {
+    if (isCityAdmin) {
+      void cityAuditApi
+        .exportAuditLogsExcel({
+          search: search.trim() || undefined,
+          date_from: dateFrom || undefined,
+          date_to: dateTo || undefined,
+          user_type: userType !== 'all' ? userType : undefined,
+          entity_type: entityType !== 'all' ? entityType : undefined,
+          entity_id: entityIdInput.trim() ? Number(entityIdInput.trim()) : undefined,
+          action: action !== 'all' ? action : undefined,
+          ip_address: ipFilter.trim() || undefined,
+          impersonation_only: impersonationOnly || undefined,
+        })
+        .then((fileName) => {
+          setNotice(`Exported ${fileName} and recorded meta audit entry.`);
+        })
+        .catch((err: unknown) => {
+          setNotice(err instanceof Error ? err.message : 'Export failed.');
+        });
+      return;
+    }
     if (filtered.length > AUDIT_MAX_EXPORT_ROWS) {
       setNotice(`Export limit exceeded (max ${AUDIT_MAX_EXPORT_ROWS.toLocaleString('en-IN')} rows).`);
       return;
@@ -217,15 +302,17 @@ export function AuditLogsPage(): React.JSX.Element {
         description="Immutable record of critical writes, sensitive reads (KYC / bank), impersonated actions, and exports."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="w-60">
-              <StaticDropdown<string>
-                options={ROLE_OPTIONS}
-                value={activePersona.role}
-                onChange={(v) =>
-                  setActivePersona(((typeof v === 'string' ? v : 'super_admin') as AuditRolePersona['role']))
-                }
-              />
-            </div>
+            {!isCityAdmin ? (
+              <div className="w-60">
+                <StaticDropdown<string>
+                  options={ROLE_OPTIONS}
+                  value={activePersona.role}
+                  onChange={(v) =>
+                    setActivePersona(((typeof v === 'string' ? v : 'super_admin') as AuditRolePersona['role']))
+                  }
+                />
+              </div>
+            ) : null}
             <Button variant="outline" size="sm" asChild>
               <Link href="/admin/login-history">
                 <History className="mr-1.5 h-4 w-4" /> Login History
@@ -242,6 +329,12 @@ export function AuditLogsPage(): React.JSX.Element {
           </div>
         }
       />
+
+      {isCityAdmin ? (
+        <Card className="border-primary/20 bg-primary/5 px-4 py-2.5 text-xs text-muted-foreground">
+          Showing audit logs for <span className="font-medium text-foreground">{cityName}</span> entities only. Global configuration changes (roles, settings) are visible to Super Admin only.
+        </Card>
+      ) : null}
 
       {notice ? (
         <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-700 dark:text-emerald-400">
@@ -342,7 +435,7 @@ export function AuditLogsPage(): React.JSX.Element {
               <div className="flex items-center gap-2">
                 <span className="text-xs text-muted-foreground">
                   Scope: <span className="font-medium capitalize text-foreground">{scope}</span> ·{' '}
-                  {filtered.length} entr{filtered.length === 1 ? 'y' : 'ies'} (50/page)
+                  {totalCount} entr{totalCount === 1 ? 'y' : 'ies'} (50/page)
                 </span>
                 <Button size="sm" variant="outline" onClick={clearFilters}>
                   Clear Filters
@@ -355,11 +448,11 @@ export function AuditLogsPage(): React.JSX.Element {
             columns={columns}
             data={pagedRows}
             rowKey={(r) => String(r.id)}
-            isLoading={isLoading && auditLogs.length === 0}
+            isLoading={isCityAdmin ? cityLoading : isLoading && auditLogs.length === 0}
             pagination={{
               page,
               totalPages,
-              total: filtered.length,
+              total: totalCount,
               onPageChange: setPage,
             }}
             emptyTitle="No audit logs found for selected filters"

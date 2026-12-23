@@ -11,7 +11,7 @@ export default async function CityAdminProjectReviewRoute({ params }: PageProps)
   const decodedId = decodeRouteId(id);
   return (
     <React.Suspense fallback={null}>
-      <ProjectDetailPage projectId={decodedId} roleScope="city_admin" scopedCityId={1} fromQueue />
+      <ProjectDetailPage projectId={decodedId} roleScope="city_admin" fromQueue />
     </React.Suspense>
   );
 }

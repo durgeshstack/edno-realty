@@ -271,12 +271,6 @@ export function PartnerDetailPage({ partnerId }: PartnerDetailPageProps): React.
                 <dd className="font-mono font-medium text-foreground">{partner.referral_code}</dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">2FA Status (Optional)</dt>
-                <dd className="font-medium text-foreground">
-                  {partner.twofa_enabled ? 'Enabled' : 'Not Enabled'}
-                </dd>
-              </div>
-              <div>
                 <dt className="text-xs text-muted-foreground">Last Login</dt>
                 <dd className="font-medium text-foreground">
                   {partner.last_login_at

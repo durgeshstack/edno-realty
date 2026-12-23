@@ -1,7 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   BarChart3,
-  Bell,
   Building2,
   Calendar,
   CheckCircle2,
@@ -274,11 +273,16 @@ export function getCityAdminSidebarConfig(cityName = 'Jaipur'): SidebarConfig {
             href: '/admin/audit-logs',
             icon: ScrollText,
           },
+          {
+            id: 'city-settings',
+            label: 'Settings',
+            href: '/admin/settings',
+            icon: Settings,
+          },
         ],
       },
     ],
     footerItems: [
-      { id: 'notifications', label: 'Notifications', href: '/city-admin/notifications', icon: Bell },
       { id: 'profile', label: 'Profile', href: '/city-admin/profile', icon: User },
       { id: 'logout', label: 'Logout', icon: ShieldCheck, action: 'logout' },
     ],
@@ -437,12 +441,6 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
       },
     ],
     footerItems: [
-      {
-        id: 'sa-notifications',
-        label: 'Notifications',
-        href: '/super-admin/notifications',
-        icon: Bell,
-      },
       { id: 'sa-profile', label: 'Profile', href: '/super-admin/profile', icon: User },
       { id: 'sa-logout', label: 'Logout', icon: ShieldCheck, action: 'logout' },
     ],

@@ -12,6 +12,8 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/stores/auth-store';
+import { cityAuditApi } from '../api/audit-api';
 import { exportLoginHistoryExcel, formatAuditIST } from '../lib/audit-export';
 import { useAuditStore } from '../stores/audit-store';
 import type { LoginHistoryItem } from '../types';
@@ -31,15 +33,19 @@ const USER_TYPE_OPTIONS: DropdownOption<string>[] = [
 ];
 
 export function LoginHistoryPage(): React.JSX.Element {
+  const authUser = useAuthStore((s) => s.user);
+  const isCityAdmin = authUser?.role === 'city_admin';
   const activePersona = useAuditStore((s) => s.activePersona);
   const loginHistory = useAuditStore((s) => s.loginHistory);
   const isLoading = useAuditStore((s) => s.isLoading);
   const loadAudit = useAuditStore((s) => s.loadAudit);
   const recordExportAuditAsync = useAuditStore((s) => s.recordExportAuditAsync);
 
-  React.useEffect(() => {
-    void loadAudit(true);
-  }, [loadAudit]);
+  const [cityRows, setCityRows] = React.useState<LoginHistoryItem[]>([]);
+  const [cityTotal, setCityTotal] = React.useState(0);
+  const [cityTotalPages, setCityTotalPages] = React.useState(1);
+  const [cityName, setCityName] = React.useState<string>('own city');
+  const [cityLoading, setCityLoading] = React.useState(false);
 
   const [search, setSearch] = React.useState('');
   const [userType, setUserType] = React.useState('all');
@@ -48,6 +54,41 @@ export function LoginHistoryPage(): React.JSX.Element {
   const [dateTo, setDateTo] = React.useState('');
   const [page, setPage] = React.useState(1);
   const [notice, setNotice] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!isCityAdmin) {
+      void loadAudit(true);
+    }
+  }, [isCityAdmin, loadAudit]);
+
+  React.useEffect(() => {
+    if (!isCityAdmin) return;
+    let active = true;
+    setCityLoading(true);
+    void cityAuditApi
+      .listLoginHistory({
+        search: search.trim() || undefined,
+        status: status !== 'all' ? status : undefined,
+        date_from: dateFrom || undefined,
+        date_to: dateTo || undefined,
+        page,
+        limit: AUDIT_DEFAULT_PAGE_SIZE,
+      })
+      .then((res) => {
+        if (!active) return;
+        setCityRows(res.data);
+        setCityTotal(res.pagination.total);
+        setCityTotalPages(res.pagination.total_pages);
+        setCityName(res.city.name);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setCityLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isCityAdmin, search, status, dateFrom, dateTo, page]);
 
   // Role scoping: Super Admin sees all; others see own logins only
   const filtered = React.useMemo(() => {
@@ -71,11 +112,16 @@ export function LoginHistoryPage(): React.JSX.Element {
       .sort((a, b) => b.created_at.localeCompare(a.created_at));
   }, [loginHistory, activePersona, userType, status, dateFrom, dateTo, search]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / AUDIT_DEFAULT_PAGE_SIZE));
-  const paged = filtered.slice(
-    (page - 1) * AUDIT_DEFAULT_PAGE_SIZE,
-    page * AUDIT_DEFAULT_PAGE_SIZE,
-  );
+  const effectiveTotal = isCityAdmin ? cityTotal : filtered.length;
+  const totalPages = isCityAdmin
+    ? cityTotalPages
+    : Math.max(1, Math.ceil(filtered.length / AUDIT_DEFAULT_PAGE_SIZE));
+  const paged = isCityAdmin
+    ? cityRows
+    : filtered.slice(
+        (page - 1) * AUDIT_DEFAULT_PAGE_SIZE,
+        page * AUDIT_DEFAULT_PAGE_SIZE,
+      );
 
   const columns: DataTableColumn<LoginHistoryItem>[] = [
     {
@@ -136,13 +182,33 @@ export function LoginHistoryPage(): React.JSX.Element {
       </Button>
 
       <PageHeader
-        title="Login History"
-        description={`Authentication attempts (success and failed) scoped to ${activePersona.role.replace(/_/g, ' ')}.`}
+        title={isCityAdmin ? `Login History · ${cityName}` : 'Login History'}
+        description={
+          isCityAdmin
+            ? `Authentication attempts for ${cityName} internal users only.`
+            : `Authentication attempts (success and failed) scoped to ${activePersona.role.replace(/_/g, ' ')}.`
+        }
         actions={
           <Button
             variant="outline"
             size="sm"
             onClick={() => {
+              if (isCityAdmin) {
+                void cityAuditApi
+                  .exportLoginHistoryExcel({
+                    search: search.trim() || undefined,
+                    status: status !== 'all' ? status : undefined,
+                    date_from: dateFrom || undefined,
+                    date_to: dateTo || undefined,
+                  })
+                  .then((fileName) => {
+                    setNotice(`Exported ${fileName}.`);
+                  })
+                  .catch((err: unknown) => {
+                    setNotice(err instanceof Error ? err.message : 'Export failed.');
+                  });
+                return;
+              }
               const fileName = exportLoginHistoryExcel(filtered);
               void recordExportAuditAsync('login_history', fileName, filtered.length).then((res) => {
                 setNotice(
@@ -177,14 +243,16 @@ export function LoginHistoryPage(): React.JSX.Element {
             />
           </div>
         </div>
-        <div className="space-y-1">
-          <Label className="text-xs">User Type</Label>
-          <StaticDropdown<string>
-            options={USER_TYPE_OPTIONS}
-            value={userType}
-            onChange={(v) => setUserType(typeof v === 'string' ? v : 'all')}
-          />
-        </div>
+        {!isCityAdmin ? (
+          <div className="space-y-1">
+            <Label className="text-xs">User Type</Label>
+            <StaticDropdown<string>
+              options={USER_TYPE_OPTIONS}
+              value={userType}
+              onChange={(v) => setUserType(typeof v === 'string' ? v : 'all')}
+            />
+          </div>
+        ) : null}
         <div className="space-y-1">
           <Label className="text-xs">Status</Label>
           <StaticDropdown<string>
@@ -207,8 +275,8 @@ export function LoginHistoryPage(): React.JSX.Element {
         columns={columns}
         data={paged}
         rowKey={(r) => String(r.id)}
-        isLoading={isLoading && loginHistory.length === 0}
-        pagination={{ page, totalPages, total: filtered.length, onPageChange: setPage }}
+        isLoading={isCityAdmin ? cityLoading : isLoading && loginHistory.length === 0}
+        pagination={{ page, totalPages, total: effectiveTotal, onPageChange: setPage }}
         emptyTitle="No login history found"
       />
     </PageContainer>

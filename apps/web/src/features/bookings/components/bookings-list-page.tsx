@@ -68,7 +68,7 @@ export interface BookingsListPageProps {
 
 export function BookingsListPage({
   roleScope,
-  scopedCityId = 1,
+  scopedCityId,
 }: BookingsListPageProps): React.JSX.Element {
   const bookings = useBookingsStore((s) => s.bookings);
   const isLoading = useBookingsStore((s) => s.isLoading);
@@ -151,7 +151,7 @@ export function BookingsListPage({
       });
     }
     const list = Array.from(map.entries()).filter(([, p]) => {
-      if (roleScope === 'city_admin' && p.city_id !== scopedCityId) return false;
+      if (roleScope === 'city_admin' && scopedCityId !== undefined && p.city_id !== scopedCityId) return false;
       if (roleScope === 'super_admin' && cityFilter !== 'all' && String(p.city_id) !== cityFilter) {
         return false;
       }
@@ -168,7 +168,7 @@ export function BookingsListPage({
     const q = search.trim().toLowerCase();
     return bookings
       .filter((b) => {
-        if (roleScope === 'city_admin' && b.project.city.id !== scopedCityId) return false;
+        if (roleScope === 'city_admin' && scopedCityId !== undefined && b.project.city.id !== scopedCityId) return false;
         if (
           !showCancelled &&
           statusFilter === 'all' &&
@@ -219,7 +219,7 @@ export function BookingsListPage({
       bookings.filter(
         (b) =>
           b.status === 'builder_confirmed' &&
-          (roleScope === 'super_admin' || b.project.city.id === scopedCityId),
+          (roleScope === 'super_admin' || scopedCityId === undefined || b.project.city.id === scopedCityId),
       ).length,
     [bookings, roleScope, scopedCityId],
   );

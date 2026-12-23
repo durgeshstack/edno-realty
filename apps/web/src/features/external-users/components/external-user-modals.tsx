@@ -19,8 +19,8 @@ import { formatRoleLabel } from '../data/mock-external-users-data';
 import type { ExternalUserRecord, ExternalUserRole } from '../types';
 
 const ROLE_OPTIONS: DropdownOption<ExternalUserRole>[] = [
-  { value: 'accountant', label: 'Accountant (2FA mandatory)' },
-  { value: 'marketing', label: 'Marketing (2FA optional)' },
+  { value: 'accountant', label: 'Accountant' },
+  { value: 'marketing', label: 'Marketing' },
 ];
 
 type MaybePromise<T> = T | Promise<T>;
@@ -187,9 +187,8 @@ export function AddExternalUserModal({
           <div className="flex items-start gap-2 rounded-xl border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
             <span>
-              {role === 'accountant'
-                ? 'An invite email will be sent. Accountant must complete mandatory 2FA setup.'
-                : 'An invite email will be sent. Marketing users may optionally skip 2FA and enable it later from profile.'}
+              An invite email will be sent to this address. The user will set their password to
+              activate their account.
             </span>
           </div>
 

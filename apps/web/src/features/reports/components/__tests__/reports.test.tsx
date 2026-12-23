@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useAuthStore } from '@/stores/auth-store';
 import { useReportsStore } from '../../stores/reports-store';
 import {
   DEMO_ROLE_PERSONAS,
@@ -28,6 +29,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  useAuthStore.setState({ user: null, accessToken: null });
   useReportsStore.setState({
     activePersona: DEMO_ROLE_PERSONAS[0]!,
     savedFilters: INITIAL_SAVED_FILTERS,
@@ -115,5 +117,31 @@ describe('Reports Center UI screens', () => {
     useReportsStore.getState().setActivePersona('partner');
     rerender(<ExportHistoryPage />);
     expect(screen.getByText('No exports yet')).toBeInTheDocument();
+  });
+
+  it('scopes ReportsCatalogPage and ReportViewPage for city_admin role (17 reports, blocks excluded)', () => {
+    useAuthStore.setState({
+      user: {
+        id: '2',
+        email: 'city@example.com',
+        firstName: 'City',
+        lastName: 'Admin',
+        role: 'city_admin',
+        permissions: [],
+        isActive: true,
+        emailVerifiedAt: null,
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+      accessToken: 'test-token',
+    });
+
+    const { rerender } = render(<ReportsCatalogPage />);
+    expect(screen.getByText(/Showing 17 items for/i)).toBeInTheDocument();
+    expect(screen.getByText(/Financial statements, city comparisons, and marketing ROI reports/i)).toBeInTheDocument();
+    expect(screen.queryByText('Trial Balance')).not.toBeInTheDocument();
+
+    rerender(<ReportViewPage reportSlug="city-comparison" />);
+    expect(screen.getByText(/You don't have access to this report/i)).toBeInTheDocument();
   });
 });

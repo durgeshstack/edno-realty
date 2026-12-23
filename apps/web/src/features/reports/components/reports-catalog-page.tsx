@@ -38,6 +38,7 @@ import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { useAuthStore } from '@/stores/auth-store';
 import { DEMO_ROLE_PERSONAS } from '../data/mock-reports-data';
 import { useReportsStore } from '../stores/reports-store';
 
@@ -74,8 +75,12 @@ const ROLE_OPTIONS: DropdownOption<string>[] = DEMO_ROLE_PERSONAS.map((p) => ({
 }));
 
 export function ReportsCatalogPage(): React.JSX.Element {
+  const authUser = useAuthStore((s) => s.user);
   const activePersona = useReportsStore((s) => s.activePersona);
   const setActivePersona = useReportsStore((s) => s.setActivePersona);
+
+  const isCityAdmin = authUser?.role === 'city_admin';
+  const effectiveRole = isCityAdmin ? 'city_admin' : activePersona.role;
 
   const [search, setSearch] = React.useState('');
   const [collapsed, setCollapsed] = React.useState<Record<string, boolean>>({});
@@ -83,10 +88,10 @@ export function ReportsCatalogPage(): React.JSX.Element {
   const categories = React.useMemo(
     () =>
       getGroupedCatalogForUser({
-        user: { role: activePersona.role },
+        user: { role: effectiveRole },
         search,
       }),
-    [activePersona.role, search],
+    [effectiveRole, search],
   );
 
   const totalVisible = categories.reduce((sum, cat) => sum + cat.reports.length, 0);
@@ -98,13 +103,15 @@ export function ReportsCatalogPage(): React.JSX.Element {
         description="Centralized RBAC-controlled hub for core Phase 1 operational reports, linked financial statements, saved filters, and PDF/Excel exports."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="w-64">
-              <StaticDropdown<string>
-                options={ROLE_OPTIONS}
-                value={activePersona.role}
-                onChange={(v) => setActivePersona((v as string) ?? 'super_admin')}
-              />
-            </div>
+            {!isCityAdmin ? (
+              <div className="w-64">
+                <StaticDropdown<string>
+                  options={ROLE_OPTIONS}
+                  value={activePersona.role}
+                  onChange={(v) => setActivePersona((v as string) ?? 'super_admin')}
+                />
+              </div>
+            ) : null}
             <Button variant="outline" size="sm" asChild>
               <Link href="/admin/export-history">
                 <History className="mr-1.5 h-4 w-4" /> Export History
@@ -113,6 +120,12 @@ export function ReportsCatalogPage(): React.JSX.Element {
           </div>
         }
       />
+
+      {isCityAdmin ? (
+        <Card className="border-primary/20 bg-primary/5 px-4 py-2.5 text-xs text-muted-foreground">
+          Financial statements, city comparisons, and marketing ROI reports are managed at the Super Admin level.
+        </Card>
+      ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="relative w-full max-w-md">
@@ -128,7 +141,7 @@ export function ReportsCatalogPage(): React.JSX.Element {
         <span className="text-xs text-muted-foreground">
           Showing {totalVisible} item{totalVisible === 1 ? '' : 's'} for{' '}
           <span className="font-medium capitalize text-foreground">
-            {activePersona.role.replace(/_/g, ' ')}
+            {effectiveRole.replace(/_/g, ' ')}
           </span>
         </span>
       </div>

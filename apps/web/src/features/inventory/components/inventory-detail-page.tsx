@@ -34,7 +34,7 @@ export interface InventoryDetailPageProps {
 export function InventoryDetailPage({
   requestId,
   roleScope,
-  scopedCityId = 1,
+  scopedCityId,
 }: InventoryDetailPageProps): React.JSX.Element {
   const requests = useInventoryStore((s) => s.requests);
   const units = useInventoryStore((s) => s.units);
@@ -98,7 +98,7 @@ export function InventoryDetailPage({
     );
   }
 
-  if (roleScope === 'city_admin' && req.city.id !== scopedCityId) {
+  if (roleScope === 'city_admin' && scopedCityId !== undefined && req.city.id !== scopedCityId) {
     return (
       <PageContainer>
         <Card className="p-8 text-center">

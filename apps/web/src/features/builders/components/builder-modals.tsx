@@ -123,7 +123,7 @@ export function AddBuilderModal({ open, onOpenChange, onSubmit }: AddBuilderModa
         <DialogHeader>
           <DialogTitle>Add Builder</DialogTitle>
           <DialogDescription>
-            Invite-based onboarding for a builder company (single Owner login with mandatory 2FA).
+            Invite-based onboarding for a builder company (single Owner login).
           </DialogDescription>
         </DialogHeader>
 
@@ -289,7 +289,7 @@ export function AddBuilderModal({ open, onOpenChange, onSubmit }: AddBuilderModa
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
             <span>
               Invite email will be sent to <strong>Login Email</strong>. Contact email may match
-              login email. Builder Owner will set password + mandatory 2FA.
+              login email. Builder Owner will set their password to activate the account.
             </span>
           </div>
 

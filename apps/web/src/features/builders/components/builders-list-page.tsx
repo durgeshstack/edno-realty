@@ -15,7 +15,6 @@ import {
   Plus,
   Power,
   RotateCcw,
-  ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import type { DropdownOption, SortDirection } from '@real-estate/shared';
@@ -263,22 +262,6 @@ export function BuildersListPage() {
         cell: (row) => <StatusBadge status={row.status} />,
       },
       {
-        key: 'twofa',
-        header: '2FA',
-        className: 'text-center',
-        cell: (row) =>
-          row.twofa_enabled ? (
-            <span
-              className="inline-flex items-center justify-center rounded-full bg-success/10 p-1 text-success"
-              title="2FA Enabled"
-            >
-              <ShieldCheck className="h-4 w-4" />
-            </span>
-          ) : (
-            <span className="text-xs text-muted-foreground">—</span>
-          ),
-      },
-      {
         key: 'projects',
         header: 'Projects',
         className: 'text-right tabular-nums font-medium',
@@ -419,7 +402,7 @@ export function BuildersListPage() {
     <PageContainer className="max-w-[1440px] space-y-5">
       <PageHeader
         title="Builders"
-        description="Onboard builder companies (separate entity, single Owner login with mandatory 2FA), multi-city mapping, and agreements."
+        description="Onboard builder companies (separate entity, single Owner login), multi-city mapping, and agreements."
         className="border-b-0 pb-0"
         actions={
           <div className="flex flex-wrap items-center gap-2">

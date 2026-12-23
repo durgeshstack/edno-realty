@@ -141,7 +141,7 @@ describe('City Admin Creation & Impersonation (RESPONSIBILITY-05)', () => {
       expect(screen.getByText(/welcome to edno realty/i)).toBeInTheDocument();
     });
     fireEvent.click(screen.getByRole('button', { name: /continue/i }));
-    expect(screen.getByText(/step 1 of 3: set password/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^set password$/i })).toBeInTheDocument();
   });
 
   it('shows active cities created in Cities store inside City Admin dropdown and allows assignment', () => {
