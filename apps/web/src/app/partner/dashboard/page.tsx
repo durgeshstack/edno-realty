@@ -1,3 +1,4 @@
+import * as React from 'react';
 import type { Metadata } from 'next';
 import { PartnerDashboardPage } from '@/features/partner-dashboard/components/partner-dashboard-page';
 
@@ -7,5 +8,9 @@ export const metadata: Metadata = {
 };
 
 export default function PartnerDashboardRoute() {
-  return <PartnerDashboardPage />;
+  return (
+    <React.Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading dashboard...</div>}>
+      <PartnerDashboardPage />
+    </React.Suspense>
+  );
 }

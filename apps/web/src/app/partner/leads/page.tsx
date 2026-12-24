@@ -1,3 +1,4 @@
+import * as React from 'react';
 import type { Metadata } from 'next';
 import { PartnerLeadsPage } from '@/features/partner-leads/components/partner-leads-page';
 
@@ -7,5 +8,9 @@ export const metadata: Metadata = {
 };
 
 export default function PartnerLeadsRoute() {
-  return <PartnerLeadsPage />;
+  return (
+    <React.Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading leads...</div>}>
+      <PartnerLeadsPage />
+    </React.Suspense>
+  );
 }
