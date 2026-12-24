@@ -3,9 +3,11 @@ import { env } from '../config/env.js';
 import { logger } from '../core/logger/index.js';
 import { recoverStaleJobs } from '../core/queue/index.js';
 import { registerEmailJobProcessor } from './email.job.js';
+import { registerNotificationJobProcessor } from './notification.job.js';
 
 export function registerAllJobProcessors(): void {
   registerEmailJobProcessor();
+  registerNotificationJobProcessor();
 }
 
 export function startCronJobs(): cron.ScheduledTask[] {

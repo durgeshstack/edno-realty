@@ -48,6 +48,15 @@ export function getApiBaseUrl(): string {
   return 'http://localhost:4000/api/v1';
 }
 
+export function resolveMediaUrl(url: string | null | undefined): string {
+  if (!url) return '';
+  if (url.startsWith('/api/v1')) {
+    const apiOrigin = getApiBaseUrl().replace(/\/api\/v1$/, '');
+    return `${apiOrigin}${url}`;
+  }
+  return url;
+}
+
 let accessTokenGetter: () => string | null = () => null;
 let tokenRefresher: (() => Promise<string | null>) | null = null;
 let refreshInFlight: Promise<string | null> | null = null;

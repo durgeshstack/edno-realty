@@ -68,6 +68,8 @@ export function getRoleDashboardPath(role?: string | null): string {
       return '/city-admin/dashboard';
     case 'partner':
       return '/partner/dashboard';
+    case 'builder':
+      return '/builder/dashboard';
     default:
       return '/dashboard';
   }
@@ -386,6 +388,94 @@ export function getPartnerSidebarConfig(partnerName = 'Partner Portal', partnerC
     ],
     footerItems: [
       { id: 'profile', label: 'Profile', href: '/partner/profile', icon: User },
+      { id: 'logout', label: 'Logout', icon: ShieldCheck, action: 'logout' },
+    ],
+  };
+}
+
+export function getBuilderSidebarConfig(builderName = 'Builder Portal'): SidebarConfig {
+  return {
+    header: {
+      title: 'Builder Portal',
+      subtitle: builderName,
+      icon: Building2,
+    },
+    sections: [
+      {
+        id: 'builder-main',
+        label: 'Overview',
+        items: [
+          {
+            id: 'builder-dashboard',
+            label: 'Dashboard',
+            href: '/builder/dashboard',
+            icon: LayoutDashboard,
+          },
+        ],
+      },
+      {
+        id: 'builder-projects-section',
+        label: 'Projects',
+        items: [
+          {
+            id: 'builder-projects',
+            label: 'Projects',
+            href: '/builder/projects',
+            icon: FolderKanban,
+          },
+          {
+            id: 'builder-inventory',
+            label: 'Inventory',
+            href: '/builder/inventory',
+            icon: Package,
+          },
+        ],
+      },
+      {
+        id: 'builder-sales-section',
+        label: 'Sales',
+        items: [
+          {
+            id: 'builder-bookings',
+            label: 'Bookings',
+            href: '/builder/bookings',
+            icon: CheckCircle2,
+          },
+          {
+            id: 'builder-commission',
+            label: 'Commission',
+            href: '/builder/commissions',
+            icon: Wallet,
+          },
+        ],
+      },
+      {
+        id: 'builder-account-section',
+        label: 'Account',
+        items: [
+          {
+            id: 'builder-profile',
+            label: 'Profile',
+            href: '/builder/profile',
+            icon: User,
+          },
+          {
+            id: 'builder-security',
+            label: 'Security',
+            href: '/builder/security',
+            icon: ShieldCheck,
+          },
+          {
+            id: 'builder-notifications',
+            label: 'Notifications',
+            href: '/builder/notifications',
+            icon: Bell,
+          },
+        ],
+      },
+    ],
+    footerItems: [
+      { id: 'profile', label: 'Profile', href: '/builder/profile', icon: User },
       { id: 'logout', label: 'Logout', icon: ShieldCheck, action: 'logout' },
     ],
   };

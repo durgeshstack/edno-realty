@@ -30,6 +30,18 @@ interface PartnerAuthRow {
   updated_at: Date;
 }
 
+interface BuilderAuthRow {
+  id: number | string;
+  builder_code: string;
+  name: string;
+  login_email: string;
+  password_hash: string | null;
+  status: string;
+  email_verified_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
 function partnerToAuthUser(partner: PartnerAuthRow, permissions: string[]): AuthUser {
   const parts = String(partner.name ?? 'Partner').trim().split(/\s+/);
   const firstName = parts[0] || 'Partner';
@@ -45,6 +57,32 @@ function partnerToAuthUser(partner: PartnerAuthRow, permissions: string[]): Auth
     permissions,
     isActive: partner.status === 'active' || partner.status === 'approved',
     emailVerifiedAt: partner.email_verified ? updatedAt.toISOString() : null,
+    createdAt: createdAt.toISOString(),
+    updatedAt: updatedAt.toISOString(),
+  };
+}
+
+function builderToAuthUser(builder: BuilderAuthRow, permissions: string[]): AuthUser {
+  const parts = String(builder.name ?? 'Builder').trim().split(/\s+/);
+  const firstName = parts[0] || 'Builder';
+  const lastName = parts.slice(1).join(' ');
+  const createdAt = builder.created_at instanceof Date ? builder.created_at : new Date(String(builder.created_at));
+  const updatedAt = builder.updated_at instanceof Date ? builder.updated_at : new Date(String(builder.updated_at));
+  const emailVerifiedAt = builder.email_verified_at
+    ? (builder.email_verified_at instanceof Date
+        ? builder.email_verified_at
+        : new Date(String(builder.email_verified_at))
+      ).toISOString()
+    : null;
+  return {
+    id: String(builder.id),
+    email: builder.login_email,
+    firstName,
+    lastName,
+    role: 'builder',
+    permissions,
+    isActive: builder.status === 'active' || builder.status === 'approved',
+    emailVerifiedAt,
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString(),
   };
@@ -163,8 +201,8 @@ export class AuthService {
     };
   }
 
-  private async getPartnerPermissions(): Promise<string[]> {
-    const role = await this.repo.findRoleBySlug('partner');
+  private async getRolePermissions(slug: string): Promise<string[]> {
+    const role = await this.repo.findRoleBySlug(slug);
     if (!role) return [];
     return this.repo.getPermissionsForRole(role.id);
   }
@@ -177,12 +215,20 @@ export class AuthService {
     return (row as PartnerAuthRow | undefined) ?? null;
   }
 
+  private async findBuilderByEmail(email: string): Promise<BuilderAuthRow | null> {
+    const row = await db('builders')
+      .whereRaw('LOWER(login_email) = ?', [email.trim().toLowerCase()])
+      .whereNull('deleted_at')
+      .first();
+    return (row as BuilderAuthRow | undefined) ?? null;
+  }
+
   private async issueSessionForPartner(
     partner: PartnerAuthRow,
     meta: RequestMeta,
     action: 'auth.login' | 'auth.login_otp' = 'auth.login',
   ): Promise<{ user: AuthUser; accessToken: string; refreshToken: string; expiresIn: string }> {
-    const permissions = await this.getPartnerPermissions();
+    const permissions = await this.getRolePermissions('partner');
     const payload = {
       sub: String(partner.id),
       email: partner.email,
@@ -245,6 +291,69 @@ export class AuthService {
     };
   }
 
+  private async issueSessionForBuilder(
+    builder: BuilderAuthRow,
+    meta: RequestMeta,
+    action: 'auth.login' | 'auth.login_otp' = 'auth.login',
+  ): Promise<{ user: AuthUser; accessToken: string; refreshToken: string; expiresIn: string }> {
+    const permissions = await this.getRolePermissions('builder');
+    const payload = {
+      sub: String(builder.id),
+      email: builder.login_email,
+      role: 'builder',
+      permissions,
+    };
+
+    const accessToken = await signAccessToken(payload);
+    const refreshToken = await signRefreshToken(payload);
+
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + AUTH_CONSTANTS.REFRESH_TOKEN_TTL_DAYS);
+
+    await db('builder_sessions').insert({
+      builder_id: builder.id,
+      token_hash: hashToken(refreshToken),
+      ip_address: meta.ipAddress,
+      user_agent: meta.userAgent,
+      expires_at: expiresAt,
+    });
+
+    await db('builders')
+      .where({ id: builder.id })
+      .update({
+        last_login_at: new Date(),
+        last_login_ip: meta.ipAddress,
+        failed_login_attempts: 0,
+        updated_at: new Date(),
+      });
+
+    await db('login_history').insert({
+      user_type: 'builder',
+      user_id: builder.id,
+      ip_address: meta.ipAddress,
+      user_agent: meta.userAgent,
+      status: 'success',
+    });
+
+    await recordAuditLog({
+      actorId: String(builder.id),
+      actorEmail: builder.login_email,
+      action,
+      resourceType: 'builder',
+      resourceId: String(builder.id),
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+      requestId: meta.requestId,
+    });
+
+    return {
+      user: builderToAuthUser(builder, permissions),
+      accessToken,
+      refreshToken,
+      expiresIn: env.JWT_ACCESS_EXPIRES_IN,
+    };
+  }
+
   async login(
     input: LoginInput,
     meta: RequestMeta,
@@ -264,27 +373,57 @@ export class AuthService {
     }
 
     const partner = await this.findPartnerByEmail(input.email);
-    if (!partner) {
+    if (partner) {
+      if (partner.status !== 'active' && partner.status !== 'approved') {
+        throw new UnauthorizedError('This account has been disabled', ERROR_CODES.ACCOUNT_DISABLED);
+      }
+
+      if (!partner.password_hash) {
+        throw new UnauthorizedError(
+          'Please complete your account setup from the invite link before signing in',
+          ERROR_CODES.INVALID_CREDENTIALS,
+        );
+      }
+
+      const validPartnerPwd = await verifyPassword(input.password, partner.password_hash);
+      if (!validPartnerPwd) {
+        await db('partners').where({ id: partner.id }).increment('failed_login_attempts', 1);
+        await db('login_history').insert({
+          user_type: 'partner',
+          user_id: partner.id,
+          ip_address: meta.ipAddress,
+          user_agent: meta.userAgent,
+          status: 'failed',
+          failure_reason: 'bad_password',
+        });
+        throw new UnauthorizedError('Invalid email or password', ERROR_CODES.INVALID_CREDENTIALS);
+      }
+
+      return this.issueSessionForPartner(partner, meta, 'auth.login');
+    }
+
+    const builder = await this.findBuilderByEmail(input.email);
+    if (!builder) {
       throw new UnauthorizedError('Invalid email or password', ERROR_CODES.INVALID_CREDENTIALS);
     }
 
-    if (partner.status !== 'active' && partner.status !== 'approved') {
+    if (builder.status !== 'active' && builder.status !== 'approved') {
       throw new UnauthorizedError('This account has been disabled', ERROR_CODES.ACCOUNT_DISABLED);
     }
 
-    if (!partner.password_hash) {
+    if (!builder.password_hash) {
       throw new UnauthorizedError(
         'Please complete your account setup from the invite link before signing in',
         ERROR_CODES.INVALID_CREDENTIALS,
       );
     }
 
-    const validPartnerPwd = await verifyPassword(input.password, partner.password_hash);
-    if (!validPartnerPwd) {
-      await db('partners').where({ id: partner.id }).increment('failed_login_attempts', 1);
+    const validBuilderPwd = await verifyPassword(input.password, builder.password_hash);
+    if (!validBuilderPwd) {
+      await db('builders').where({ id: builder.id }).increment('failed_login_attempts', 1);
       await db('login_history').insert({
-        user_type: 'partner',
-        user_id: partner.id,
+        user_type: 'builder',
+        user_id: builder.id,
         ip_address: meta.ipAddress,
         user_agent: meta.userAgent,
         status: 'failed',
@@ -293,14 +432,14 @@ export class AuthService {
       throw new UnauthorizedError('Invalid email or password', ERROR_CODES.INVALID_CREDENTIALS);
     }
 
-    return this.issueSessionForPartner(partner, meta, 'auth.login');
+    return this.issueSessionForBuilder(builder, meta, 'auth.login');
   }
 
   async requestLoginOtp(email: string, meta: RequestMeta): Promise<void> {
     const normalizedEmail = email.trim().toLowerCase();
     const userRow = await this.repo.findUserByEmail(normalizedEmail);
 
-    let entityType: 'user' | 'partner' = 'user';
+    let entityType: 'user' | 'partner' | 'builder' = 'user';
     let entityId: string | number | null = null;
     let recipientEmail = '';
     let recipientName = 'User';
@@ -312,13 +451,21 @@ export class AuthService {
       recipientName = userRow.first_name ?? 'User';
     } else {
       const partner = await this.findPartnerByEmail(normalizedEmail);
-      if (!partner || (partner.status !== 'active' && partner.status !== 'approved')) {
-        return;
+      if (partner && (partner.status === 'active' || partner.status === 'approved')) {
+        entityType = 'partner';
+        entityId = partner.id;
+        recipientEmail = partner.email;
+        recipientName = partner.name;
+      } else {
+        const builder = await this.findBuilderByEmail(normalizedEmail);
+        if (!builder || (builder.status !== 'active' && builder.status !== 'approved')) {
+          return;
+        }
+        entityType = 'builder';
+        entityId = builder.id;
+        recipientEmail = builder.login_email;
+        recipientName = builder.name;
       }
-      entityType = 'partner';
-      entityId = partner.id;
-      recipientEmail = partner.email;
-      recipientName = partner.name;
     }
 
     const code = String(crypto.randomInt(100000, 1000000));
@@ -395,6 +542,14 @@ export class AuthService {
       return this.issueSessionForPartner(partner, meta, 'auth.login_otp');
     }
 
+    if (record.entity_type === 'builder') {
+      const builder = await this.findBuilderByEmail(normalizedEmail);
+      if (!builder || (builder.status !== 'active' && builder.status !== 'approved')) {
+        throw new UnauthorizedError('Account not found or disabled', ERROR_CODES.ACCOUNT_DISABLED);
+      }
+      return this.issueSessionForBuilder(builder, meta, 'auth.login_otp');
+    }
+
     const userRow = await this.repo.findUserByEmail(normalizedEmail);
     if (userRow && userRow.status === 'active') {
       return this.issueSessionForUser(userRow, meta, 'auth.login_otp');
@@ -403,6 +558,11 @@ export class AuthService {
     const partner = await this.findPartnerByEmail(normalizedEmail);
     if (partner && (partner.status === 'active' || partner.status === 'approved')) {
       return this.issueSessionForPartner(partner, meta, 'auth.login_otp');
+    }
+
+    const builder = await this.findBuilderByEmail(normalizedEmail);
+    if (builder && (builder.status === 'active' || builder.status === 'approved')) {
+      return this.issueSessionForBuilder(builder, meta, 'auth.login_otp');
     }
 
     throw new UnauthorizedError('Account not found or disabled', ERROR_CODES.ACCOUNT_DISABLED);
@@ -435,7 +595,7 @@ export class AuthService {
 
       await db('partner_sessions').where({ token_hash: tokenHash }).update({ revoked_at: new Date() });
 
-      const permissions = await this.getPartnerPermissions();
+      const permissions = await this.getRolePermissions('partner');
       const payload = {
         sub: String(partner.id),
         email: partner.email,
@@ -454,6 +614,50 @@ export class AuthService {
         ip_address: meta.ipAddress,
         user_agent: meta.userAgent,
         last_active_at: new Date(),
+        expires_at: expiresAt,
+      });
+
+      return { accessToken, refreshToken, expiresIn: env.JWT_ACCESS_EXPIRES_IN };
+    }
+
+    if (decoded.role === 'builder') {
+      const session = await db('builder_sessions')
+        .where({ token_hash: tokenHash })
+        .whereNull('revoked_at')
+        .where('expires_at', '>', new Date())
+        .first();
+      if (!session) {
+        throw new UnauthorizedError('Refresh token revoked or expired', ERROR_CODES.TOKEN_INVALID);
+      }
+
+      const builder = (await db('builders')
+        .where({ id: Number(decoded.sub) })
+        .whereNull('deleted_at')
+        .first()) as BuilderAuthRow | undefined;
+      if (!builder || (builder.status !== 'active' && builder.status !== 'approved')) {
+        throw new UnauthorizedError('Account unavailable', ERROR_CODES.UNAUTHORIZED);
+      }
+
+      await db('builder_sessions').where({ token_hash: tokenHash }).update({ revoked_at: new Date() });
+
+      const permissions = await this.getRolePermissions('builder');
+      const payload = {
+        sub: String(builder.id),
+        email: builder.login_email,
+        role: 'builder',
+        permissions,
+      };
+      const accessToken = await signAccessToken(payload);
+      const refreshToken = await signRefreshToken(payload);
+
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + AUTH_CONSTANTS.REFRESH_TOKEN_TTL_DAYS);
+
+      await db('builder_sessions').insert({
+        builder_id: builder.id,
+        token_hash: hashToken(refreshToken),
+        ip_address: meta.ipAddress,
+        user_agent: meta.userAgent,
         expires_at: expiresAt,
       });
 
@@ -502,6 +706,7 @@ export class AuthService {
       const tokenHash = hashToken(rawRefreshToken);
       await this.repo.revokeSession(tokenHash);
       await db('partner_sessions').where({ token_hash: tokenHash }).update({ revoked_at: new Date() });
+      await db('builder_sessions').where({ token_hash: tokenHash }).update({ revoked_at: new Date() });
     }
   }
 
@@ -514,8 +719,20 @@ export class AuthService {
       if (!partner) {
         throw new UnauthorizedError('Partner account not found');
       }
-      const permissions = await this.getPartnerPermissions();
+      const permissions = await this.getRolePermissions('partner');
       return partnerToAuthUser(partner, permissions);
+    }
+
+    if (role === 'builder') {
+      const builder = (await db('builders')
+        .where({ id: Number(userId) })
+        .whereNull('deleted_at')
+        .first()) as BuilderAuthRow | undefined;
+      if (!builder) {
+        throw new UnauthorizedError('Builder account not found');
+      }
+      const permissions = await this.getRolePermissions('builder');
+      return builderToAuthUser(builder, permissions);
     }
 
     const userRow = await this.repo.findUserById(userId);
