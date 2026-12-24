@@ -18,6 +18,38 @@ import { authRepository, type AuthRepository } from './auth.repository.js';
 import type { LoginInput, RegisterInput } from './auth.schema.js';
 import type { RequestMeta, UserWithRoleRow } from './auth.types.js';
 
+interface PartnerAuthRow {
+  id: number | string;
+  partner_code: string;
+  name: string;
+  email: string;
+  password_hash: string | null;
+  status: string;
+  email_verified: boolean;
+  created_at: Date;
+  updated_at: Date;
+}
+
+function partnerToAuthUser(partner: PartnerAuthRow, permissions: string[]): AuthUser {
+  const parts = String(partner.name ?? 'Partner').trim().split(/\s+/);
+  const firstName = parts[0] || 'Partner';
+  const lastName = parts.slice(1).join(' ');
+  const createdAt = partner.created_at instanceof Date ? partner.created_at : new Date(String(partner.created_at));
+  const updatedAt = partner.updated_at instanceof Date ? partner.updated_at : new Date(String(partner.updated_at));
+  return {
+    id: String(partner.id),
+    email: partner.email,
+    firstName,
+    lastName,
+    role: 'partner',
+    permissions,
+    isActive: partner.status === 'active' || partner.status === 'approved',
+    emailVerifiedAt: partner.email_verified ? updatedAt.toISOString() : null,
+    createdAt: createdAt.toISOString(),
+    updatedAt: updatedAt.toISOString(),
+  };
+}
+
 function toAuthUser(row: UserWithRoleRow, permissions: string[]): AuthUser {
   return {
     id: String(row.id),
@@ -131,32 +163,162 @@ export class AuthService {
     };
   }
 
+  private async getPartnerPermissions(): Promise<string[]> {
+    const role = await this.repo.findRoleBySlug('partner');
+    if (!role) return [];
+    return this.repo.getPermissionsForRole(role.id);
+  }
+
+  private async findPartnerByEmail(email: string): Promise<PartnerAuthRow | null> {
+    const row = await db('partners')
+      .whereRaw('LOWER(email) = ?', [email.trim().toLowerCase()])
+      .whereNull('deleted_at')
+      .first();
+    return (row as PartnerAuthRow | undefined) ?? null;
+  }
+
+  private async issueSessionForPartner(
+    partner: PartnerAuthRow,
+    meta: RequestMeta,
+    action: 'auth.login' | 'auth.login_otp' = 'auth.login',
+  ): Promise<{ user: AuthUser; accessToken: string; refreshToken: string; expiresIn: string }> {
+    const permissions = await this.getPartnerPermissions();
+    const payload = {
+      sub: String(partner.id),
+      email: partner.email,
+      role: 'partner',
+      permissions,
+    };
+
+    const accessToken = await signAccessToken(payload);
+    const refreshToken = await signRefreshToken(payload);
+
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + AUTH_CONSTANTS.REFRESH_TOKEN_TTL_DAYS);
+
+    const ua = meta.userAgent ?? '';
+    const deviceType = /iphone|android|mobile|ipad/i.test(ua) ? 'mobile' : 'web';
+
+    await db('partner_sessions').insert({
+      partner_id: partner.id,
+      token_hash: hashToken(refreshToken),
+      ip_address: meta.ipAddress,
+      user_agent: meta.userAgent,
+      device_type: deviceType,
+      last_active_at: new Date(),
+      expires_at: expiresAt,
+    });
+
+    await db('partners')
+      .where({ id: partner.id })
+      .update({
+        last_login_at: new Date(),
+        last_login_ip: meta.ipAddress,
+        failed_login_attempts: 0,
+        updated_at: new Date(),
+      });
+
+    await db('login_history').insert({
+      user_type: 'partner',
+      user_id: partner.id,
+      ip_address: meta.ipAddress,
+      user_agent: meta.userAgent,
+      status: 'success',
+    });
+
+    await recordAuditLog({
+      actorId: String(partner.id),
+      actorEmail: partner.email,
+      action,
+      resourceType: 'partner',
+      resourceId: String(partner.id),
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+      requestId: meta.requestId,
+    });
+
+    return {
+      user: partnerToAuthUser(partner, permissions),
+      accessToken,
+      refreshToken,
+      expiresIn: env.JWT_ACCESS_EXPIRES_IN,
+    };
+  }
+
   async login(
     input: LoginInput,
     meta: RequestMeta,
   ): Promise<{ user: AuthUser; accessToken: string; refreshToken: string; expiresIn: string }> {
     const userRow = await this.repo.findUserByEmail(input.email);
-    if (!userRow) {
+    if (userRow) {
+      if (userRow.status !== 'active') {
+        throw new UnauthorizedError('This account has been disabled', ERROR_CODES.ACCOUNT_DISABLED);
+      }
+
+      const valid = await verifyPassword(input.password, userRow.password_hash);
+      if (!valid) {
+        throw new UnauthorizedError('Invalid email or password', ERROR_CODES.INVALID_CREDENTIALS);
+      }
+
+      return this.issueSessionForUser(userRow, meta, 'auth.login');
+    }
+
+    const partner = await this.findPartnerByEmail(input.email);
+    if (!partner) {
       throw new UnauthorizedError('Invalid email or password', ERROR_CODES.INVALID_CREDENTIALS);
     }
 
-    if (userRow.status !== 'active') {
+    if (partner.status !== 'active' && partner.status !== 'approved') {
       throw new UnauthorizedError('This account has been disabled', ERROR_CODES.ACCOUNT_DISABLED);
     }
 
-    const valid = await verifyPassword(input.password, userRow.password_hash);
-    if (!valid) {
+    if (!partner.password_hash) {
+      throw new UnauthorizedError(
+        'Please complete your account setup from the invite link before signing in',
+        ERROR_CODES.INVALID_CREDENTIALS,
+      );
+    }
+
+    const validPartnerPwd = await verifyPassword(input.password, partner.password_hash);
+    if (!validPartnerPwd) {
+      await db('partners').where({ id: partner.id }).increment('failed_login_attempts', 1);
+      await db('login_history').insert({
+        user_type: 'partner',
+        user_id: partner.id,
+        ip_address: meta.ipAddress,
+        user_agent: meta.userAgent,
+        status: 'failed',
+        failure_reason: 'bad_password',
+      });
       throw new UnauthorizedError('Invalid email or password', ERROR_CODES.INVALID_CREDENTIALS);
     }
 
-    return this.issueSessionForUser(userRow, meta, 'auth.login');
+    return this.issueSessionForPartner(partner, meta, 'auth.login');
   }
 
   async requestLoginOtp(email: string, meta: RequestMeta): Promise<void> {
     const normalizedEmail = email.trim().toLowerCase();
     const userRow = await this.repo.findUserByEmail(normalizedEmail);
-    if (!userRow || userRow.status !== 'active') {
-      return;
+
+    let entityType: 'user' | 'partner' = 'user';
+    let entityId: string | number | null = null;
+    let recipientEmail = '';
+    let recipientName = 'User';
+
+    if (userRow && userRow.status === 'active') {
+      entityType = 'user';
+      entityId = userRow.id;
+      recipientEmail = userRow.email;
+      recipientName = userRow.first_name ?? 'User';
+    } else {
+      const partner = await this.findPartnerByEmail(normalizedEmail);
+      if (!partner || (partner.status !== 'active' && partner.status !== 'approved')) {
+        return;
+      }
+      entityType = 'partner';
+      entityId = partner.id;
+      recipientEmail = partner.email;
+      recipientName = partner.name;
     }
 
     const code = String(crypto.randomInt(100000, 1000000));
@@ -169,8 +331,8 @@ export class AuthService {
       .update({ expires_at: now });
 
     await db('otp_verifications').insert({
-      entity_type: 'user',
-      entity_id: userRow.id,
+      entity_type: entityType,
+      entity_id: entityId,
       identifier: normalizedEmail,
       otp_hash: hashToken(code),
       purpose: 'login_otp',
@@ -179,18 +341,18 @@ export class AuthService {
     });
 
     await emailService.queueEmail({
-      to: userRow.email,
+      to: recipientEmail,
       subject: 'Your Edno Realty sign-in verification code',
-      text: `Hi ${userRow.first_name ?? 'User'}, your 6-digit sign-in code is: ${code}. This code expires in 10 minutes.`,
-      html: `<p>Hi ${userRow.first_name ?? 'User'},</p><p>Your 6-digit sign-in code is: <strong>${code}</strong></p><p>This code expires in 10 minutes.</p>`,
+      text: `Hi ${recipientName}, your 6-digit sign-in code is: ${code}. This code expires in 10 minutes.`,
+      html: `<p>Hi ${recipientName},</p><p>Your 6-digit sign-in code is: <strong>${code}</strong></p><p>This code expires in 10 minutes.</p>`,
     });
 
     await recordAuditLog({
-      actorId: String(userRow.id),
-      actorEmail: userRow.email,
+      actorId: String(entityId),
+      actorEmail: recipientEmail,
       action: 'auth.login_otp_requested',
-      resourceType: 'user',
-      resourceId: String(userRow.id),
+      resourceType: entityType,
+      resourceId: String(entityId),
       ipAddress: meta.ipAddress,
       userAgent: meta.userAgent,
       requestId: meta.requestId,
@@ -225,12 +387,25 @@ export class AuthService {
 
     await db('otp_verifications').where({ id: record.id }).update({ verified_at: new Date() });
 
-    const userRow = await this.repo.findUserByEmail(normalizedEmail);
-    if (!userRow || userRow.status !== 'active') {
-      throw new UnauthorizedError('Account not found or disabled', ERROR_CODES.ACCOUNT_DISABLED);
+    if (record.entity_type === 'partner') {
+      const partner = await this.findPartnerByEmail(normalizedEmail);
+      if (!partner || (partner.status !== 'active' && partner.status !== 'approved')) {
+        throw new UnauthorizedError('Account not found or disabled', ERROR_CODES.ACCOUNT_DISABLED);
+      }
+      return this.issueSessionForPartner(partner, meta, 'auth.login_otp');
     }
 
-    return this.issueSessionForUser(userRow, meta, 'auth.login_otp');
+    const userRow = await this.repo.findUserByEmail(normalizedEmail);
+    if (userRow && userRow.status === 'active') {
+      return this.issueSessionForUser(userRow, meta, 'auth.login_otp');
+    }
+
+    const partner = await this.findPartnerByEmail(normalizedEmail);
+    if (partner && (partner.status === 'active' || partner.status === 'approved')) {
+      return this.issueSessionForPartner(partner, meta, 'auth.login_otp');
+    }
+
+    throw new UnauthorizedError('Account not found or disabled', ERROR_CODES.ACCOUNT_DISABLED);
   }
 
   async refresh(
@@ -239,6 +414,52 @@ export class AuthService {
   ): Promise<{ accessToken: string; refreshToken: string; expiresIn: string }> {
     const decoded = await verifyRefreshToken(rawRefreshToken);
     const tokenHash = hashToken(rawRefreshToken);
+
+    if (decoded.role === 'partner') {
+      const session = await db('partner_sessions')
+        .where({ token_hash: tokenHash })
+        .whereNull('revoked_at')
+        .where('expires_at', '>', new Date())
+        .first();
+      if (!session) {
+        throw new UnauthorizedError('Refresh token revoked or expired', ERROR_CODES.TOKEN_INVALID);
+      }
+
+      const partner = (await db('partners')
+        .where({ id: Number(decoded.sub) })
+        .whereNull('deleted_at')
+        .first()) as PartnerAuthRow | undefined;
+      if (!partner || (partner.status !== 'active' && partner.status !== 'approved')) {
+        throw new UnauthorizedError('Account unavailable', ERROR_CODES.UNAUTHORIZED);
+      }
+
+      await db('partner_sessions').where({ token_hash: tokenHash }).update({ revoked_at: new Date() });
+
+      const permissions = await this.getPartnerPermissions();
+      const payload = {
+        sub: String(partner.id),
+        email: partner.email,
+        role: 'partner',
+        permissions,
+      };
+      const accessToken = await signAccessToken(payload);
+      const refreshToken = await signRefreshToken(payload);
+
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + AUTH_CONSTANTS.REFRESH_TOKEN_TTL_DAYS);
+
+      await db('partner_sessions').insert({
+        partner_id: partner.id,
+        token_hash: hashToken(refreshToken),
+        ip_address: meta.ipAddress,
+        user_agent: meta.userAgent,
+        last_active_at: new Date(),
+        expires_at: expiresAt,
+      });
+
+      return { accessToken, refreshToken, expiresIn: env.JWT_ACCESS_EXPIRES_IN };
+    }
+
     const stored = await this.repo.findActiveSession(tokenHash);
     if (!stored) {
       throw new UnauthorizedError('Refresh token revoked or expired', ERROR_CODES.TOKEN_INVALID);
@@ -278,11 +499,25 @@ export class AuthService {
 
   async logout(rawRefreshToken?: string): Promise<void> {
     if (rawRefreshToken) {
-      await this.repo.revokeSession(hashToken(rawRefreshToken));
+      const tokenHash = hashToken(rawRefreshToken);
+      await this.repo.revokeSession(tokenHash);
+      await db('partner_sessions').where({ token_hash: tokenHash }).update({ revoked_at: new Date() });
     }
   }
 
-  async me(userId: string): Promise<AuthUser> {
+  async me(userId: string, role?: string): Promise<AuthUser> {
+    if (role === 'partner') {
+      const partner = (await db('partners')
+        .where({ id: Number(userId) })
+        .whereNull('deleted_at')
+        .first()) as PartnerAuthRow | undefined;
+      if (!partner) {
+        throw new UnauthorizedError('Partner account not found');
+      }
+      const permissions = await this.getPartnerPermissions();
+      return partnerToAuthUser(partner, permissions);
+    }
+
     const userRow = await this.repo.findUserById(userId);
     if (!userRow) {
       throw new UnauthorizedError('User not found');

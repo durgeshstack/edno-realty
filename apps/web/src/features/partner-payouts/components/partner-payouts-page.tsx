@@ -4,6 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { ArrowRight, Eye, Search } from 'lucide-react';
 import type { DropdownOption } from '@real-estate/shared';
+import { DateRangePicker } from '@/components/common/date-range-picker';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { DataTable, type DataTableColumn } from '@/components/data-table/data-table';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
@@ -93,7 +94,7 @@ export function PartnerPayoutsPage(): React.JSX.Element {
 
   const statusOptions = React.useMemo<DropdownOption[]>(() => [
     { value: 'all', label: 'All Statuses' },
-    ...(filtersData?.statuses.map((s) => ({ value: s.value, label: s.label })) ?? []),
+    ...(filtersData?.statuses?.map((s) => ({ value: s.value, label: s.label })) ?? []),
   ], [filtersData]);
 
   const tdsAmount = React.useMemo(() => {
@@ -333,24 +334,14 @@ export function PartnerPayoutsPage(): React.JSX.Element {
               }}
             />
           </div>
-          <div className="space-y-1.5">
-            <Label>From</Label>
-            <Input
-              type="date"
-              value={dateFrom}
-              onChange={(e) => {
-                setDateFrom(e.target.value);
-                setPage(1);
-              }}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label>To</Label>
-            <Input
-              type="date"
-              value={dateTo}
-              onChange={(e) => {
-                setDateTo(e.target.value);
+          <div className="space-y-1.5 md:col-span-2">
+            <Label>Date Range</Label>
+            <DateRangePicker
+              from={dateFrom}
+              to={dateTo}
+              onChange={(range) => {
+                setDateFrom(range.from);
+                setDateTo(range.to);
                 setPage(1);
               }}
             />

@@ -7,6 +7,34 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { configureApiClient, getApiBaseUrl } from '@/lib/api-client';
 import { useAuthStore } from '@/stores/auth-store';
 
+function ensureApiClientConfigured() {
+  if (typeof window === 'undefined') return;
+  configureApiClient({
+    getAccessToken: () => useAuthStore.getState().accessToken,
+    onRefreshToken: async () => {
+      try {
+        const res = await fetch(`${getApiBaseUrl()}/auth/refresh`, {
+          method: 'POST',
+          credentials: 'include',
+        });
+        if (!res.ok) {
+          useAuthStore.getState().clearSession();
+          return null;
+        }
+        const json = (await res.json()) as { data?: { accessToken?: string } };
+        const token = json.data?.accessToken ?? null;
+        useAuthStore.getState().setAccessToken(token);
+        return token;
+      } catch {
+        useAuthStore.getState().clearSession();
+        return null;
+      }
+    },
+  });
+}
+
+ensureApiClientConfigured();
+
 export function AppProviders({ children }: { children: React.ReactNode }) {
   const [queryClient] = React.useState(
     () =>
@@ -21,30 +49,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       }),
   );
 
-  React.useEffect(() => {
-    configureApiClient({
-      getAccessToken: () => useAuthStore.getState().accessToken,
-      onRefreshToken: async () => {
-        try {
-          const res = await fetch(`${getApiBaseUrl()}/auth/refresh`, {
-            method: 'POST',
-            credentials: 'include',
-          });
-          if (!res.ok) {
-            useAuthStore.getState().clearSession();
-            return null;
-          }
-          const json = (await res.json()) as { data?: { accessToken?: string } };
-          const token = json.data?.accessToken ?? null;
-          useAuthStore.getState().setAccessToken(token);
-          return token;
-        } catch {
-          useAuthStore.getState().clearSession();
-          return null;
-        }
-      },
-    });
-  }, []);
+  ensureApiClientConfigured();
 
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>

@@ -3,6 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
+import { DateRangePicker } from '@/components/common/date-range-picker';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { DataTable, type DataTableColumn } from '@/components/data-table/data-table';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
@@ -137,24 +138,14 @@ export function PartnerLoginHistoryPage(): React.JSX.Element {
               placeholder="Filter by IP..."
             />
           </div>
-          <div className="space-y-1.5">
-            <Label>From</Label>
-            <Input
-              type="date"
-              value={dateFrom}
-              onChange={(e) => {
-                setDateFrom(e.target.value);
-                setPage(1);
-              }}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label>To</Label>
-            <Input
-              type="date"
-              value={dateTo}
-              onChange={(e) => {
-                setDateTo(e.target.value);
+          <div className="space-y-1.5 md:col-span-2">
+            <Label>Date Range</Label>
+            <DateRangePicker
+              from={dateFrom}
+              to={dateTo}
+              onChange={(range) => {
+                setDateFrom(range.from);
+                setDateTo(range.to);
                 setPage(1);
               }}
             />

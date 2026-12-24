@@ -17,7 +17,7 @@ async function getPartnerMappedCityIds(partnerId: number): Promise<number[]> {
     .join('cities as c', 'c.id', 'pcm.city_id')
     .where('pcm.partner_id', partnerId)
     .where('pcm.status', 'active')
-    .where('c.is_active', true)
+    .where('c.status', 'active')
     .whereNull('c.deleted_at')
     .select('c.id');
   return rows.map((r) => Number(r.id));
@@ -260,7 +260,7 @@ export async function getPartnerProjectFilters(scope: PartnerScope) {
     .leftJoin('states as s', 's.id', 'c.state_id')
     .where('pcm.partner_id', scope.id)
     .where('pcm.status', 'active')
-    .where('c.is_active', true)
+    .where('c.status', 'active')
     .whereNull('c.deleted_at')
     .select('c.id', 'c.name', 's.code as state_code')
     .orderBy('c.name', 'asc');

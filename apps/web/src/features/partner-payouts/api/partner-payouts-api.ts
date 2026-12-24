@@ -1,3 +1,4 @@
+import type { ApiSuccessResponse } from '@real-estate/shared';
 import { apiClient, getApiBaseUrl } from '@/lib/api-client';
 
 export interface PartnerPayoutSummaryResponse {
@@ -117,20 +118,28 @@ export interface PartnerPayoutFiltersResponse {
 }
 
 export const partnerPayoutsApi = {
-  getSummary: () =>
-    apiClient.get<PartnerPayoutSummaryResponse>('/partner/payouts/summary'),
+  getSummary: async (): Promise<PartnerPayoutSummaryResponse> => {
+    const res = await apiClient.get<ApiSuccessResponse<PartnerPayoutSummaryResponse>>(
+      '/partner/payouts/summary',
+    );
+    return res.data;
+  },
 
-  getFilters: () =>
-    apiClient.get<PartnerPayoutFiltersResponse>('/partner/payouts/filters'),
+  getFilters: async (): Promise<PartnerPayoutFiltersResponse> => {
+    const res = await apiClient.get<ApiSuccessResponse<PartnerPayoutFiltersResponse>>(
+      '/partner/payouts/filters',
+    );
+    return res.data;
+  },
 
-  list: (params: {
+  list: async (params: {
     search?: string;
     status?: string;
     date_from?: string;
     date_to?: string;
     page?: number;
     limit?: number;
-  }) => {
+  }): Promise<PartnerPayoutListResponse> => {
     const sp = new URLSearchParams();
     if (params.search) sp.set('search', params.search);
     if (params.status) sp.set('status', params.status);
@@ -139,22 +148,34 @@ export const partnerPayoutsApi = {
     if (params.page) sp.set('page', String(params.page));
     if (params.limit) sp.set('limit', String(params.limit));
     const qs = sp.toString();
-    return apiClient.get<PartnerPayoutListResponse>(`/partner/payouts${qs ? `?${qs}` : ''}`);
+    const res = await apiClient.get<ApiSuccessResponse<PartnerPayoutListResponse>>(
+      `/partner/payouts${qs ? `?${qs}` : ''}`,
+    );
+    return res.data;
   },
 
-  requestPayout: (notes?: string) =>
-    apiClient.post<{ id: number; payout_code: string; message: string }>('/partner/payouts', {
+  requestPayout: async (notes?: string) => {
+    const res = await apiClient.post<
+      ApiSuccessResponse<{ id: number; payout_code: string; message: string }>
+    >('/partner/payouts', {
       notes: notes?.trim() || undefined,
-    }),
+    });
+    return res.data;
+  },
 
-  getDetail: (id: number | string) =>
-    apiClient.get<PartnerPayoutDetailResponse>(`/partner/payouts/${id}`),
+  getDetail: async (id: number | string): Promise<PartnerPayoutDetailResponse> => {
+    const res = await apiClient.get<ApiSuccessResponse<PartnerPayoutDetailResponse>>(
+      `/partner/payouts/${id}`,
+    );
+    return res.data;
+  },
 
-  cancelPayout: (id: number | string, reason?: string) =>
-    apiClient.post<{ id: number; status: string; message: string; available_for_payout: number }>(
-      `/partner/payouts/${id}/cancel`,
-      { reason: reason?.trim() || undefined },
-    ),
+  cancelPayout: async (id: number | string, reason?: string) => {
+    const res = await apiClient.post<
+      ApiSuccessResponse<{ id: number; status: string; message: string; available_for_payout: number }>
+    >(`/partner/payouts/${id}/cancel`, { reason: reason?.trim() || undefined });
+    return res.data;
+  },
 
   downloadPdf: async (id: number | string, kind: 'receipt' | 'statement', payoutCode: string) => {
     const url = `${getApiBaseUrl()}/partner/payouts/${id}/${kind}`;

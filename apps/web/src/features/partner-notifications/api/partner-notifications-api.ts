@@ -1,3 +1,4 @@
+import type { ApiSuccessResponse } from '@real-estate/shared';
 import { apiClient } from '@/lib/api-client';
 
 export interface PartnerNotificationItem {
@@ -37,7 +38,7 @@ export interface PartnerNotificationFiltersResponse {
 }
 
 export const partnerNotificationsApi = {
-  list: (params: {
+  list: async (params: {
     search?: string;
     category?: string;
     read_status?: string;
@@ -45,7 +46,7 @@ export const partnerNotificationsApi = {
     date_to?: string;
     page?: number;
     limit?: number;
-  }) => {
+  }): Promise<PartnerNotificationsListResponse> => {
     const sp = new URLSearchParams();
     if (params.search) sp.set('search', params.search);
     if (params.category) sp.set('category', params.category);
@@ -55,37 +56,51 @@ export const partnerNotificationsApi = {
     if (params.page) sp.set('page', String(params.page));
     if (params.limit) sp.set('limit', String(params.limit));
     const qs = sp.toString();
-    return apiClient.get<PartnerNotificationsListResponse>(
+    const res = await apiClient.get<ApiSuccessResponse<PartnerNotificationsListResponse>>(
       `/partner/notifications${qs ? `?${qs}` : ''}`,
     );
+    return res.data;
   },
 
-  getRecent: () =>
-    apiClient.get<PartnerNotificationsRecentResponse>('/partner/notifications/recent'),
+  getRecent: async (): Promise<PartnerNotificationsRecentResponse> => {
+    const res = await apiClient.get<ApiSuccessResponse<PartnerNotificationsRecentResponse>>(
+      '/partner/notifications/recent',
+    );
+    return res.data;
+  },
 
-  getUnreadCount: () =>
-    apiClient.get<{ unread_count: number; badge_display: string }>(
-      '/partner/notifications/unread-count',
-    ),
+  getUnreadCount: async () => {
+    const res = await apiClient.get<
+      ApiSuccessResponse<{ unread_count: number; badge_display: string }>
+    >('/partner/notifications/unread-count');
+    return res.data;
+  },
 
-  getFilters: () =>
-    apiClient.get<PartnerNotificationFiltersResponse>('/partner/notifications/filters'),
+  getFilters: async (): Promise<PartnerNotificationFiltersResponse> => {
+    const res = await apiClient.get<ApiSuccessResponse<PartnerNotificationFiltersResponse>>(
+      '/partner/notifications/filters',
+    );
+    return res.data;
+  },
 
-  markRead: (id: number) =>
-    apiClient.patch<{ id: number; is_read: boolean; unread_count: number }>(
-      `/partner/notifications/${id}/read`,
-      {},
-    ),
+  markRead: async (id: number) => {
+    const res = await apiClient.patch<
+      ApiSuccessResponse<{ id: number; is_read: boolean; unread_count: number }>
+    >(`/partner/notifications/${id}/read`, {});
+    return res.data;
+  },
 
-  markUnread: (id: number) =>
-    apiClient.patch<{ id: number; is_read: boolean; unread_count: number }>(
-      `/partner/notifications/${id}/unread`,
-      {},
-    ),
+  markUnread: async (id: number) => {
+    const res = await apiClient.patch<
+      ApiSuccessResponse<{ id: number; is_read: boolean; unread_count: number }>
+    >(`/partner/notifications/${id}/unread`, {});
+    return res.data;
+  },
 
-  markAllRead: () =>
-    apiClient.post<{ marked_count: number; unread_count: number; message: string }>(
-      '/partner/notifications/mark-all-read',
-      {},
-    ),
+  markAllRead: async () => {
+    const res = await apiClient.post<
+      ApiSuccessResponse<{ marked_count: number; unread_count: number; message: string }>
+    >('/partner/notifications/mark-all-read', {});
+    return res.data;
+  },
 };

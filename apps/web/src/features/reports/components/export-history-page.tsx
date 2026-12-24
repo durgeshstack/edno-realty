@@ -4,6 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { ArrowLeft, FileSpreadsheet, FileText, Search } from 'lucide-react';
 import { DEFAULT_ROLE_REPORT_MATRIX, REPORT_CATALOG, type DropdownOption } from '@real-estate/shared';
+import { DateRangePicker } from '@/components/common/date-range-picker';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { DataTable, type DataTableColumn } from '@/components/data-table/data-table';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
@@ -228,13 +229,17 @@ export function ExportHistoryPage(): React.JSX.Element {
             onChange={(v) => setFormatFilter((v as string) ?? 'all')}
           />
         </div>
-        <div className="space-y-1">
-          <Label htmlFor="eh-from" className="text-xs">From</Label>
-          <Input id="eh-from" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="eh-to" className="text-xs">To</Label>
-          <Input id="eh-to" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+        <div className="space-y-1 sm:col-span-2">
+          <Label className="text-xs">Date Range</Label>
+          <DateRangePicker
+            id="eh-date-range"
+            from={dateFrom}
+            to={dateTo}
+            onChange={(range) => {
+              setDateFrom(range.from);
+              setDateTo(range.to);
+            }}
+          />
         </div>
       </Card>
 

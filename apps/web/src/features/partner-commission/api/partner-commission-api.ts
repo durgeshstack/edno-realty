@@ -1,3 +1,4 @@
+import type { ApiSuccessResponse } from '@real-estate/shared';
 import { apiClient } from '@/lib/api-client';
 
 export interface PartnerCommissionSummaryResponse {
@@ -224,13 +225,21 @@ function buildSearchParams(params: Record<string, string | number | undefined>):
 }
 
 export const partnerCommissionApi = {
-  getSummary: () =>
-    apiClient.get<PartnerCommissionSummaryResponse>('/partner/commission/summary'),
+  getSummary: async (): Promise<PartnerCommissionSummaryResponse> => {
+    const res = await apiClient.get<ApiSuccessResponse<PartnerCommissionSummaryResponse>>(
+      '/partner/commission/summary',
+    );
+    return res.data;
+  },
 
-  getFilters: () =>
-    apiClient.get<PartnerCommissionFiltersResponse>('/partner/commission/filters'),
+  getFilters: async (): Promise<PartnerCommissionFiltersResponse> => {
+    const res = await apiClient.get<ApiSuccessResponse<PartnerCommissionFiltersResponse>>(
+      '/partner/commission/filters',
+    );
+    return res.data;
+  },
 
-  listByBooking: (params: {
+  listByBooking: async (params: {
     search?: string;
     status?: string;
     project_id?: number;
@@ -238,17 +247,22 @@ export const partnerCommissionApi = {
     date_to?: string;
     page?: number;
     limit?: number;
-  }) => {
+  }): Promise<PartnerCommissionListResponse> => {
     const qs = buildSearchParams(params);
-    return apiClient.get<PartnerCommissionListResponse>(
+    const res = await apiClient.get<ApiSuccessResponse<PartnerCommissionListResponse>>(
       `/partner/commission/by-booking${qs ? `?${qs}` : ''}`,
     );
+    return res.data;
   },
 
-  getDetail: (id: number | string) =>
-    apiClient.get<PartnerCommissionDetailResponse>(`/partner/commission/by-booking/${id}`),
+  getDetail: async (id: number | string): Promise<PartnerCommissionDetailResponse> => {
+    const res = await apiClient.get<ApiSuccessResponse<PartnerCommissionDetailResponse>>(
+      `/partner/commission/by-booking/${id}`,
+    );
+    return res.data;
+  },
 
-  listLedger: (params: {
+  listLedger: async (params: {
     search?: string;
     entry_type?: string;
     booking_id?: number;
@@ -258,30 +272,36 @@ export const partnerCommissionApi = {
     date_to?: string;
     page?: number;
     limit?: number;
-  }) => {
+  }): Promise<PartnerCommissionLedgerResponse> => {
     const qs = buildSearchParams(params);
-    return apiClient.get<PartnerCommissionLedgerResponse>(
+    const res = await apiClient.get<ApiSuccessResponse<PartnerCommissionLedgerResponse>>(
       `/partner/commission/ledger${qs ? `?${qs}` : ''}`,
     );
+    return res.data;
   },
 
-  listTrueUps: (params: {
+  listTrueUps: async (params: {
     period_year?: number;
     period_quarter?: number;
     status?: string;
     page?: number;
     limit?: number;
-  }) => {
+  }): Promise<PartnerQuarterlyTrueUpsResponse> => {
     const qs = buildSearchParams(params);
-    return apiClient.get<PartnerQuarterlyTrueUpsResponse>(
+    const res = await apiClient.get<ApiSuccessResponse<PartnerQuarterlyTrueUpsResponse>>(
       `/partner/commission/true-ups${qs ? `?${qs}` : ''}`,
     );
+    return res.data;
   },
 
-  listCampaigns: (params: { campaign_id?: number; status?: string }) => {
+  listCampaigns: async (params: {
+    campaign_id?: number;
+    status?: string;
+  }): Promise<PartnerCampaignBonusesResponse> => {
     const qs = buildSearchParams(params);
-    return apiClient.get<PartnerCampaignBonusesResponse>(
+    const res = await apiClient.get<ApiSuccessResponse<PartnerCampaignBonusesResponse>>(
       `/partner/commission/campaigns${qs ? `?${qs}` : ''}`,
     );
+    return res.data;
   },
 };

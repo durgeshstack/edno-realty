@@ -4,6 +4,7 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { CheckCheck, Search } from 'lucide-react';
 import type { DropdownOption } from '@real-estate/shared';
+import { DateRangePicker } from '@/components/common/date-range-picker';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
@@ -78,7 +79,7 @@ export function PartnerNotificationsPage(): React.JSX.Element {
 
   const categoryOptions = React.useMemo<DropdownOption[]>(() => [
     { value: 'all', label: 'All Categories' },
-    ...(filtersData?.categories.map((c) => ({ value: c.value, label: c.label })) ?? []),
+    ...(filtersData?.categories?.map((c) => ({ value: c.value, label: c.label })) ?? []),
   ], [filtersData]);
 
   const readStatusOptions: DropdownOption[] = [
@@ -190,29 +191,17 @@ export function PartnerNotificationsPage(): React.JSX.Element {
               }}
             />
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="space-y-1.5">
-              <Label>From</Label>
-              <Input
-                type="date"
-                value={dateFrom}
-                onChange={(e) => {
-                  setDateFrom(e.target.value);
-                  setPage(1);
-                }}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>To</Label>
-              <Input
-                type="date"
-                value={dateTo}
-                onChange={(e) => {
-                  setDateTo(e.target.value);
-                  setPage(1);
-                }}
-              />
-            </div>
+          <div className="space-y-1.5">
+            <Label>Date Range</Label>
+            <DateRangePicker
+              from={dateFrom}
+              to={dateTo}
+              onChange={(range) => {
+                setDateFrom(range.from);
+                setDateTo(range.to);
+                setPage(1);
+              }}
+            />
           </div>
         </div>
       </Card>

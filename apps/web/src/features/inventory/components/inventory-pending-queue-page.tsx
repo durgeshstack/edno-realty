@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { DropdownOption, SortDirection } from '@real-estate/shared';
 import { SearchInput } from '@/components/common/search-input';
+import { DateRangePicker } from '@/components/common/date-range-picker';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { DataTable, type DataTableColumn } from '@/components/data-table/data-table';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
@@ -22,7 +23,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
 import { encodeRouteId } from '@/lib/url-id';
 import { useBuildersStore } from '@/features/builders/stores/builders-store';
 import { useCitiesStore } from '@/features/cities/stores/cities-store';
@@ -450,20 +450,14 @@ export function InventoryPendingQueuePage({
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="text-muted-foreground">Submitted:</span>
-            <Input
-              type="date"
-              aria-label="Date From"
-              value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)}
-              className="h-8 w-36 text-xs"
-            />
-            <span className="text-muted-foreground">to</span>
-            <Input
-              type="date"
-              aria-label="Date To"
-              value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)}
-              className="h-8 w-36 text-xs"
+            <DateRangePicker
+              from={dateFrom}
+              to={dateTo}
+              className="h-8 w-60"
+              onChange={(range) => {
+                setDateFrom(range.from);
+                setDateTo(range.to);
+              }}
             />
             {hasActiveFilters ? (
               <Button variant="ghost" size="sm" onClick={clearFilters}>

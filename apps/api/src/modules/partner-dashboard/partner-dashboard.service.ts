@@ -391,7 +391,7 @@ export async function getPartnerMappedCities(scope: PartnerScope, bypassCache: b
       .leftJoin('states as s', 's.id', 'c.state_id')
       .where('pcm.partner_id', scope.id)
       .where('pcm.status', 'active')
-      .where('c.is_active', true)
+      .where('c.status', 'active')
       .whereNull('c.deleted_at')
       .select('c.id', 'c.name', 's.code as state_code', 's.name as state_name')
       .orderBy('c.name', 'asc');
@@ -429,7 +429,13 @@ export async function getPartnerActivityFeed(scope: PartnerScope, bypassCache: b
           .leftJoin('projects as p', 'p.id', 'l.project_id')
           .where('l.source_partner_id', scope.id)
           .whereNull('l.deleted_at')
-          .select('l.id', 'l.lead_code', 'c.full_name as customer_name', 'p.name as project_name', 'l.created_at')
+          .select(
+            'l.id',
+            'l.lead_code',
+            db.raw("NULLIF(TRIM(COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '')), '') AS customer_name"),
+            'p.name as project_name',
+            'l.created_at',
+          )
           .orderBy('l.created_at', 'desc')
           .limit(3),
         db('leads as l')
@@ -438,7 +444,12 @@ export async function getPartnerActivityFeed(scope: PartnerScope, bypassCache: b
           .whereNull('l.deleted_at')
           .where('l.duplicate_status', 'none')
           .whereNot('l.status', 'new')
-          .select('l.id', 'l.lead_code', 'c.full_name as customer_name', 'l.updated_at')
+          .select(
+            'l.id',
+            'l.lead_code',
+            db.raw("NULLIF(TRIM(COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '')), '') AS customer_name"),
+            'l.updated_at',
+          )
           .orderBy('l.updated_at', 'desc')
           .limit(2),
         db('leads as l')
@@ -446,7 +457,12 @@ export async function getPartnerActivityFeed(scope: PartnerScope, bypassCache: b
           .where('l.source_partner_id', scope.id)
           .whereNull('l.deleted_at')
           .where('l.duplicate_status', 'rejected')
-          .select('l.id', 'l.lead_code', 'c.full_name as customer_name', 'l.updated_at')
+          .select(
+            'l.id',
+            'l.lead_code',
+            db.raw("NULLIF(TRIM(COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '')), '') AS customer_name"),
+            'l.updated_at',
+          )
           .orderBy('l.updated_at', 'desc')
           .limit(2),
         db('bookings as b')

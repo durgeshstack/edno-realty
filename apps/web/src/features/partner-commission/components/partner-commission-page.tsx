@@ -4,6 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { ArrowRight, Eye, Search } from 'lucide-react';
 import type { DropdownOption } from '@real-estate/shared';
+import { DateRangePicker } from '@/components/common/date-range-picker';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { DataTable, type DataTableColumn } from '@/components/data-table/data-table';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
@@ -151,8 +152,10 @@ export function PartnerCommissionPage(): React.JSX.Element {
         });
         setCampaignRows(res.data);
       }
-    } catch {
-      setErrorMsg('Unable to load commission records. Please retry.');
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Unable to load commission records. Please retry.',
+      );
     } finally {
       setLoading(false);
     }
@@ -187,22 +190,22 @@ export function PartnerCommissionPage(): React.JSX.Element {
 
   const projectOptions = React.useMemo<DropdownOption[]>(() => [
     { value: 'all', label: 'All Projects' },
-    ...(filtersData?.projects.map((p) => ({ value: String(p.id), label: p.name })) ?? []),
+    ...(filtersData?.projects?.map((p) => ({ value: String(p.id), label: p.name })) ?? []),
   ], [filtersData]);
 
   const statusOptions = React.useMemo<DropdownOption[]>(() => [
     { value: 'all', label: 'All Statuses' },
-    ...(filtersData?.statuses.map((s) => ({ value: s.value, label: s.label })) ?? []),
+    ...(filtersData?.statuses?.map((s) => ({ value: s.value, label: s.label })) ?? []),
   ], [filtersData]);
 
   const entryTypeOptions = React.useMemo<DropdownOption[]>(() => [
     { value: 'all', label: 'All Entry Types' },
-    ...(filtersData?.entry_types.map((e) => ({ value: e.value, label: e.label })) ?? []),
+    ...(filtersData?.entry_types?.map((e) => ({ value: e.value, label: e.label })) ?? []),
   ], [filtersData]);
 
   const yearOptions = React.useMemo<DropdownOption[]>(() => [
     { value: 'all', label: 'All Years' },
-    ...(filtersData?.period_years.map((y) => ({ value: String(y), label: String(y) })) ?? []),
+    ...(filtersData?.period_years?.map((y) => ({ value: String(y), label: String(y) })) ?? []),
   ], [filtersData]);
 
   const quarterOptions: DropdownOption[] = [
@@ -215,12 +218,12 @@ export function PartnerCommissionPage(): React.JSX.Element {
 
   const bookingOptions = React.useMemo<DropdownOption[]>(() => [
     { value: 'all', label: 'All Bookings' },
-    ...(filtersData?.bookings.map((b) => ({ value: String(b.id), label: b.booking_code })) ?? []),
+    ...(filtersData?.bookings?.map((b) => ({ value: String(b.id), label: b.booking_code })) ?? []),
   ], [filtersData]);
 
   const campaignOptions = React.useMemo<DropdownOption[]>(() => [
     { value: 'all', label: 'All Campaigns' },
-    ...(filtersData?.campaigns.map((c) => ({ value: String(c.id), label: c.name })) ?? []),
+    ...(filtersData?.campaigns?.map((c) => ({ value: String(c.id), label: c.name })) ?? []),
   ], [filtersData]);
 
   const byBookingColumns: DataTableColumn<PartnerCommissionByBookingItem>[] = [
@@ -618,29 +621,17 @@ export function PartnerCommissionPage(): React.JSX.Element {
                   }}
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1.5">
-                  <Label>From</Label>
-                  <Input
-                    type="date"
-                    value={dateFrom}
-                    onChange={(e) => {
-                      setDateFrom(e.target.value);
-                      setByBookingPage(1);
-                    }}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>To</Label>
-                  <Input
-                    type="date"
-                    value={dateTo}
-                    onChange={(e) => {
-                      setDateTo(e.target.value);
-                      setByBookingPage(1);
-                    }}
-                  />
-                </div>
+              <div className="space-y-1.5">
+                <Label>Date Range</Label>
+                <DateRangePicker
+                  from={dateFrom}
+                  to={dateTo}
+                  onChange={(range) => {
+                    setDateFrom(range.from);
+                    setDateTo(range.to);
+                    setByBookingPage(1);
+                  }}
+                />
               </div>
             </div>
           </Card>

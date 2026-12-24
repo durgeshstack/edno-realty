@@ -1,3 +1,4 @@
+import type { ApiSuccessResponse } from '@real-estate/shared';
 import { apiClient } from '@/lib/api-client';
 
 export interface PartnerSecurityOverviewResponse {
@@ -67,65 +68,88 @@ export interface PartnerLoginHistoryResponse {
 }
 
 export const partnerSecurityApi = {
-  getOverview: () =>
-    apiClient.get<PartnerSecurityOverviewResponse>('/partner/security/overview'),
+  getOverview: async (): Promise<PartnerSecurityOverviewResponse> => {
+    const res = await apiClient.get<ApiSuccessResponse<PartnerSecurityOverviewResponse>>(
+      '/partner/security/overview',
+    );
+    return res.data;
+  },
 
-  changePassword: (payload: {
+  changePassword: async (payload: {
     current_password: string;
     new_password: string;
     confirm_password: string;
-  }) =>
-    apiClient.post<{ message: string; sessions_revoked: number }>(
-      '/partner/security/change-password',
-      payload,
-    ),
+  }) => {
+    const res = await apiClient.post<
+      ApiSuccessResponse<{ message: string; sessions_revoked: number }>
+    >('/partner/security/change-password', payload);
+    return res.data;
+  },
 
-  setup2FA: () =>
-    apiClient.post<{
-      twofa_secret: string;
-      qr_code_url: string;
-      manual_entry_key: string;
-      instructions: string;
-    }>('/partner/security/2fa/setup', {}),
+  setup2FA: async () => {
+    const res = await apiClient.post<
+      ApiSuccessResponse<{
+        twofa_secret: string;
+        qr_code_url: string;
+        manual_entry_key: string;
+        instructions: string;
+      }>
+    >('/partner/security/2fa/setup', {});
+    return res.data;
+  },
 
-  confirm2FA: (code: string) =>
-    apiClient.post<{ status: string; backup_codes: string[]; message: string }>(
-      '/partner/security/2fa/confirm',
-      { code },
-    ),
+  confirm2FA: async (code: string) => {
+    const res = await apiClient.post<
+      ApiSuccessResponse<{ status: string; backup_codes: string[]; message: string }>
+    >('/partner/security/2fa/confirm', { code });
+    return res.data;
+  },
 
-  disable2FA: (password: string, code: string) =>
-    apiClient.post<{ status: string; message: string }>('/partner/security/2fa/disable', {
-      password,
-      code,
-    }),
+  disable2FA: async (password: string, code: string) => {
+    const res = await apiClient.post<ApiSuccessResponse<{ status: string; message: string }>>(
+      '/partner/security/2fa/disable',
+      { password, code },
+    );
+    return res.data;
+  },
 
-  regenerateBackupCodes: (password: string) =>
-    apiClient.post<{ backup_codes: string[]; message: string }>(
-      '/partner/security/2fa/regenerate-backup-codes',
-      { password },
-    ),
+  regenerateBackupCodes: async (password: string) => {
+    const res = await apiClient.post<
+      ApiSuccessResponse<{ backup_codes: string[]; message: string }>
+    >('/partner/security/2fa/regenerate-backup-codes', { password });
+    return res.data;
+  },
 
-  listSessions: () =>
-    apiClient.get<PartnerSessionsResponse>('/partner/security/sessions'),
+  listSessions: async (): Promise<PartnerSessionsResponse> => {
+    const res = await apiClient.get<ApiSuccessResponse<PartnerSessionsResponse>>(
+      '/partner/security/sessions',
+    );
+    return res.data;
+  },
 
-  logoutSession: (id: number) =>
-    apiClient.post<{ message: string }>(`/partner/security/sessions/${id}/logout`, {}),
-
-  logoutAllOtherSessions: () =>
-    apiClient.post<{ sessions_revoked: number; message: string }>(
-      '/partner/security/sessions/logout-all',
+  logoutSession: async (id: number) => {
+    const res = await apiClient.post<ApiSuccessResponse<{ message: string }>>(
+      `/partner/security/sessions/${id}/logout`,
       {},
-    ),
+    );
+    return res.data;
+  },
 
-  listLoginHistory: (params: {
+  logoutAllOtherSessions: async () => {
+    const res = await apiClient.post<
+      ApiSuccessResponse<{ sessions_revoked: number; message: string }>
+    >('/partner/security/sessions/logout-all', {});
+    return res.data;
+  },
+
+  listLoginHistory: async (params: {
     status?: string;
     ip_address?: string;
     date_from?: string;
     date_to?: string;
     page?: number;
     limit?: number;
-  }) => {
+  }): Promise<PartnerLoginHistoryResponse> => {
     const sp = new URLSearchParams();
     if (params.status) sp.set('status', params.status);
     if (params.ip_address) sp.set('ip_address', params.ip_address);
@@ -134,8 +158,9 @@ export const partnerSecurityApi = {
     if (params.page) sp.set('page', String(params.page));
     if (params.limit) sp.set('limit', String(params.limit));
     const qs = sp.toString();
-    return apiClient.get<PartnerLoginHistoryResponse>(
+    const res = await apiClient.get<ApiSuccessResponse<PartnerLoginHistoryResponse>>(
       `/partner/security/login-history${qs ? `?${qs}` : ''}`,
     );
+    return res.data;
   },
 };

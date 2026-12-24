@@ -11,6 +11,7 @@ import {
   Search,
 } from 'lucide-react';
 import type { DropdownOption } from '@real-estate/shared';
+import { DateRangePicker } from '@/components/common/date-range-picker';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { DataTable, type DataTableColumn } from '@/components/data-table/data-table';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
@@ -142,8 +143,11 @@ export function PartnerLeadsPage(): React.JSX.Element {
     void loadList();
   }, [loadList]);
 
-  React.useEffect(() => {
-    void partnerLeadsApi
+  const [filtersLoading, setFiltersLoading] = React.useState(true);
+
+  const loadFilters = React.useCallback(() => {
+    setFiltersLoading(true);
+    return partnerLeadsApi
       .getFilters()
       .then((res) => {
         setFiltersData(res);
@@ -159,11 +163,22 @@ export function PartnerLeadsPage(): React.JSX.Element {
           }
         }
         if (res.mapped_cities[0]) {
-          setCityId(String(res.mapped_cities[0].id));
+          setCityId((prev) => prev || String(res.mapped_cities[0]!.id));
         }
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => setFiltersLoading(false));
   }, [prefillProjectId, openSubmitOnLoad]);
+
+  React.useEffect(() => {
+    void loadFilters();
+  }, [loadFilters]);
+
+  React.useEffect(() => {
+    if (submitOpen && !filtersData) {
+      void loadFilters();
+    }
+  }, [submitOpen, filtersData, loadFilters]);
 
   const cityOptions = React.useMemo<DropdownOption<string>[]>(
     () =>
@@ -420,26 +435,15 @@ export function PartnerLeadsPage(): React.JSX.Element {
             }}
           />
         </div>
-        <div className="space-y-1">
-          <Label htmlFor="pl-from" className="text-xs">From</Label>
-          <Input
-            id="pl-from"
-            type="date"
-            value={dateFrom}
-            onChange={(e) => {
-              setDateFrom(e.target.value);
-              setPage(1);
-            }}
-          />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="pl-to" className="text-xs">To</Label>
-          <Input
-            id="pl-to"
-            type="date"
-            value={dateTo}
-            onChange={(e) => {
-              setDateTo(e.target.value);
+        <div className="space-y-1 sm:col-span-2">
+          <Label className="text-xs">Date Range</Label>
+          <DateRangePicker
+            id="pl-date-range"
+            from={dateFrom}
+            to={dateTo}
+            onChange={(range) => {
+              setDateFrom(range.from);
+              setDateTo(range.to);
               setPage(1);
             }}
           />
@@ -466,7 +470,11 @@ export function PartnerLeadsPage(): React.JSX.Element {
             </DialogDescription>
           </DialogHeader>
 
-          {cityOptions.length === 0 ? (
+          {filtersLoading && !filtersData ? (
+            <div className="rounded-lg border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
+              Loading mapped cities...
+            </div>
+          ) : cityOptions.length === 0 ? (
             <div className="rounded-lg border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
               No cities mapped yet. Contact Super Admin to map cities to your partner account.
             </div>

@@ -1,3 +1,4 @@
+import type { ApiSuccessResponse } from '@real-estate/shared';
 import { apiClient, getApiBaseUrl } from '@/lib/api-client';
 
 export interface PartnerProfileResponse {
@@ -63,53 +64,79 @@ export interface PartnerProfileResponse {
 }
 
 export const partnerProfileApi = {
-  getProfile: () => apiClient.get<PartnerProfileResponse>('/partner/profile'),
+  getProfile: async (): Promise<PartnerProfileResponse> => {
+    const res = await apiClient.get<ApiSuccessResponse<PartnerProfileResponse>>('/partner/profile');
+    return res.data;
+  },
 
-  updateBasic: (name: string) =>
-    apiClient.patch<{ name: string; message: string }>('/partner/profile/basic', { name }),
+  updateBasic: async (name: string) => {
+    const res = await apiClient.patch<ApiSuccessResponse<{ name: string; message: string }>>(
+      '/partner/profile/basic',
+      { name },
+    );
+    return res.data;
+  },
 
-  sendEmailOtp: (new_email: string) =>
-    apiClient.post<{ message: string; expires_in_seconds: number }>(
-      '/partner/profile/email/send-otp',
-      { new_email },
-    ),
+  sendEmailOtp: async (new_email: string) => {
+    const res = await apiClient.post<
+      ApiSuccessResponse<{ message: string; expires_in_seconds: number }>
+    >('/partner/profile/email/send-otp', { new_email });
+    return res.data;
+  },
 
-  verifyEmailOtp: (new_email: string, otp: string) =>
-    apiClient.post<{ email: string; email_verified: boolean; message: string }>(
-      '/partner/profile/email/verify-otp',
-      { new_email, otp },
-    ),
+  verifyEmailOtp: async (new_email: string, otp: string) => {
+    const res = await apiClient.post<
+      ApiSuccessResponse<{ email: string; email_verified: boolean; message: string }>
+    >('/partner/profile/email/verify-otp', { new_email, otp });
+    return res.data;
+  },
 
-  sendMobileOtp: (new_mobile: string) =>
-    apiClient.post<{ message: string; expires_in_seconds: number }>(
-      '/partner/profile/mobile/send-otp',
-      { new_mobile },
-    ),
+  sendMobileOtp: async (new_mobile: string) => {
+    const res = await apiClient.post<
+      ApiSuccessResponse<{ message: string; expires_in_seconds: number }>
+    >('/partner/profile/mobile/send-otp', { new_mobile });
+    return res.data;
+  },
 
-  verifyMobileOtp: (new_mobile: string, otp: string) =>
-    apiClient.post<{ mobile: string; mobile_verified: boolean; message: string }>(
-      '/partner/profile/mobile/verify-otp',
-      { new_mobile, otp },
-    ),
+  verifyMobileOtp: async (new_mobile: string, otp: string) => {
+    const res = await apiClient.post<
+      ApiSuccessResponse<{ mobile: string; mobile_verified: boolean; message: string }>
+    >('/partner/profile/mobile/verify-otp', { new_mobile, otp });
+    return res.data;
+  },
 
-  updateBusiness: (payload: {
+  updateBusiness: async (payload: {
     business_name?: string;
     gstin?: string;
     business_address?: string;
     rera_agent_number?: string;
-  }) => apiClient.patch<{ message: string }>('/partner/profile/business', payload),
+  }) => {
+    const res = await apiClient.patch<ApiSuccessResponse<{ message: string }>>(
+      '/partner/profile/business',
+      payload,
+    );
+    return res.data;
+  },
 
-  updateBank: (payload: {
+  updateBank: async (payload: {
     bank_name: string;
     account_holder: string;
     account_number: string;
     ifsc: string;
-  }) => apiClient.patch<{ message: string; warning?: string }>('/partner/profile/bank', payload),
+  }) => {
+    const res = await apiClient.patch<ApiSuccessResponse<{ message: string; warning?: string }>>(
+      '/partner/profile/bank',
+      payload,
+    );
+    return res.data;
+  },
 
-  downloadKyc: (docType: string) =>
-    apiClient.get<{ signed_url: string; file_name: string }>(
-      `/partner/profile/kyc/${docType}/download`,
-    ),
+  downloadKyc: async (docType: string) => {
+    const res = await apiClient.get<
+      ApiSuccessResponse<{ signed_url: string; file_name: string }>
+    >(`/partner/profile/kyc/${docType}/download`);
+    return res.data;
+  },
 
   reuploadKyc: async (docType: string, file: File) => {
     const form = new FormData();
@@ -125,14 +152,17 @@ export const partnerProfileApi = {
     return res.json();
   },
 
-  checkReferralCode: (code: string) =>
-    apiClient.get<{ code: string; available: boolean; message: string }>(
-      `/partner/profile/referral-code/check?code=${encodeURIComponent(code)}`,
-    ),
+  checkReferralCode: async (code: string) => {
+    const res = await apiClient.get<
+      ApiSuccessResponse<{ code: string; available: boolean; message: string }>
+    >(`/partner/profile/referral-code/check?code=${encodeURIComponent(code)}`);
+    return res.data;
+  },
 
-  updateReferralCode: (new_referral_code: string) =>
-    apiClient.patch<{ referral_code: string; message: string }>(
-      '/partner/profile/referral-code',
-      { new_referral_code },
-    ),
+  updateReferralCode: async (new_referral_code: string) => {
+    const res = await apiClient.patch<
+      ApiSuccessResponse<{ referral_code: string; message: string }>
+    >('/partner/profile/referral-code', { new_referral_code });
+    return res.data;
+  },
 };

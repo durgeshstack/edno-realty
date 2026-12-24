@@ -130,7 +130,7 @@ export class AuthController {
     if (!request.authUser) {
       throw new UnauthorizedError();
     }
-    const user = await this.service.me(request.authUser.sub);
+    const user = await this.service.me(request.authUser.sub, request.authUser.role);
     return sendSuccess(reply, { user }, 'Current user retrieved');
   };
 

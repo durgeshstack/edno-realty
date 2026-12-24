@@ -20,11 +20,11 @@ import {
   UserPlus,
 } from 'lucide-react';
 import type { DropdownOption } from '@real-estate/shared';
+import { DateRangePicker } from '@/components/common/date-range-picker';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { encodeRouteId } from '@/lib/url-id';
 import { cn } from '@/lib/utils';
 import {
@@ -334,25 +334,14 @@ export function PartnerDashboardPage(): React.JSX.Element {
               />
             </div>
             {preset === 'custom' ? (
-              <div className="flex items-center gap-1.5">
-                <Input
-                  type="date"
-                  value={from}
-                  aria-label="From date"
-                  className="h-9 w-36"
-                  onChange={(e) => setFrom(e.target.value)}
-                />
-                <Input
-                  type="date"
-                  value={to}
-                  aria-label="To date"
-                  className="h-9 w-36"
-                  onChange={(e) => setTo(e.target.value)}
-                />
-                <Button size="sm" onClick={() => applyRange(from, to, 'custom')}>
-                  Apply
-                </Button>
-              </div>
+              <DateRangePicker
+                from={from}
+                to={to}
+                clearable={false}
+                showPresets={false}
+                className="h-9 w-64"
+                onChange={(range) => applyRange(range.from, range.to, 'custom')}
+              />
             ) : null}
             <Button
               variant="outline"
