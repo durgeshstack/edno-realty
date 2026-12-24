@@ -1,6 +1,5 @@
-import * as React from 'react';
-import { PartnerCommissionPortalPage } from '@/features/finance/components/partner-commission-portal-page';
+import { PartnerCommissionPage } from '@/features/partner-commission/components/partner-commission-page';
 
-export default function PartnerCommissionsRoute(): React.JSX.Element {
-  return <PartnerCommissionPortalPage partnerId={10} />;
+export default function PartnerCommissionsRoutePage(): React.JSX.Element {
+  return <PartnerCommissionPage />;
 }

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { db, withTransaction } from '../../core/database/index.js';
 import { emailService, emailTemplates } from '../../core/email/index.js';
+import { notificationService } from '../../core/notifications/index.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../core/errors/index.js';
 import { logger } from '../../core/logger/index.js';
 import { cacheInvalidatePattern } from '../../core/redis/index.js';
@@ -504,6 +505,13 @@ export async function projectsRoutes(app: FastifyInstance): Promise<void> {
     const payload = await listProjectsPayload(cityId);
     const approvedProject = payload.projects.find((p) => p.id === id);
     if (approvedProject?.builder.id) {
+      notificationService.dispatchProjectReviewedAsync({
+        projectId: id,
+        projectCode: approvedProject.project_code,
+        projectName: approvedProject.name,
+        builderId: approvedProject.builder.id,
+        decision: 'approved',
+      });
       const b = await db('builders').where({ id: approvedProject.builder.id }).select('name', 'login_email', 'contact_email').first();
       const to = b?.login_email || b?.contact_email;
       if (to) {
@@ -568,6 +576,16 @@ export async function projectsRoutes(app: FastifyInstance): Promise<void> {
     await invalidateDashboard();
     const payload = await listProjectsPayload(cityId);
     const rejectedProject = payload.projects.find((p) => p.id === id);
+    if (rejectedProject?.builder.id) {
+      notificationService.dispatchProjectReviewedAsync({
+        projectId: id,
+        projectCode: rejectedProject.project_code,
+        projectName: rejectedProject.name,
+        builderId: rejectedProject.builder.id,
+        decision: 'rejected',
+        reason,
+      });
+    }
     if (rejectedProject?.builder.id) {
       const b = await db('builders').where({ id: rejectedProject.builder.id }).select('name', 'login_email', 'contact_email').first();
       const to = b?.login_email || b?.contact_email;

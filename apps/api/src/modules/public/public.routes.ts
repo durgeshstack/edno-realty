@@ -1,9 +1,10 @@
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { env } from '../../config/env.js';
 import { db, withTransaction } from '../../core/database/index.js';
 import { emailService, emailTemplates, getAppBaseUrl } from '../../core/email/index.js';
-import { BadRequestError, ConflictError, ValidationError } from '../../core/errors/index.js';
+import { BadRequestError, ConflictError, ForbiddenError, ValidationError } from '../../core/errors/index.js';
 import { logger } from '../../core/logger/index.js';
 import {
   cacheDelete,
@@ -12,6 +13,7 @@ import {
   cacheSet,
 } from '../../core/redis/index.js';
 import { hashPassword } from '../../core/security/index.js';
+import { storageService } from '../../core/storage/index.js';
 import { sendCreated, sendSuccess } from '../../utils/response.js';
 import { parseOrThrow } from '../../utils/validate.js';
 
@@ -78,7 +80,52 @@ async function invalidateDashboard(): Promise<void> {
   }
 }
 
+export function signMediaFileUrl(fileId: string, ttlSeconds = 3600): string {
+  const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+  const sig = crypto
+    .createHmac('sha256', env.JWT_ACCESS_SECRET)
+    .update(`${fileId}:${exp}`)
+    .digest('hex');
+  return `/api/v1/public/media/${fileId}?exp=${exp}&sig=${sig}`;
+}
+
 export async function publicRoutes(app: FastifyInstance): Promise<void> {
+  app.get('/media/:fileId', async (request, reply) => {
+    const { fileId } = parseOrThrow(
+      z.object({ fileId: z.string().uuid() }),
+      request.params,
+    );
+    const { exp, sig } = parseOrThrow(
+      z.object({
+        exp: z.coerce.number().int().positive(),
+        sig: z.string().min(16),
+      }),
+      request.query,
+    );
+
+    if (Math.floor(Date.now() / 1000) > exp) {
+      throw new ForbiddenError('Media link has expired.');
+    }
+
+    const expected = crypto
+      .createHmac('sha256', env.JWT_ACCESS_SECRET)
+      .update(`${fileId}:${exp}`)
+      .digest('hex');
+
+    const sigBuf = Buffer.from(sig);
+    const expBuf = Buffer.from(expected);
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      throw new ForbiddenError('Invalid media signature.');
+    }
+
+    const file = await storageService.downloadFile(fileId);
+    return reply
+      .header('Content-Type', file.mimeType)
+      .header('Content-Disposition', `inline; filename="${file.originalName}"`)
+      .header('Cross-Origin-Resource-Policy', 'cross-origin')
+      .header('Cache-Control', 'private, max-age=300')
+      .send(file.buffer);
+  });
   app.get('/cities', async (_req: FastifyRequest, reply: FastifyReply) => {
     const [cityRows, buildersCount, projectsCount, partnersCount] = await Promise.all([
       db('cities as c')

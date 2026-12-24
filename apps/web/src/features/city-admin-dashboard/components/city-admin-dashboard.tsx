@@ -25,6 +25,7 @@ import {
   Users,
 } from 'lucide-react';
 import { DASHBOARD_DATE_RANGE_OPTIONS, type DashboardDateRangePreset } from '@real-estate/shared';
+import { DateRangePicker } from '@/components/common/date-range-picker';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
@@ -247,31 +248,18 @@ export function CityAdminDashboard() {
             </div>
 
             {preset === 'custom' ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  type="date"
-                  aria-label="Start date"
-                  value={customFrom}
-                  onChange={(e) => setCustomFrom(e.target.value)}
-                  className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground"
-                />
-                <span className="text-xs text-muted-foreground">to</span>
-                <input
-                  type="date"
-                  aria-label="End date"
-                  value={customTo}
-                  onChange={(e) => setCustomTo(e.target.value)}
-                  className="h-9 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground"
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => applyCustomDates(customFrom, customTo)}
-                >
-                  Apply
-                </Button>
-              </div>
+              <DateRangePicker
+                from={customFrom}
+                to={customTo}
+                clearable={false}
+                showPresets={false}
+                className="h-9 w-64"
+                onChange={(range) => {
+                  setCustomFrom(range.from);
+                  setCustomTo(range.to);
+                  applyCustomDates(range.from, range.to);
+                }}
+              />
             ) : (
               <span className="text-xs text-muted-foreground">
                 {from} to {to}

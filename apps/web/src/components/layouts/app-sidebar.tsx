@@ -3,22 +3,15 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bell, ChevronDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { ChevronDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { NavItem, SidebarConfig } from '@/config/navigation';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSidebarStore } from '@/stores/sidebar-store';
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { ThemeSwitcher } from '@/components/common/theme-switcher';
 import { EdnoLogo } from '@/components/common/edno-logo';
+import { NotificationBell } from '@/components/notifications/notification-bell';
 import { Breadcrumb } from './breadcrumb';
 
 function SidebarNavGroup({
@@ -287,28 +280,7 @@ export function RoleDashboardShell({
             <Breadcrumb />
           </div>
           <div className="flex items-center gap-1.5">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button type="button" variant="ghost" size="icon" aria-label="Notifications">
-                  <Bell className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-72">
-                <DropdownMenuLabel className="text-xs font-semibold">
-                  Notifications
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <div className="px-2 py-4 text-center text-xs text-muted-foreground">
-                  You&apos;re all caught up — no unread notifications.
-                </div>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
-                  <Link href="/admin/settings/notifications" className="cursor-pointer text-xs">
-                    Notification settings
-                  </Link>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <NotificationBell />
 
             <ThemeSwitcher />
 

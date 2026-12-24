@@ -74,6 +74,11 @@ const envSchema = z.object({
   // Rate limiting
   RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(100),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(60000),
+
+  // Ola Maps (Backend Only)
+  OLA_MAP_CLIENT_SECRET: z.string().optional().default(''),
+  OLA_MAP_CLIENT_ID: z.string().optional().default(''),
+  OLA_MAP_API_KEY: z.string().optional().default(''),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

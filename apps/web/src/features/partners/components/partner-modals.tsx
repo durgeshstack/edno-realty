@@ -142,14 +142,14 @@ export function DirectCreatePartnerModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-        <DialogHeader>
+        <DialogHeader className="shrink-0">
           <DialogTitle>Direct Add Partner</DialogTitle>
           <DialogDescription>
             Bypass the approval queue for a trusted partner. A password setup email will be sent automatically.
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSave} className="space-y-4">
+        <form onSubmit={handleSave} className="min-w-0 space-y-4">
           {error ? (
             <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />

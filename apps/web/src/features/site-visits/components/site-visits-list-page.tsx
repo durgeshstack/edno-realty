@@ -22,6 +22,7 @@ import {
   type SiteVisitListResponse,
   type SiteVisitStatsResponse,
 } from '@real-estate/shared';
+import { DateRangePicker } from '@/components/common/date-range-picker';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
@@ -292,23 +293,15 @@ export function SiteVisitsListPage({ initialDate }: { initialDate?: string }) {
                 }}
                 placeholder="Executive"
               />
-              <Input
-                type="date"
-                value={dateFrom}
-                onChange={(e) => {
-                  setDateFrom(e.target.value);
+              <DateRangePicker
+                from={dateFrom}
+                to={dateTo}
+                className="sm:col-span-2"
+                onChange={(range) => {
+                  setDateFrom(range.from);
+                  setDateTo(range.to);
                   setPage(1);
                 }}
-                aria-label="Date from"
-              />
-              <Input
-                type="date"
-                value={dateTo}
-                onChange={(e) => {
-                  setDateTo(e.target.value);
-                  setPage(1);
-                }}
-                aria-label="Date to"
               />
             </div>
 
