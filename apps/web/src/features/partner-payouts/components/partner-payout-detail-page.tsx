@@ -257,7 +257,7 @@ export function PartnerPayoutDetailPage({ rawId }: { rawId: string }): React.JSX
 
       {cancelModalOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <Card className="w-full max-w-md space-y-4 p-6">
+          <Card className="max-h-[90vh] w-full max-w-md space-y-4 overflow-y-auto p-6">
             <h3 className="text-base font-semibold text-foreground">Cancel Payout Request</h3>
             <p className="text-xs text-muted-foreground">
               Cancelling <strong>{detail.payout_code}</strong> ({formatInr(detail.net_amount)}) will

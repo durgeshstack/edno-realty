@@ -846,7 +846,7 @@ export function PartnerCommissionPage(): React.JSX.Element {
 
           {selectedTrueUp ? (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-              <Card className="w-full max-w-lg space-y-4 p-6">
+              <Card className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto p-6">
                 <div className="flex items-center justify-between">
                   <h3 className="text-base font-semibold text-foreground">
                     True-Up Breakdown · Q{selectedTrueUp.period.quarter} {selectedTrueUp.period.year}

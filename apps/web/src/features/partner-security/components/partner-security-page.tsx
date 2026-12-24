@@ -444,7 +444,7 @@ export function PartnerSecurityPage(): React.JSX.Element {
       {/* Modals */}
       {modal ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <Card className="w-full max-w-md space-y-4 p-6">
+          <Card className="max-h-[90vh] w-full max-w-md space-y-4 overflow-y-auto p-6">
             {modalError ? (
               <div className="rounded-md border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive">
                 {modalError}
