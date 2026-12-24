@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { ThemeSwitcher } from '@/components/common/theme-switcher';
 import { EdnoLogo } from '@/components/common/edno-logo';
+import { PartnerNotificationBell } from '@/features/partner-notifications/components/partner-notification-bell';
 import { Breadcrumb } from './breadcrumb';
 
 export function Sidebar() {
@@ -114,6 +115,7 @@ export function Sidebar() {
 
 export function Header() {
   const router = useRouter();
+  const user = useAuthStore((s) => s.user);
   const clearSession = useAuthStore((s) => s.clearSession);
   const setMobileOpen = useSidebarStore((s) => s.setMobileOpen);
 
@@ -139,26 +141,30 @@ export function Header() {
         <Breadcrumb />
       </div>
       <div className="flex items-center gap-1.5">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" variant="ghost" size="icon" aria-label="Notifications">
-              <Bell className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-72">
-            <DropdownMenuLabel className="text-xs font-semibold">Notifications</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <div className="px-2 py-4 text-center text-xs text-muted-foreground">
-              You&apos;re all caught up — no unread notifications.
-            </div>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-              <Link href="/admin/settings/notifications" className="cursor-pointer text-xs">
-                Notification settings
-              </Link>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {user?.role === 'partner' ? (
+          <PartnerNotificationBell />
+        ) : (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="ghost" size="icon" aria-label="Notifications">
+                <Bell className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-72">
+              <DropdownMenuLabel className="text-xs font-semibold">Notifications</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <div className="px-2 py-4 text-center text-xs text-muted-foreground">
+                You&apos;re all caught up — no unread notifications.
+              </div>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <Link href="/admin/settings/notifications" className="cursor-pointer text-xs">
+                  Notification settings
+                </Link>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
 
         <ThemeSwitcher />
 

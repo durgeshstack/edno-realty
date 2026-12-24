@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edno Realty — Partner Portal Dashboard</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Yrsa:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-champagne-tint selection:text-on-champagne-tint">
+  <div class="min-h-screen flex bg-surface">
+
+    <!-- Left Collapsible Sidebar -->
+    <aside
+      id="partner-sidebar"
+      aria-label="Partner Portal Navigation"
+      class="min-h-screen w-56 shrink-0 bg-primary text-on-primary border-r border-on-primary/10 flex flex-col justify-between transition-[width] duration-state-change ease-state-change"
+    >
+      <div class="flex flex-col">
+        <!-- Brand Lockup & Collapse Toggle -->
+        <div class="h-16 px-gutter-md flex items-center justify-between border-b border-on-primary/10">
+          <a href="../jaipur-discovery-portal/JaipurDiscoveryPortal.html" class="flex items-center gap-2.5 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-champagne-gold rounded-sm" aria-label="Edno Realty Partner Portal">
+            <svg class="w-7 h-7 text-on-primary shrink-0" viewBox="0 0 320 320" fill="none" aria-hidden="true">
+              <path fill="currentColor" d="M12 0H308L224 84H96Z M12 320H308L224 236H96Z M0 12V308L84 224V96Z M320 12V308L236 224V96Z"/>
+              <rect x="108" y="108" width="104" height="104" fill="#B8925A"/>
+            </svg>
+            <div class="sidebar-label flex items-center gap-2 whitespace-nowrap">
+              <span class="font-body font-black text-[17px] leading-none tracking-widest text-on-primary uppercase">EDNO</span>
+              <span class="font-body text-label-sm text-champagne-gold uppercase tracking-wider" data-design-text-token="label-sm">Partner</span>
+            </div>
+          </a>
+          <button
+            id="sidebar-toggle-btn"
+            type="button"
+            aria-label="Collapse sidebar"
+            aria-expanded="true"
+            class="inline-flex items-center justify-center w-8 h-8 rounded text-on-primary/70 hover:text-on-primary hover:bg-on-primary/10 transition-colors duration-state-change shrink-0"
+          >
+            <span id="sidebar-toggle-icon" class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_right</span>
+          </button>
+        </div>
+
+        <!-- Requested Partner Sidebar Tabs -->
+        <nav aria-label="Partner Workspace Sections" class="p-gutter-sm flex flex-col gap-1">
+          <button type="button" data-nav-item="Overview" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded bg-on-primary/10 text-on-primary border border-champagne-gold/40 text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] text-champagne-gold shrink-0" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">dashboard</span>
+            <span class="sidebar-label font-body text-label-lg whitespace-nowrap" data-design-text-token="label-lg">Overview</span>
+          </button>
+
+          <a href="#submit-lead-section" data-nav-item="Submit Lead" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded text-on-primary/75 hover:text-on-primary hover:bg-on-primary/5 text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">person_add</span>
+            <span class="sidebar-label font-body text-label-lg whitespace-nowrap" data-design-text-token="label-lg">Submit Lead</span>
+          </a>
+
+          <a href="#my-leads-section" data-nav-item="My Leads" class="nav-btn w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded text-on-primary/75 hover:text-on-primary hover:bg-on-primary/5 text-left transition-colors duration-state-change">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">group</span>
+              <span class="sidebar-label font-body text-label-lg whitespace-nowrap" data-design-text-token="label-lg">My Leads</span>
+            </span>
+            <span class="sidebar-label px-2 py-0.5 rounded-full bg-champagne-gold text-on-champagne-gold font-body text-label-sm tabular-nums" data-design-text-token="label-sm">68</span>
+          </a>
+
+          <button type="button" data-nav-item="Bookings" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded text-on-primary/75 hover:text-on-primary hover:bg-on-primary/5 text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">verified</span>
+            <span class="sidebar-label font-body text-label-lg whitespace-nowrap" data-design-text-token="label-lg">Bookings</span>
+          </button>
+
+          <a href="#commissions-slabs-section" data-nav-item="Commissions & Slabs" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded text-on-primary/75 hover:text-on-primary hover:bg-on-primary/5 text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">percent</span>
+            <span class="sidebar-label font-body text-label-lg whitespace-nowrap" data-design-text-token="label-lg">Commissions &amp; Slabs</span>
+          </a>
+
+          <button type="button" id="sidebar-payout-btn" data-nav-item="Payout Requests" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded text-on-primary/75 hover:text-on-primary hover:bg-on-primary/5 text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">account_balance_wallet</span>
+            <span class="sidebar-label font-body text-label-lg whitespace-nowrap" data-design-text-token="label-lg">Payout Requests</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Own Partner Identity Footer (No Other Partner Visibility) -->
+      <div class="p-gutter-md border-t border-on-primary/10 flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-champagne-gold text-on-champagne-gold flex items-center justify-center font-body text-label-lg shrink-0">RA</div>
+        <div class="sidebar-label overflow-hidden">
+          <p class="font-body text-label-lg text-on-primary truncate" data-design-text-token="label-lg">Rajeshwari Assoc.</p>
+          <p class="font-mono text-mono-sm text-on-primary/60 truncate tabular-nums" data-design-text-token="mono-sm">PRT-JPR-041</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Area -->
+    <div class="flex-1 min-w-0 flex flex-col">
+
+      <!-- Top Header Bar -->
+      <header class="sticky top-0 z-30 bg-surface/95 backdrop-blur-md border-b border-outline-variant px-gutter-lg py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex flex-col">
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 id="portal-section-title" class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Partner Portal Dashboard</h1>
+            <span
+              data-component-id="badge-success"
+              data-component-type="badge"
+              data-component-variant="success"
+              role="status"
+              class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-sm bg-emerald-tint text-on-emerald-tint font-body text-label-sm"
+            >
+              <span class="material-symbols-outlined text-[13px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">lock</span>
+              <span data-design-text-token="label-sm">Private Own-Data Scope</span>
+            </span>
+          </div>
+          <p class="font-body text-body-md text-on-surface-muted" data-design-text-token="body-md">
+            Showing only leads, 90-day attribution locks, and commission payouts registered under PRT-JPR-041.
+          </p>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <a
+            href="#submit-lead-section"
+            class="inline-flex items-center justify-center gap-1.5 px-gutter-md py-2 rounded border border-outline bg-surface-container text-on-surface font-body text-label-lg hover:border-champagne-gold transition-colors duration-state-change"
+          >
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+            <span data-design-text-token="label-lg">Submit Lead</span>
+          </a>
+          <button
+            id="toggle-payout-drawer-btn"
+            type="button"
+            data-component-id="button-primary"
+            data-component-type="button"
+            data-component-variant="primary"
+            class="inline-flex items-center justify-center gap-1.5 px-gutter-md py-2 rounded bg-primary text-on-primary font-body text-label-lg hover:bg-on-surface-muted transition-colors duration-state-change"
+          >
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">payments</span>
+            <span data-design-text-token="label-lg">Request Payout</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="flex-1 px-gutter-lg py-gutter-lg flex flex-col gap-gutter-xl">
+
+        <!-- KPI Summary Grid (All Requested Metrics) -->
+        <section aria-label="Own Performance KPIs" class="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+          <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col gap-1">
+            <span class="font-body text-label-sm text-on-surface-muted uppercase" data-design-text-token="label-sm">Total Leads</span>
+            <span class="font-headline text-headline-md text-on-surface tabular-nums" data-design-text-token="headline-md">68</span>
+            <span class="font-body text-label-sm text-emerald-verified tabular-nums" data-design-text-token="label-sm">+9 registered in Dec</span>
+          </div>
+
+          <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col gap-1">
+            <span class="font-body text-label-sm text-on-surface-muted uppercase" data-design-text-token="label-sm">Approved Leads</span>
+            <span class="font-headline text-headline-md text-on-surface tabular-nums" data-design-text-token="headline-md">54</span>
+            <span class="font-body text-label-sm text-emerald-verified tabular-nums" data-design-text-token="label-sm">79.4% approval rate</span>
+          </div>
+
+          <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col gap-1">
+            <span class="font-body text-label-sm text-on-surface-muted uppercase" data-design-text-token="label-sm">Rejected / Duplicate</span>
+            <span class="font-headline text-headline-md text-on-surface tabular-nums" data-design-text-token="headline-md">14</span>
+            <span class="font-body text-label-sm text-on-surface-muted tabular-nums" data-design-text-token="label-sm">11 duplicate &bull; 3 invalid</span>
+          </div>
+
+          <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col gap-1">
+            <span class="font-body text-label-sm text-on-surface-muted uppercase" data-design-text-token="label-sm">Site Visits</span>
+            <span class="font-headline text-headline-md text-on-surface tabular-nums" data-design-text-token="headline-md">29</span>
+            <span class="font-body text-label-sm text-champagne-bronze tabular-nums" data-design-text-token="label-sm">53.7% visit conversion</span>
+          </div>
+
+          <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col gap-1">
+            <span class="font-body text-label-sm text-on-surface-muted uppercase" data-design-text-token="label-sm">Verified Bookings</span>
+            <span class="font-headline text-headline-md text-on-surface tabular-nums" data-design-text-token="headline-md">7</span>
+            <span class="font-body text-label-sm text-emerald-verified tabular-nums" data-design-text-token="label-sm">₹14.20 Cr total GMV</span>
+          </div>
+
+          <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col gap-1">
+            <span class="font-body text-label-sm text-on-surface-muted uppercase" data-design-text-token="label-sm">Earned Commission</span>
+            <span class="font-headline text-headline-md text-on-surface tabular-nums" data-design-text-token="headline-md">₹28,40,000</span>
+            <span class="font-body text-label-sm text-champagne-bronze tabular-nums" data-design-text-token="label-sm">Gold Slab &bull; 2.0% avg</span>
+          </div>
+
+          <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col gap-1">
+            <span class="font-body text-label-sm text-on-surface-muted uppercase" data-design-text-token="label-sm">Pending Commission</span>
+            <span class="font-headline text-headline-md text-on-surface tabular-nums" data-design-text-token="headline-md">₹6,15,000</span>
+            <span class="font-body text-label-sm text-champagne-bronze tabular-nums" data-design-text-token="label-sm">Eligible for payout</span>
+          </div>
+
+          <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col gap-1">
+            <span class="font-body text-label-sm text-on-surface-muted uppercase" data-design-text-token="label-sm">Paid Commission</span>
+            <span class="font-headline text-headline-md text-emerald-verified tabular-nums" data-design-text-token="headline-md">₹22,25,000</span>
+            <span class="font-body text-label-sm text-on-surface-muted tabular-nums" data-design-text-token="label-sm">Net of clawbacks &amp; TDS</span>
+          </div>
+        </section>
+
+        <!-- Main Split: Left 8 Cols (My Leads + Submit Lead + Slabs) | Right 4 Cols (On-Demand Payout Request Drawer) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+          <!-- Left 8 Columns -->
+          <div class="lg:col-span-8 flex flex-col gap-gutter-lg">
+
+            <!-- My Leads Table with 90-Day Attribution Lock Indicators -->
+            <section id="my-leads-section" aria-label="My Registered Leads" class="bg-surface-container border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                <div class="flex flex-col gap-0.5">
+                  <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">My Leads &amp; Attribution Locks</h2>
+                  <p class="font-body text-body-md text-on-surface-muted" data-design-text-token="body-md">Only leads submitted by Rajeshwari Associates are visible here.</p>
+                </div>
+                <span class="px-3 py-1 rounded-full bg-emerald-tint text-on-emerald-tint font-body text-label-sm" data-design-text-token="label-sm">
+                  90-Day Lock Protection Active
+                </span>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="border-b border-outline-variant font-body text-label-sm text-on-surface-muted uppercase">
+                      <th class="py-3 pr-3">Lead ID</th>
+                      <th class="py-3 px-3">Customer &amp; Project</th>
+                      <th class="py-3 px-3">Budget</th>
+                      <th class="py-3 px-3">90-Day Attribution Lock</th>
+                      <th class="py-3 pl-3 text-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="my-leads-tbody" class="divide-y divide-outline-variant font-body text-body-md">
+                    <tr>
+                      <td class="py-3 pr-3 font-mono text-mono-sm tabular-nums text-on-surface-muted">LD-JPR-4108</td>
+                      <td class="py-3 px-3">
+                        <div class="font-bold text-on-surface">Siddharth Jain</div>
+                        <div class="text-label-sm text-on-surface-muted">Amber Residency &bull; Civil Lines</div>
+                      </td>
+                      <td class="py-3 px-3 tabular-nums">₹1.85 Cr</td>
+                      <td class="py-3 px-3">
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-tint text-on-emerald-tint text-label-sm tabular-nums">
+                          <span class="material-symbols-outlined text-[13px]" aria-hidden="true">lock</span>
+                          <span>Locked &bull; 76d left</span>
+                        </span>
+                      </td>
+                      <td class="py-3 pl-3 text-right">
+                        <span class="inline-flex px-2.5 py-0.5 rounded-full bg-champagne-tint text-on-champagne-tint text-label-sm">Site Visit Done</span>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="py-3 pr-3 font-mono text-mono-sm tabular-nums text-on-surface-muted">LD-JPR-4092</td>
+                      <td class="py-3 px-3">
+                        <div class="font-bold text-on-surface">Meera Rathore</div>
+                        <div class="text-label-sm text-on-surface-muted">Rajputana Sky Towers &bull; Tonk Rd</div>
+                      </td>
+                      <td class="py-3 px-3 tabular-nums">₹2.28 Cr</td>
+                      <td class="py-3 px-3">
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-tint text-on-emerald-tint text-label-sm tabular-nums">
+                          <span class="material-symbols-outlined text-[13px]" aria-hidden="true">lock</span>
+                          <span>Locked &bull; 54d left</span>
+                        </span>
+                      </td>
+                      <td class="py-3 pl-3 text-right">
+                        <span class="inline-flex px-2.5 py-0.5 rounded-full bg-emerald-tint text-on-emerald-tint text-label-sm">Booked (Verifying)</span>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="py-3 pr-3 font-mono text-mono-sm tabular-nums text-on-surface-muted">LD-JPR-4071</td>
+                      <td class="py-3 px-3">
+                        <div class="font-bold text-on-surface">Karanveer Singh</div>
+                        <div class="text-label-sm text-on-surface-muted">Aravalli Luxury Villas &bull; Vaishali</div>
+                      </td>
+                      <td class="py-3 px-3 tabular-nums">₹3.20 Cr</td>
+                      <td class="py-3 px-3">
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-champagne-tint text-on-champagne-tint text-label-sm tabular-nums">
+                          <span class="material-symbols-outlined text-[13px]" aria-hidden="true">schedule</span>
+                          <span>Expiring &bull; 18d left</span>
+                        </span>
+                      </td>
+                      <td class="py-3 pl-3 text-right">
+                        <span class="inline-flex px-2.5 py-0.5 rounded-full bg-surface-container-low border border-outline-variant text-on-surface text-label-sm">Approved</span>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="py-3 pr-3 font-mono text-mono-sm tabular-nums text-on-surface-muted">LD-JPR-4044</td>
+                      <td class="py-3 px-3">
+                        <div class="font-bold text-on-surface">Nidhi Agarwal</div>
+                        <div class="text-label-sm text-on-surface-muted">Jagatpura Courtyard &bull; Jagatpura</div>
+                      </td>
+                      <td class="py-3 px-3 tabular-nums">₹95 L</td>
+                      <td class="py-3 px-3">
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-container-low border border-outline-variant text-on-surface-muted text-label-sm">
+                          <span>Not Locked</span>
+                        </span>
+                      </td>
+                      <td class="py-3 pl-3 text-right">
+                        <span class="inline-flex px-2.5 py-0.5 rounded-full bg-error/10 text-error text-label-sm">Rejected (Duplicate)</span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <!-- Lead Submission Form -->
+            <section id="submit-lead-section" aria-label="Submit New Lead" class="bg-surface-container border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="flex flex-col gap-0.5">
+                <span class="font-body text-label-sm text-champagne-bronze uppercase tracking-wider" data-design-text-token="label-sm">New Registration</span>
+                <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Submit Lead (90-Day Attribution Lock)</h2>
+              </div>
+
+              <form id="partner-lead-form" class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                <div class="flex flex-col gap-1.5">
+                  <label for="lead-name" class="font-body text-label-sm text-on-surface" data-design-text-token="label-sm">Customer Name</label>
+                  <input id="lead-name" type="text" placeholder="e.g. Devendra Sharma" class="w-full rounded border border-outline bg-surface-container px-3 py-2 font-body text-body-md text-on-surface focus:border-champagne-gold focus:ring-1 focus:ring-champagne-gold">
+                </div>
+
+                <div class="flex flex-col gap-1.5">
+                  <label for="lead-mobile" class="font-body text-label-sm text-on-surface" data-design-text-token="label-sm">Mobile Number</label>
+                  <input id="lead-mobile" type="tel" placeholder="+91 98290 XXXXX" class="w-full rounded border border-outline bg-surface-container px-3 py-2 font-body text-body-md tabular-nums text-on-surface focus:border-champagne-gold focus:ring-1 focus:ring-champagne-gold">
+                </div>
+
+                <div class="flex flex-col gap-1.5">
+                  <label for="lead-city" class="font-body text-label-sm text-on-surface" data-design-text-token="label-sm">City</label>
+                  <select id="lead-city" class="w-full rounded border border-outline bg-surface-container px-3 py-2 font-body text-body-md text-on-surface focus:border-champagne-gold focus:ring-1 focus:ring-champagne-gold">
+                    <option>Bengaluru</option>
+                    <option>Mumbai</option>
+                    <option>Gurugram</option>
+                    <option>Hyderabad</option>
+                  </select>
+                </div>
+
+                <div class="flex flex-col gap-1.5">
+                  <label for="lead-location" class="font-body text-label-sm text-on-surface" data-design-text-token="label-sm">Preferred Location</label>
+                  <input id="lead-location" type="text" placeholder="e.g. Indiranagar, Worli, Golf Course Rd" class="w-full rounded border border-outline bg-surface-container px-3 py-2 font-body text-body-md text-on-surface focus:border-champagne-gold focus:ring-1 focus:ring-champagne-gold">
+                </div>
+
+                <div class="flex flex-col gap-1.5">
+                  <label for="lead-type" class="font-body text-label-sm text-on-surface" data-design-text-token="label-sm">Property Type</label>
+                  <select id="lead-type" class="w-full rounded border border-outline bg-surface-container px-3 py-2 font-body text-body-md text-on-surface focus:border-champagne-gold focus:ring-1 focus:ring-champagne-gold">
+                    <option>Residential Flat (3 / 4 BHK)</option>
+                    <option>Luxury Villa</option>
+                    <option>Gated Residential Plot</option>
+                    <option>Grade-A Commercial</option>
+                  </select>
+                </div>
+
+                <div class="flex flex-col gap-1.5">
+                  <label for="lead-budget" class="font-body text-label-sm text-on-surface" data-design-text-token="label-sm">Budget</label>
+                  <select id="lead-budget" class="w-full rounded border border-outline bg-surface-container px-3 py-2 font-body text-body-md text-on-surface focus:border-champagne-gold focus:ring-1 focus:ring-champagne-gold">
+                    <option>₹1.25 Cr – ₹2.50 Cr</option>
+                    <option>₹80 L – ₹1.25 Cr</option>
+                    <option>₹2.50 Cr – ₹5.00 Cr</option>
+                  </select>
+                </div>
+
+                <div class="sm:col-span-2 flex flex-col gap-1.5">
+                  <label for="lead-project" class="font-body text-label-sm text-on-surface" data-design-text-token="label-sm">Target Project</label>
+                  <select id="lead-project" class="w-full rounded border border-outline bg-surface-container px-3 py-2 font-body text-body-md text-on-surface focus:border-champagne-gold focus:ring-1 focus:ring-champagne-gold">
+                    <option>Amber Residency — Indiranagar, Bengaluru</option>
+                    <option>Rajputana Sky Towers — Worli, Mumbai</option>
+                    <option>Aravalli Luxury Villas — Golf Course Rd, Gurugram</option>
+                    <option>Jagatpura Courtyard Greens — Jubilee Hills, Hyderabad</option>
+                  </select>
+                </div>
+
+                <div class="sm:col-span-2 flex items-start gap-2.5 pt-1">
+                  <input id="lead-consent" type="checkbox" checked class="mt-1 rounded border-outline text-primary focus:ring-champagne-gold">
+                  <label for="lead-consent" class="font-body text-body-md text-on-surface-muted text-pretty" data-design-text-token="body-md">
+                    I confirm the customer has provided explicit consent for Edno Realty and the builder office to coordinate site visits and verify unit allotment.
+                  </label>
+                </div>
+
+                <div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-gutter-md pt-1">
+                  <button
+                    type="submit"
+                    data-component-id="button-primary"
+                    data-component-type="button"
+                    data-component-variant="primary"
+                    class="inline-flex items-center justify-center gap-2 px-gutter-lg py-2.5 rounded bg-primary text-on-primary font-body text-label-lg hover:bg-on-surface-muted transition-colors duration-state-change"
+                  >
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">lock</span>
+                    <span data-design-text-token="label-lg">Register Lead &amp; Lock 90 Days</span>
+                  </button>
+
+                  <span id="lead-submit-toast" class="font-body text-label-sm text-emerald-verified" hidden>
+                    Lead registered &amp; locked for 90 days.
+                  </span>
+                </div>
+              </form>
+            </section>
+
+            <!-- Commissions & Slabs Strip -->
+            <section id="commissions-slabs-section" aria-label="Commission Slabs" class="bg-surface-container border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Commissions &amp; Volume Slabs</h2>
+                <span class="px-3 py-1 rounded-full bg-champagne-tint text-on-champagne-tint font-body text-label-sm" data-design-text-token="label-sm">Current Tier: Gold (2.0%)</span>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+                <div class="p-gutter-md rounded border border-outline-variant bg-surface-container-low flex flex-col gap-1">
+                  <span class="font-body text-label-sm text-on-surface-muted uppercase">Standard Slab (1–3 Bookings)</span>
+                  <span class="font-headline text-headline-md text-on-surface tabular-nums">1.50%</span>
+                </div>
+                <div class="p-gutter-md rounded border-2 border-champagne-gold bg-champagne-tint/25 flex flex-col gap-1">
+                  <span class="font-body text-label-sm text-champagne-bronze uppercase">Gold Slab (4–7 Bookings) &bull; Active</span>
+                  <span class="font-headline text-headline-md text-on-surface tabular-nums">2.00%</span>
+                </div>
+                <div class="p-gutter-md rounded border border-outline-variant bg-surface-container-low flex flex-col gap-1">
+                  <span class="font-body text-label-sm text-on-surface-muted uppercase">Platinum Slab (8+ Bookings)</span>
+                  <span class="font-headline text-headline-md text-on-surface tabular-nums">2.50%</span>
+                </div>
+              </div>
+            </section>
+
+          </div>
+
+          <!-- Right 4 Columns: On-Demand Payout Request Drawer (with Clawback Deductions) -->
+          <aside
+            id="payout-drawer"
+            aria-label="On-Demand Payout Request Drawer"
+            class="lg:col-span-4 lg:sticky lg:top-24 bg-surface-container border border-outline-variant rounded-lg p-gutter-lg shadow-sm flex flex-col gap-gutter-md"
+          >
+            <div class="flex items-start justify-between gap-gutter-sm border-b border-outline-variant pb-gutter-md">
+              <div class="flex flex-col gap-0.5">
+                <span class="font-body text-label-sm text-champagne-bronze uppercase tracking-wider" data-design-text-token="label-sm">On-Demand Settlement</span>
+                <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Payout Request</h2>
+              </div>
+              <button type="button" id="close-payout-drawer-btn" aria-label="Close payout drawer" class="p-1 rounded text-on-surface-muted hover:text-on-surface">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+              </button>
+            </div>
+
+            <!-- Payout Breakdown with Clawback Deductions -->
+            <div class="flex flex-col gap-gutter-sm font-body text-body-md">
+              <div class="flex items-center justify-between">
+                <span class="text-on-surface-muted">Gross Approved Commission</span>
+                <span class="font-bold text-on-surface tabular-nums">₹6,60,000</span>
+              </div>
+
+              <div class="flex items-start justify-between gap-2 p-2.5 rounded bg-error/5 border border-error/20">
+                <div class="flex flex-col">
+                  <span class="font-body text-label-sm text-error">Clawback Deduction</span>
+                  <span class="font-body text-label-sm text-on-surface-muted">Unit #B-402 Booking Cancelled</span>
+                </div>
+                <span class="font-bold text-error tabular-nums shrink-0">- ₹45,000</span>
+              </div>
+
+              <div class="flex items-center justify-between">
+                <span class="text-on-surface-muted">Eligible Before TDS</span>
+                <span class="font-bold text-on-surface tabular-nums">₹6,15,000</span>
+              </div>
+
+              <div class="flex items-center justify-between">
+                <span class="text-on-surface-muted">TDS Deduction (5% Sec 194H)</span>
+                <span class="text-on-surface-muted tabular-nums">- ₹30,750</span>
+              </div>
+
+              <div class="pt-gutter-sm border-t border-outline-variant flex items-baseline justify-between">
+                <span class="font-body text-label-lg text-on-surface">Net Disbursal Amount</span>
+                <span class="font-headline text-headline-md text-emerald-verified tabular-nums">₹5,84,250</span>
+              </div>
+            </div>
+
+            <!-- Bank Destination -->
+            <div class="rounded border border-outline-variant bg-surface-container-low p-3 flex items-center justify-between gap-2">
+              <div class="flex flex-col">
+                <span class="font-body text-label-sm text-on-surface" data-design-text-token="label-sm">HDFC Bank &bull; Mumbai Fort</span>
+                <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums" data-design-text-token="mono-sm">A/C •••• 8841 &bull; Verified</span>
+              </div>
+              <span class="material-symbols-outlined text-[18px] text-emerald-verified" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">verified</span>
+            </div>
+
+            <button
+              type="button"
+              id="submit-payout-btn"
+              data-component-id="button-primary"
+              data-component-type="button"
+              data-component-variant="primary"
+              class="w-full py-3 px-gutter-md rounded bg-primary text-on-primary font-body text-label-lg hover:bg-on-surface-muted transition-colors duration-state-change"
+            >
+              Submit Payout Request (₹5,84,250)
+            </button>
+
+            <div id="payout-success-banner" class="rounded border border-emerald-verified/30 bg-emerald-tint p-3 flex items-start gap-2 text-on-emerald-tint font-body text-body-md" hidden>
+              <span class="material-symbols-outlined text-[18px] text-emerald-verified shrink-0 mt-0.5" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">check_circle</span>
+              <span>Payout request #PAY-JPR-902 submitted to Finance ERP. Settlement within 48 hours.</span>
+            </div>
+          </aside>
+
+        </div>
+      </main>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      // Collapsible Sidebar
+      const sidebar = document.getElementById('partner-sidebar');
+      const toggleBtn = document.getElementById('sidebar-toggle-btn');
+      const labels = document.querySelectorAll('.sidebar-label');
+      let collapsed = false;
+
+      toggleBtn.addEventListener('click', function () {
+        collapsed = !collapsed;
+        sidebar.classList.toggle('w-56', !collapsed);
+        sidebar.classList.toggle('w-20', collapsed);
+        labels.forEach(function (el) { el.hidden = collapsed; });
+        toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      });
+
+      // Payout Drawer Toggle
+      const payoutDrawer = document.getElementById('payout-drawer');
+      const toggleDrawerBtn = document.getElementById('toggle-payout-drawer-btn');
+      const sidebarPayoutBtn = document.getElementById('sidebar-payout-btn');
+      const closeDrawerBtn = document.getElementById('close-payout-drawer-btn');
+
+      toggleDrawerBtn.addEventListener('click', function () {
+        payoutDrawer.hidden = !payoutDrawer.hidden;
+      });
+      sidebarPayoutBtn.addEventListener('click', function () {
+        payoutDrawer.hidden = false;
+      });
+      closeDrawerBtn.addEventListener('click', function () {
+        payoutDrawer.hidden = true;
+      });
+
+      // Submit Lead Form
+      const leadForm = document.getElementById('partner-lead-form');
+      const leadToast = document.getElementById('lead-submit-toast');
+      leadForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        leadToast.hidden = false;
+      });
+
+      // Submit Payout Request
+      const submitPayoutBtn = document.getElementById('submit-payout-btn');
+      const payoutSuccess = document.getElementById('payout-success-banner');
+      submitPayoutBtn.addEventListener('click', function () {
+        payoutSuccess.hidden = false;
+      });
+    })();
+  </script>
+</body>
+</html>

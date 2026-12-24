@@ -545,7 +545,7 @@ export async function changeCityAdminPassword(
   });
 }
 
-function generateBase32Secret(bytes = 20): string {
+export function generateBase32Secret(bytes = 20): string {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   const buf = crypto.randomBytes(bytes);
   let bits = 0;
@@ -581,7 +581,7 @@ function decodeBase32(secret: string): Buffer {
   return Buffer.from(out);
 }
 
-function verifyTotpCode(secret: string, code: string): boolean {
+export function verifyTotpCode(secret: string, code: string): boolean {
   if (!/^\d{6}$/.test(code)) return false;
   const key = decodeBase32(secret);
   const counter = Math.floor(Date.now() / 1000 / 30);

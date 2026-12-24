@@ -18,6 +18,9 @@ import {
   Wallet,
   Banknote,
   Layers,
+  Bell,
+  Briefcase,
+  Handshake,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -63,6 +66,8 @@ export function getRoleDashboardPath(role?: string | null): string {
       return '/super-admin/dashboard';
     case 'city_admin':
       return '/city-admin/dashboard';
+    case 'partner':
+      return '/partner/dashboard';
     default:
       return '/dashboard';
   }
@@ -284,6 +289,103 @@ export function getCityAdminSidebarConfig(cityName = 'Jaipur'): SidebarConfig {
     ],
     footerItems: [
       { id: 'profile', label: 'Profile', href: '/city-admin/profile', icon: User },
+      { id: 'logout', label: 'Logout', icon: ShieldCheck, action: 'logout' },
+    ],
+  };
+}
+
+/**
+ * Partner Portal sidebar configuration (PP-01 to PP-09).
+ */
+export function getPartnerSidebarConfig(partnerName = 'Partner Portal', partnerCode?: string): SidebarConfig {
+  return {
+    header: {
+      title: partnerName,
+      subtitle: partnerCode ? `Code: ${partnerCode}` : 'Partner Workspace',
+      icon: Handshake,
+    },
+    sections: [
+      {
+        id: 'partner-overview',
+        label: 'Overview',
+        items: [
+          {
+            id: 'partner-dashboard',
+            label: 'Dashboard',
+            href: '/partner/dashboard',
+            icon: LayoutDashboard,
+          },
+        ],
+      },
+      {
+        id: 'partner-operations',
+        label: 'Business',
+        items: [
+          {
+            id: 'partner-leads',
+            label: 'Leads',
+            href: '/partner/leads',
+            icon: Target,
+          },
+          {
+            id: 'partner-projects',
+            label: 'Available Projects',
+            href: '/partner/projects',
+            icon: FolderKanban,
+          },
+          {
+            id: 'partner-bookings',
+            label: 'My Bookings',
+            href: '/partner/bookings',
+            icon: CheckCircle2,
+          },
+        ],
+      },
+      {
+        id: 'partner-earnings',
+        label: 'Earnings',
+        items: [
+          {
+            id: 'partner-commission',
+            label: 'My Commission',
+            href: '/partner/commissions',
+            icon: Wallet,
+          },
+          {
+            id: 'partner-payouts',
+            label: 'My Payouts',
+            href: '/partner/payouts',
+            icon: Banknote,
+          },
+        ],
+      },
+      {
+        id: 'partner-account',
+        label: 'Account',
+        items: [
+          {
+            id: 'partner-profile',
+            label: 'Profile',
+            href: '/partner/profile',
+            icon: Briefcase,
+          },
+          {
+            id: 'partner-security',
+            label: 'Security',
+            href: '/partner/security',
+            icon: ShieldCheck,
+          },
+          {
+            id: 'partner-notifications',
+            label: 'Notifications',
+            href: '/partner/notifications',
+            icon: Bell,
+          },
+        ],
+      },
+    ],
+    footerItems: [
+      { id: 'profile', label: 'Profile', href: '/partner/profile', icon: User },
       { id: 'logout', label: 'Logout', icon: ShieldCheck, action: 'logout' },
     ],
   };
