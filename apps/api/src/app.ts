@@ -58,6 +58,13 @@ import { salesExecutiveAccountRoutes } from './modules/sales-executive-account/s
 import { salesExecutiveDashboardRoutes } from './modules/sales-executive-dashboard/sales-executive-dashboard.routes.js';
 import { salesExecutiveLeadsRoutes } from './modules/sales-executive-leads/sales-executive-leads.routes.js';
 import { salesExecutiveSiteVisitsRoutes } from './modules/sales-executive-site-visits/sales-executive-site-visits.routes.js';
+import { salesManagerAccountRoutes } from './modules/sales-manager-account/sales-manager-account.routes.js';
+import { salesManagerBookingsRoutes } from './modules/sales-manager-bookings/sales-manager-bookings.routes.js';
+import { salesManagerDashboardRoutes } from './modules/sales-manager-dashboard/sales-manager-dashboard.routes.js';
+import { salesManagerLeadsRoutes } from './modules/sales-manager-leads/sales-manager-leads.routes.js';
+import { salesManagerReportsRoutes } from './modules/sales-manager-reports/sales-manager-reports.routes.js';
+import { salesManagerSiteVisitsRoutes } from './modules/sales-manager-site-visits/sales-manager-site-visits.routes.js';
+import { salesManagerTeamRoutes } from './modules/sales-manager-team/sales-manager-team.routes.js';
 import { ccManagerAccountRoutes } from './modules/cc-manager-account/cc-manager-account.routes.js';
 import { ccManagerDashboardRoutes } from './modules/cc-manager-dashboard/cc-manager-dashboard.routes.js';
 import { ccManagerLeadsRoutes } from './modules/cc-manager-leads/cc-manager-leads.routes.js';
@@ -209,6 +216,27 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
   await app.register(salesExecutiveAccountRoutes, {
     prefix: `${env.API_PREFIX}/crm/sales-executive/account`,
+  });
+  await app.register(salesManagerDashboardRoutes, {
+    prefix: `${env.API_PREFIX}/crm/sales-manager/dashboard`,
+  });
+  await app.register(salesManagerLeadsRoutes, {
+    prefix: `${env.API_PREFIX}/crm/sales-manager/leads`,
+  });
+  await app.register(salesManagerTeamRoutes, {
+    prefix: `${env.API_PREFIX}/crm/sales-manager/team`,
+  });
+  await app.register(salesManagerSiteVisitsRoutes, {
+    prefix: `${env.API_PREFIX}/crm/sales-manager/site-visits`,
+  });
+  await app.register(salesManagerBookingsRoutes, {
+    prefix: `${env.API_PREFIX}/crm/sales-manager/bookings`,
+  });
+  await app.register(salesManagerReportsRoutes, {
+    prefix: `${env.API_PREFIX}/crm/sales-manager/reports`,
+  });
+  await app.register(salesManagerAccountRoutes, {
+    prefix: `${env.API_PREFIX}/crm/sales-manager/account`,
   });
   await app.register(cityExternalRoutes, { prefix: `${env.API_PREFIX}/city` });
   await app.register(cityCommissionsRoutes, { prefix: `${env.API_PREFIX}/city` });
