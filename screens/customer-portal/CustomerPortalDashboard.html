@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Customer Dashboard — Edno Realty | Jaipur</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Yrsa:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-champagne-tint selection:text-on-champagne-tint">
+  <div class="min-h-screen flex flex-col">
+
+    <!-- Top Sticky Header -->
+    <header class="sticky top-0 z-40 bg-surface/95 backdrop-blur-md border-b border-outline-variant">
+      <div class="max-w-[1280px] mx-auto px-gutter-md lg:px-page-margin h-16 flex items-center justify-between gap-gutter-lg">
+        <!-- Left: Brand Wordmark -->
+        <a href="../jaipur-discovery-portal/JaipurDiscoveryPortal.html" class="flex items-center gap-2.5 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-champagne-gold rounded-sm shrink-0" aria-label="Edno Realty Home">
+          <svg class="w-7 h-7 text-on-surface shrink-0 transition-transform duration-state-change ease-state-change group-hover:scale-105" viewBox="0 0 320 320" fill="none" aria-hidden="true">
+            <path fill="currentColor" d="M12 0H308L224 84H96Z M12 320H308L224 236H96Z M0 12V308L84 224V96Z M320 12V308L236 224V96Z"/>
+            <rect x="108" y="108" width="104" height="104" fill="#B8925A"/>
+          </svg>
+          <span class="font-body font-black text-[19px] leading-none tracking-widest text-on-surface uppercase">EDNO</span>
+          <span class="h-3.5 w-px bg-outline-variant hidden sm:inline-block" aria-hidden="true"></span>
+          <span class="font-body text-label-sm text-on-surface-muted uppercase tracking-wider hidden sm:inline-block" data-design-text-token="label-sm">Realty</span>
+        </a>
+
+        <!-- Center: Clean Customer Navigation -->
+        <nav aria-label="Customer Portal Navigation" class="hidden lg:flex items-center gap-gutter-lg">
+          <a href="../jaipur-discovery-portal/JaipurDiscoveryPortal.html#projects" class="font-body text-label-lg text-on-surface-muted hover:text-on-surface transition-colors duration-state-change ease-state-change" data-design-text-token="label-lg">Explore Projects</a>
+          <a href="#saved-projects" class="font-body text-label-lg text-on-surface-muted hover:text-on-surface transition-colors duration-state-change ease-state-change" data-design-text-token="label-lg">Saved Properties</a>
+          <a href="#site-visits-timeline" class="font-body text-label-lg text-on-surface hover:text-champagne-gold transition-colors duration-state-change ease-state-change" data-design-text-token="label-lg">My Site Visits</a>
+          <a href="#my-enquiries" class="font-body text-label-lg text-on-surface-muted hover:text-on-surface transition-colors duration-state-change ease-state-change" data-design-text-token="label-lg">My Enquiries</a>
+        </nav>
+
+        <!-- Right: Notification Bell, User Avatar Menu, Primary CTA -->
+        <div class="flex items-center gap-gutter-sm">
+          <!-- Notification Bell -->
+          <div class="relative">
+            <button
+              id="notif-bell-btn"
+              type="button"
+              aria-label="Notifications and visit reminders"
+              aria-expanded="false"
+              class="relative w-9 h-9 rounded-full border border-outline-variant bg-surface-container flex items-center justify-center text-on-surface hover:border-champagne-gold transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-champagne-gold"
+            >
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">notifications</span>
+              <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-champagne-gold"></span>
+            </button>
+
+            <!-- Notification Popover -->
+            <div id="notif-popover" hidden class="absolute right-0 mt-2 w-80 bg-surface-container border border-outline-variant rounded-md shadow-lg p-gutter-md z-50 flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between pb-2 border-b border-outline-variant">
+                <span class="font-body text-label-lg text-on-surface" data-design-text-token="label-lg">Visit &amp; Enquiry Updates</span>
+                <span class="font-mono text-mono-sm text-emerald-verified tabular-nums" data-design-text-token="mono-sm">2 NEW</span>
+              </div>
+              <div class="flex flex-col gap-2">
+                <div class="p-2.5 rounded bg-surface-container-low border border-outline-variant flex items-start gap-2.5">
+                  <span class="material-symbols-outlined text-[16px] text-emerald-verified shrink-0 mt-0.5" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">check_circle</span>
+                  <div class="flex flex-col gap-0.5">
+                    <span class="font-body text-label-sm text-on-surface">Site visit reminder sent</span>
+                    <span class="font-body text-label-sm text-on-surface-muted tabular-nums">Amber Residency • Tomorrow, 10:30 AM</span>
+                  </div>
+                </div>
+                <div class="p-2.5 rounded bg-surface-container-low border border-outline-variant flex items-start gap-2.5">
+                  <span class="material-symbols-outlined text-[16px] text-champagne-bronze shrink-0 mt-0.5" aria-hidden="true">description</span>
+                  <div class="flex flex-col gap-0.5">
+                    <span class="font-body text-label-sm text-on-surface">Updated cost sheet shared</span>
+                    <span class="font-body text-label-sm text-on-surface-muted tabular-nums">Aravalli Luxury Villas • 2h ago</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- User Avatar Menu -->
+          <div class="relative">
+            <button
+              id="avatar-menu-btn"
+              type="button"
+              aria-expanded="false"
+              class="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border border-outline-variant bg-surface-container hover:border-champagne-gold transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-champagne-gold"
+            >
+              <span class="w-7 h-7 rounded-full bg-primary text-on-primary font-body text-label-sm flex items-center justify-center shrink-0">AM</span>
+              <span class="hidden sm:inline font-body text-label-sm text-on-surface" data-design-text-token="label-sm">Ananya M.</span>
+              <span class="material-symbols-outlined text-[16px] text-on-surface-muted" aria-hidden="true">expand_more</span>
+            </button>
+
+            <div id="avatar-dropdown" hidden class="absolute right-0 mt-2 w-56 bg-surface-container border border-outline-variant rounded-md shadow-lg py-1.5 z-50">
+              <div class="px-3.5 py-2 border-b border-outline-variant">
+                <p class="font-body text-label-lg text-on-surface">Ananya Malhotra</p>
+                <p class="font-mono text-mono-sm text-on-surface-muted tabular-nums">+91 98290 44510</p>
+              </div>
+              <button type="button" data-open-drawer="profile-drawer" class="w-full px-3.5 py-2 text-left font-body text-body-md text-on-surface hover:bg-surface-container-low flex items-center gap-2">
+                <span class="material-symbols-outlined text-[17px] text-on-surface-muted" aria-hidden="true">person</span>
+                <span>Profile</span>
+              </button>
+              <button type="button" data-open-drawer="profile-drawer" class="w-full px-3.5 py-2 text-left font-body text-body-md text-on-surface hover:bg-surface-container-low flex items-center gap-2">
+                <span class="material-symbols-outlined text-[17px] text-on-surface-muted" aria-hidden="true">tune</span>
+                <span>Communication Preferences</span>
+              </button>
+              <a href="../login-split-card/LoginSplitCard.html" class="w-full px-3.5 py-2 text-left font-body text-body-md text-champagne-bronze hover:bg-surface-container-low flex items-center gap-2 border-t border-outline-variant mt-1 pt-2">
+                <span class="material-symbols-outlined text-[17px]" aria-hidden="true">logout</span>
+                <span>Sign Out</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Primary CTA -->
+          <button
+            type="button"
+            data-open-drawer="visit-drawer"
+            data-component-id="button-primary"
+            data-component-type="button"
+            data-component-variant="primary"
+            class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2 rounded bg-primary text-on-primary font-body text-label-lg transition-colors duration-state-change ease-state-change hover:bg-on-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-champagne-gold shrink-0"
+          >
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">calendar_today</span>
+            <span data-design-text-token="label-lg">Book Site Visit</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <div class="max-w-[1280px] mx-auto px-gutter-md lg:px-page-margin py-gutter-xl flex flex-col gap-gutter-xl">
+
+        <!-- Compact Welcome Banner -->
+        <section aria-label="Welcome Banner" class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-champagne-tint text-on-champagne-tint font-body text-label-sm" data-design-text-token="label-sm">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">location_on</span>
+                <span>Jaipur</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface-container-low border border-outline-variant font-body text-label-sm text-on-surface-muted" data-design-text-token="label-sm">
+                <span class="material-symbols-outlined text-[14px] text-emerald-verified" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">verified_user</span>
+                <span>Referred by Verified Partner — <span class="font-mono text-on-surface tabular-nums">PR-JPR-0418</span></span>
+              </span>
+            </div>
+            <h1 class="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface" data-design-text-token="headline-lg">
+              Welcome back, Ananya Malhotra
+            </h1>
+            <p class="font-body text-body-md text-on-surface-muted text-pretty" data-design-text-token="body-md">
+              Track your upcoming guided tours, Email OTP verified enquiries, and shortlisted Jaipur estates in one calm workspace.
+            </p>
+          </div>
+
+          <div class="flex items-center gap-gutter-sm shrink-0">
+            <button
+              type="button"
+              data-open-drawer="profile-drawer"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded border border-outline-variant bg-surface text-on-surface font-body text-label-sm hover:border-champagne-gold transition-colors duration-state-change"
+            >
+              <span class="material-symbols-outlined text-[16px] text-champagne-bronze" aria-hidden="true">manage_accounts</span>
+              <span data-design-text-token="label-sm">Profile &amp; Preferences</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Quick Activity Summary Strip (4 Minimal Cards) -->
+        <section aria-label="Activity Summary" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+          <a href="#saved-projects" class="h-full bg-surface-container border border-outline-variant hover:border-champagne-gold rounded-md p-gutter-md flex flex-col justify-between gap-2 transition-colors duration-state-change">
+            <div class="flex items-center justify-between">
+              <span class="font-body text-label-sm text-on-surface-muted uppercase" data-design-text-token="label-sm">Saved Projects</span>
+              <span class="material-symbols-outlined text-[18px] text-champagne-bronze" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">bookmark</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="font-headline text-headline-lg text-on-surface tabular-nums" data-design-text-token="headline-lg">3</span>
+              <span class="font-body text-label-sm text-on-surface-muted">Shortlisted in Jaipur</span>
+            </div>
+          </a>
+
+          <a href="#my-enquiries" class="h-full bg-surface-container border border-outline-variant hover:border-champagne-gold rounded-md p-gutter-md flex flex-col justify-between gap-2 transition-colors duration-state-change">
+            <div class="flex items-center justify-between">
+              <span class="font-body text-label-sm text-on-surface-muted uppercase" data-design-text-token="label-sm">Active Enquiries</span>
+              <span class="material-symbols-outlined text-[18px] text-emerald-verified" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">verified</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="font-headline text-headline-lg text-on-surface tabular-nums" data-design-text-token="headline-lg">4</span>
+              <span class="font-body text-label-sm text-emerald-verified">Email OTP Verified</span>
+            </div>
+          </a>
+
+          <a href="#site-visits-timeline" class="h-full bg-surface-container border border-outline-variant hover:border-champagne-gold rounded-md p-gutter-md flex flex-col justify-between gap-2 transition-colors duration-state-change">
+            <div class="flex items-center justify-between">
+              <span class="font-body text-label-sm text-on-surface-muted uppercase" data-design-text-token="label-sm">Upcoming Visits</span>
+              <span class="material-symbols-outlined text-[18px] text-champagne-bronze" aria-hidden="true">calendar_clock</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="font-headline text-headline-lg text-on-surface tabular-nums" data-design-text-token="headline-lg">2</span>
+              <span class="font-body text-label-sm text-champagne-bronze tabular-nums">Next: In 18h (10:30 AM)</span>
+            </div>
+          </a>
+
+          <a href="#my-enquiries" class="h-full bg-surface-container border border-outline-variant hover:border-champagne-gold rounded-md p-gutter-md flex flex-col justify-between gap-2 transition-colors duration-state-change">
+            <div class="flex items-center justify-between">
+              <span class="font-body text-label-sm text-on-surface-muted uppercase" data-design-text-token="label-sm">Callbacks Pending</span>
+              <span class="material-symbols-outlined text-[18px] text-on-surface-muted" aria-hidden="true">phone_callback</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="font-headline text-headline-lg text-on-surface tabular-nums" data-design-text-token="headline-lg">1</span>
+              <span class="font-body text-label-sm text-on-surface-muted tabular-nums">ETA: Today, 4:00 PM</span>
+            </div>
+          </a>
+        </section>
+
+        <!-- Primary 8/4 Split: Site Visits + Enquiries vs. Calm Transparency & Quick Drawers Panel -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+
+          <!-- Left Primary Content (8 cols) -->
+          <div class="lg:col-span-8 flex flex-col gap-gutter-xl">
+
+            <!-- Upcoming Site Visits Timeline (Primary Card) -->
+            <section id="site-visits-timeline" aria-label="Upcoming Site Visits Timeline" class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-lg">
+              <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+                <div>
+                  <span class="font-body text-label-sm text-champagne-bronze uppercase" data-design-text-token="label-sm">Guided Property Tours</span>
+                  <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Upcoming Site Visits</h2>
+                </div>
+                <button
+                  type="button"
+                  data-open-drawer="visit-drawer"
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-body text-label-sm hover:border-champagne-gold transition-colors duration-state-change"
+                >
+                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">add</span>
+                  <span data-design-text-token="label-sm">Schedule New Visit</span>
+                </button>
+              </div>
+
+              <div class="flex flex-col gap-gutter-md">
+                <!-- Visit Card 1: Confirmed -->
+                <article class="visit-card border border-outline-variant rounded-md p-gutter-md bg-surface flex flex-col sm:flex-row gap-gutter-md justify-between transition-colors duration-state-change hover:border-champagne-gold">
+                  <div class="flex gap-gutter-md min-w-0">
+                    <img src="../../images/proj_amber_residency.jpg" alt="Amber Residency Jaipur" class="w-24 h-24 rounded object-cover shrink-0 border border-outline-variant" />
+                    <div class="flex flex-col gap-1 min-w-0">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-tint text-on-emerald-tint font-body text-label-sm">
+                          <span class="w-1.5 h-1.5 rounded-full bg-emerald-verified"></span>
+                          <span>Confirmed</span>
+                        </span>
+                        <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums">SV-JPR-1042</span>
+                      </div>
+                      <h3 class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg">Amber Residency</h3>
+                      <p class="font-body text-body-md text-on-surface-muted">Civil Lines, Jaipur • Coordinator: <span class="text-on-surface">Riya Sharma</span></p>
+                      <p class="font-body text-label-sm text-champagne-bronze tabular-nums">Sat, 26 Dec 2026 • 10:30 AM – 11:30 AM (In-Person)</p>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap sm:flex-col items-start sm:items-end justify-between gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-outline-variant">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <button type="button" data-open-drawer="visit-drawer" class="px-2.5 py-1 rounded border border-outline-variant bg-surface-container font-body text-label-sm text-on-surface hover:border-champagne-gold transition-colors">Reschedule</button>
+                      <button type="button" class="visit-cal-btn px-2.5 py-1 rounded border border-outline-variant bg-surface-container font-body text-label-sm text-on-surface hover:border-champagne-gold transition-colors">Add to Calendar</button>
+                    </div>
+                    <div class="flex items-center gap-3">
+                      <a href="../project-detail-site-visit/ProjectDetailSiteVisit.html" class="font-body text-label-sm text-champagne-bronze hover:underline">View Directions</a>
+                      <button type="button" class="visit-cancel-btn font-body text-label-sm text-on-surface-muted hover:text-on-surface">Cancel</button>
+                    </div>
+                  </div>
+                </article>
+
+                <!-- Visit Card 2: Reminder Sent -->
+                <article class="visit-card border border-outline-variant rounded-md p-gutter-md bg-surface flex flex-col sm:flex-row gap-gutter-md justify-between transition-colors duration-state-change hover:border-champagne-gold">
+                  <div class="flex gap-gutter-md min-w-0">
+                    <img src="../../images/proj_aravalli_villas.jpg" alt="Aravalli Luxury Villas" class="w-24 h-24 rounded object-cover shrink-0 border border-outline-variant" />
+                    <div class="flex flex-col gap-1 min-w-0">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-champagne-tint text-on-champagne-tint font-body text-label-sm">
+                          <span class="w-1.5 h-1.5 rounded-full bg-champagne-bronze"></span>
+                          <span>Reminder Sent</span>
+                        </span>
+                        <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums">SV-JPR-1058</span>
+                      </div>
+                      <h3 class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg">Aravalli Luxury Villas</h3>
+                      <p class="font-body text-body-md text-on-surface-muted">Vaishali Nagar, Jaipur • Coordinator: <span class="text-on-surface">Karan Rathore</span></p>
+                      <p class="font-body text-label-sm text-champagne-bronze tabular-nums">Mon, 28 Dec 2026 • 04:00 PM – 05:00 PM (In-Person)</p>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap sm:flex-col items-start sm:items-end justify-between gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-outline-variant">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <button type="button" data-open-drawer="visit-drawer" class="px-2.5 py-1 rounded border border-outline-variant bg-surface-container font-body text-label-sm text-on-surface hover:border-champagne-gold transition-colors">Reschedule</button>
+                      <button type="button" class="visit-cal-btn px-2.5 py-1 rounded border border-outline-variant bg-surface-container font-body text-label-sm text-on-surface hover:border-champagne-gold transition-colors">Add to Calendar</button>
+                    </div>
+                    <div class="flex items-center gap-3">
+                      <a href="../project-detail-site-visit/ProjectDetailSiteVisit.html" class="font-body text-label-sm text-champagne-bronze hover:underline">View Directions</a>
+                      <button type="button" class="visit-cancel-btn font-body text-label-sm text-on-surface-muted hover:text-on-surface">Cancel</button>
+                    </div>
+                  </div>
+                </article>
+
+                <!-- Visit Card 3: Completed -->
+                <article class="visit-card border border-outline-variant rounded-md p-gutter-md bg-surface-container-low flex flex-col sm:flex-row gap-gutter-md justify-between transition-colors duration-state-change hover:border-champagne-gold">
+                  <div class="flex gap-gutter-md min-w-0">
+                    <img src="../../images/proj_jagatpura_greens.jpg" alt="Jagatpura Greens" class="w-24 h-24 rounded object-cover shrink-0 border border-outline-variant" />
+                    <div class="flex flex-col gap-1 min-w-0">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-container border border-outline-variant text-on-surface-muted font-body text-label-sm">
+                          <span class="material-symbols-outlined text-[13px] text-emerald-verified" aria-hidden="true">done_all</span>
+                          <span>Completed</span>
+                        </span>
+                        <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums">SV-JPR-0984</span>
+                      </div>
+                      <h3 class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg">Jagatpura Greens</h3>
+                      <p class="font-body text-body-md text-on-surface-muted">Jagatpura, Jaipur • Coordinator: <span class="text-on-surface">Riya Sharma</span></p>
+                      <p class="font-body text-label-sm text-on-surface-muted tabular-nums">Sun, 20 Dec 2026 • 11:00 AM (Visited)</p>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap sm:flex-col items-start sm:items-end justify-between gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-outline-variant">
+                    <button type="button" data-open-drawer="visit-drawer" class="px-2.5 py-1 rounded border border-outline-variant bg-surface-container font-body text-label-sm text-on-surface hover:border-champagne-gold transition-colors">Book Follow-Up</button>
+                    <a href="../property-detail/PropertyDetailView.html" class="font-body text-label-sm text-champagne-bronze hover:underline">View Cost Sheet</a>
+                  </div>
+                </article>
+              </div>
+            </section>
+
+            <!-- My Enquiries & Callback Requests Table -->
+            <section id="my-enquiries" aria-label="My Enquiries and Callback Requests" class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+                <div>
+                  <span class="font-body text-label-sm text-champagne-bronze uppercase" data-design-text-token="label-sm">Verified Enquiry Ledger</span>
+                  <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">My Enquiries &amp; Callback Requests</h2>
+                </div>
+
+                <!-- Filter Pills -->
+                <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter enquiries by status">
+                  <button type="button" data-enq-filter="all" class="enq-filter-btn px-2.5 py-1 rounded bg-primary text-on-primary font-body text-label-sm">All (4)</button>
+                  <button type="button" data-enq-filter="Site Visit Scheduled" class="enq-filter-btn px-2.5 py-1 rounded border border-outline-variant bg-surface text-on-surface-muted hover:text-on-surface font-body text-label-sm">Visit Scheduled</button>
+                  <button type="button" data-enq-filter="In Discussion" class="enq-filter-btn px-2.5 py-1 rounded border border-outline-variant bg-surface text-on-surface-muted hover:text-on-surface font-body text-label-sm">In Discussion</button>
+                  <button type="button" data-enq-filter="Contacted" class="enq-filter-btn px-2.5 py-1 rounded border border-outline-variant bg-surface text-on-surface-muted hover:text-on-surface font-body text-label-sm">Contacted</button>
+                  <button type="button" data-enq-filter="New" class="enq-filter-btn px-2.5 py-1 rounded border border-outline-variant bg-surface text-on-surface-muted hover:text-on-surface font-body text-label-sm">New</button>
+                </div>
+              </div>
+
+              <div class="overflow-x-auto border border-outline-variant rounded-md">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="bg-surface-container-low border-b border-outline-variant">
+                      <th class="px-gutter-md py-3 font-body text-label-sm text-on-surface-muted uppercase">Project &amp; Verification</th>
+                      <th class="px-gutter-md py-3 font-body text-label-sm text-on-surface-muted uppercase">Config / Budget</th>
+                      <th class="px-gutter-md py-3 font-body text-label-sm text-on-surface-muted uppercase">Enquiry Date</th>
+                      <th class="px-gutter-md py-3 font-body text-label-sm text-on-surface-muted uppercase">Follow-Up Status</th>
+                      <th class="px-gutter-md py-3 font-body text-label-sm text-on-surface-muted uppercase text-right">Updates</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-outline-variant">
+                    <tr class="enq-row hover:bg-surface-container-low/60 transition-colors" data-status="Site Visit Scheduled">
+                      <td class="px-gutter-md py-3.5">
+                        <div class="flex flex-col gap-1">
+                          <div class="flex items-center gap-2">
+                            <span class="font-body text-label-lg text-on-surface">Amber Residency</span>
+                            <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-sm bg-emerald-tint text-on-emerald-tint font-body text-label-sm">
+                              <span class="material-symbols-outlined text-[12px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">verified</span>
+                              <span>Verified</span>
+                            </span>
+                          </div>
+                          <span class="inline-flex items-center gap-1 font-body text-label-sm text-emerald-verified">
+                            <span>Email OTP Verified &#10003;</span>
+                          </span>
+                        </div>
+                      </td>
+                      <td class="px-gutter-md py-3.5 font-body text-body-md text-on-surface tabular-nums">3 BHK • ₹1.45 Cr</td>
+                      <td class="px-gutter-md py-3.5 font-body text-body-md text-on-surface-muted tabular-nums">22 Dec 2026</td>
+                      <td class="px-gutter-md py-3.5">
+                        <span class="px-2.5 py-1 rounded-full bg-emerald-tint text-on-emerald-tint font-body text-label-sm">Site Visit Scheduled</span>
+                      </td>
+                      <td class="px-gutter-md py-3.5 text-right">
+                        <button type="button" data-open-updates="Amber Residency" class="px-3 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-body text-label-sm hover:border-champagne-gold transition-colors">View Updates</button>
+                      </td>
+                    </tr>
+
+                    <tr class="enq-row hover:bg-surface-container-low/60 transition-colors" data-status="In Discussion">
+                      <td class="px-gutter-md py-3.5">
+                        <div class="flex flex-col gap-1">
+                          <div class="flex items-center gap-2">
+                            <span class="font-body text-label-lg text-on-surface">Aravalli Luxury Villas</span>
+                            <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-sm bg-emerald-tint text-on-emerald-tint font-body text-label-sm">
+                              <span class="material-symbols-outlined text-[12px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">verified</span>
+                              <span>Verified</span>
+                            </span>
+                          </div>
+                          <span class="inline-flex items-center gap-1 font-body text-label-sm text-emerald-verified">
+                            <span>Email OTP Verified &#10003;</span>
+                          </span>
+                        </div>
+                      </td>
+                      <td class="px-gutter-md py-3.5 font-body text-body-md text-on-surface tabular-nums">4+ BHK • ₹3.20 Cr</td>
+                      <td class="px-gutter-md py-3.5 font-body text-body-md text-on-surface-muted tabular-nums">20 Dec 2026</td>
+                      <td class="px-gutter-md py-3.5">
+                        <span class="px-2.5 py-1 rounded-full bg-champagne-tint text-on-champagne-tint font-body text-label-sm">In Discussion</span>
+                      </td>
+                      <td class="px-gutter-md py-3.5 text-right">
+                        <button type="button" data-open-updates="Aravalli Luxury Villas" class="px-3 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-body text-label-sm hover:border-champagne-gold transition-colors">View Updates</button>
+                      </td>
+                    </tr>
+
+                    <tr class="enq-row hover:bg-surface-container-low/60 transition-colors" data-status="Contacted">
+                      <td class="px-gutter-md py-3.5">
+                        <div class="flex flex-col gap-1">
+                          <div class="flex items-center gap-2">
+                            <span class="font-body text-label-lg text-on-surface">Jagatpura Greens</span>
+                            <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-sm bg-emerald-tint text-on-emerald-tint font-body text-label-sm">
+                              <span class="material-symbols-outlined text-[12px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">verified</span>
+                              <span>Verified</span>
+                            </span>
+                          </div>
+                          <span class="inline-flex items-center gap-1 font-body text-label-sm text-emerald-verified">
+                            <span>Email OTP Verified &#10003;</span>
+                          </span>
+                        </div>
+                      </td>
+                      <td class="px-gutter-md py-3.5 font-body text-body-md text-on-surface tabular-nums">3 BHK • ₹92.5 L</td>
+                      <td class="px-gutter-md py-3.5 font-body text-body-md text-on-surface-muted tabular-nums">18 Dec 2026</td>
+                      <td class="px-gutter-md py-3.5">
+                        <span class="px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant text-on-surface font-body text-label-sm">Contacted</span>
+                      </td>
+                      <td class="px-gutter-md py-3.5 text-right">
+                        <button type="button" data-open-updates="Jagatpura Greens" class="px-3 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-body text-label-sm hover:border-champagne-gold transition-colors">View Updates</button>
+                      </td>
+                    </tr>
+
+                    <tr class="enq-row hover:bg-surface-container-low/60 transition-colors" data-status="New">
+                      <td class="px-gutter-md py-3.5">
+                        <div class="flex flex-col gap-1">
+                          <div class="flex items-center gap-2">
+                            <span class="font-body text-label-lg text-on-surface">Sitapura Commerce Park</span>
+                            <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-sm bg-emerald-tint text-on-emerald-tint font-body text-label-sm">
+                              <span class="material-symbols-outlined text-[12px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">verified</span>
+                              <span>Verified</span>
+                            </span>
+                          </div>
+                          <span class="inline-flex items-center gap-1 font-body text-label-sm text-emerald-verified">
+                            <span>Email OTP Verified &#10003;</span>
+                          </span>
+                        </div>
+                      </td>
+                      <td class="px-gutter-md py-3.5 font-body text-body-md text-on-surface tabular-nums">Office • ₹1.10 Cr</td>
+                      <td class="px-gutter-md py-3.5 font-body text-body-md text-on-surface-muted tabular-nums">25 Dec 2026</td>
+                      <td class="px-gutter-md py-3.5">
+                        <span class="px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant text-on-surface-muted font-body text-label-sm">New</span>
+                      </td>
+                      <td class="px-gutter-md py-3.5 text-right">
+                        <button type="button" data-open-updates="Sitapura Commerce Park" class="px-3 py-1.5 rounded border border-outline-variant bg-surface text-on-surface font-body text-label-sm hover:border-champagne-gold transition-colors">View Updates</button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <!-- Right-Side Info & Transparency Panel (4 cols) -->
+          <aside aria-label="Verification Transparency and Quick Tools" class="lg:col-span-4 lg:sticky lg:top-24 flex flex-col gap-gutter-lg">
+
+            <!-- Calm Offline Finalization Transparency Card -->
+            <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[20px] text-emerald-verified" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">verified_user</span>
+                <span class="font-body text-label-sm text-emerald-verified uppercase" data-design-text-token="label-sm">Zero Online Payment Guarantee</span>
+              </div>
+              <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Transparent Offline Booking</h2>
+              <p class="font-body text-body-md text-on-surface-muted text-pretty" data-design-text-token="body-md">
+                Bookings are finalized offline at the builder's office and dual-verified by our team (Builder Confirm + CRM Verify). No direct online booking payments are collected on this portal.
+              </p>
+              <div class="pt-gutter-sm border-t border-outline-variant flex flex-col gap-2">
+                <div class="flex items-center justify-between">
+                  <span class="font-body text-label-sm text-on-surface-muted">Step 1</span>
+                  <span class="font-body text-label-sm text-on-surface">Builder Allotment Confirmation</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="font-body text-label-sm text-on-surface-muted">Step 2</span>
+                  <span class="font-body text-label-sm text-on-surface">Edno CRM Dual-Verification</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Dedicated Advisory Coordinator -->
+            <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between">
+                <span class="font-body text-label-sm text-champagne-bronze uppercase" data-design-text-token="label-sm">Jaipur Advisory Desk</span>
+                <span class="font-mono text-mono-sm text-emerald-verified">ACTIVE</span>
+              </div>
+              <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-full bg-primary text-on-primary font-body text-label-lg flex items-center justify-center shrink-0">RS</div>
+                <div class="flex flex-col">
+                  <span class="font-body text-title-md text-on-surface">Riya Sharma</span>
+                  <span class="font-body text-label-sm text-on-surface-muted">Senior Property Coordinator • Jaipur</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 pt-1">
+                <button type="button" data-open-drawer="visit-drawer" class="flex-1 py-2 px-3 rounded bg-primary text-on-primary font-body text-label-sm hover:bg-on-surface-muted transition-colors">
+                  Book Site Visit
+                </button>
+                <button type="button" data-open-drawer="profile-drawer" class="flex-1 py-2 px-3 rounded border border-outline-variant bg-surface text-on-surface font-body text-label-sm hover:border-champagne-gold transition-colors">
+                  Alert Settings
+                </button>
+              </div>
+            </div>
+
+          </aside>
+        </div>
+
+        <!-- Saved & Shortlisted Projects Grid (3-Column Architectural Grid) -->
+        <section id="saved-projects" aria-label="Saved and Shortlisted Projects" class="pt-gutter-xl border-t border-outline-variant flex flex-col gap-gutter-lg">
+          <div class="flex flex-wrap items-end justify-between gap-gutter-md">
+            <div>
+              <span class="font-body text-label-sm text-champagne-bronze uppercase" data-design-text-token="label-sm">Your Shortlist</span>
+              <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Saved &amp; Shortlisted Projects</h2>
+            </div>
+            <a href="../jaipur-discovery-portal/JaipurDiscoveryPortal.html#projects" class="inline-flex items-center gap-1.5 font-body text-label-lg text-on-surface hover:text-champagne-gold transition-colors duration-state-change">
+              <span data-design-text-token="label-lg">Explore More Jaipur Projects</span>
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+            </a>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+            <!-- Saved Card 1: Flat -->
+            <article class="group h-full bg-surface-container border border-outline-variant hover:border-champagne-gold rounded-md overflow-hidden flex flex-col justify-between transition-colors duration-state-change">
+              <div>
+                <div class="relative h-48 overflow-hidden bg-surface-container-low">
+                  <img src="../../images/proj_amber_residency.jpg" alt="Amber Residency" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-card-media-zoom ease-card-media-zoom" />
+                  <span class="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-emerald-tint text-on-emerald-tint font-body text-label-sm">
+                    <span class="material-symbols-outlined text-[13px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">verified</span>
+                    Verified
+                  </span>
+                  <span class="absolute bottom-3 right-3 px-2 py-0.5 rounded-sm bg-primary/85 text-on-primary font-body text-label-sm tabular-nums">Updated 2h ago</span>
+                </div>
+                <div class="p-gutter-md flex flex-col gap-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-body text-label-sm text-on-surface-muted uppercase">Ashadeep Buildcon</span>
+                    <span class="font-body text-label-sm text-on-surface-muted">Flat</span>
+                  </div>
+                  <h3 class="font-headline text-headline-md text-on-surface">Amber Residency</h3>
+                  <p class="font-body text-body-md text-on-surface-muted">Civil Lines, Jaipur • 3 &amp; 4 BHK</p>
+                  <div class="pt-1 flex items-baseline justify-between">
+                    <span class="font-body text-label-sm text-on-surface-muted uppercase">Starting</span>
+                    <span class="font-body text-title-lg text-on-surface tabular-nums">₹1.45 Cr</span>
+                  </div>
+                  <div class="pt-2 flex flex-wrap items-center gap-1.5 border-t border-outline-variant">
+                    <a href="../property-detail/PropertyDetailView.html" class="px-2 py-1 rounded bg-surface-container-low border border-outline-variant font-body text-label-sm text-on-surface hover:border-champagne-gold">Floor Plans</a>
+                    <a href="../property-detail/PropertyDetailView.html" class="px-2 py-1 rounded bg-surface-container-low border border-outline-variant font-body text-label-sm text-on-surface hover:border-champagne-gold">Brochure</a>
+                    <a href="../property-detail/PropertyDetailView.html" class="px-2 py-1 rounded bg-surface-container-low border border-outline-variant font-body text-label-sm text-on-surface hover:border-champagne-gold">Price List</a>
+                  </div>
+                </div>
+              </div>
+              <footer class="px-gutter-md py-3 border-t border-outline-variant bg-surface-container-low flex items-center justify-between">
+                <a href="../property-detail/PropertyDetailView.html" class="font-body text-label-sm text-on-surface hover:text-champagne-gold">View Details</a>
+                <button type="button" data-open-drawer="visit-drawer" data-project="Amber Residency" class="font-body text-label-sm text-emerald-verified hover:underline">Schedule Site Visit</button>
+              </footer>
+            </article>
+
+            <!-- Saved Card 2: Villa -->
+            <article class="group h-full bg-surface-container border border-outline-variant hover:border-champagne-gold rounded-md overflow-hidden flex flex-col justify-between transition-colors duration-state-change">
+              <div>
+                <div class="relative h-48 overflow-hidden bg-surface-container-low">
+                  <img src="../../images/proj_aravalli_villas.jpg" alt="Aravalli Luxury Villas" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-card-media-zoom ease-card-media-zoom" />
+                  <span class="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-emerald-tint text-on-emerald-tint font-body text-label-sm">
+                    <span class="material-symbols-outlined text-[13px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">verified</span>
+                    Verified
+                  </span>
+                  <span class="absolute bottom-3 right-3 px-2 py-0.5 rounded-sm bg-primary/85 text-on-primary font-body text-label-sm tabular-nums">Updated 4h ago</span>
+                </div>
+                <div class="p-gutter-md flex flex-col gap-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-body text-label-sm text-on-surface-muted uppercase">Suryansh Estates</span>
+                    <span class="font-body text-label-sm text-on-surface-muted">Villa</span>
+                  </div>
+                  <h3 class="font-headline text-headline-md text-on-surface">Aravalli Luxury Villas</h3>
+                  <p class="font-body text-body-md text-on-surface-muted">Vaishali Nagar, Jaipur • 4+ BHK</p>
+                  <div class="pt-1 flex items-baseline justify-between">
+                    <span class="font-body text-label-sm text-on-surface-muted uppercase">Starting</span>
+                    <span class="font-body text-title-lg text-on-surface tabular-nums">₹3.20 Cr</span>
+                  </div>
+                  <div class="pt-2 flex flex-wrap items-center gap-1.5 border-t border-outline-variant">
+                    <a href="../property-detail/PropertyDetailView.html" class="px-2 py-1 rounded bg-surface-container-low border border-outline-variant font-body text-label-sm text-on-surface hover:border-champagne-gold">Floor Plans</a>
+                    <a href="../property-detail/PropertyDetailView.html" class="px-2 py-1 rounded bg-surface-container-low border border-outline-variant font-body text-label-sm text-on-surface hover:border-champagne-gold">Brochure</a>
+                    <a href="../property-detail/PropertyDetailView.html" class="px-2 py-1 rounded bg-surface-container-low border border-outline-variant font-body text-label-sm text-on-surface hover:border-champagne-gold">Price List</a>
+                  </div>
+                </div>
+              </div>
+              <footer class="px-gutter-md py-3 border-t border-outline-variant bg-surface-container-low flex items-center justify-between">
+                <a href="../property-detail/PropertyDetailView.html" class="font-body text-label-sm text-on-surface hover:text-champagne-gold">View Details</a>
+                <button type="button" data-open-drawer="visit-drawer" data-project="Aravalli Luxury Villas" class="font-body text-label-sm text-emerald-verified hover:underline">Schedule Site Visit</button>
+              </footer>
+            </article>
+
+            <!-- Saved Card 3: Commercial -->
+            <article class="group h-full bg-surface-container border border-outline-variant hover:border-champagne-gold rounded-md overflow-hidden flex flex-col justify-between transition-colors duration-state-change">
+              <div>
+                <div class="relative h-48 overflow-hidden bg-surface-container-low">
+                  <img src="../../images/proj_sitapura_commerce.jpg" alt="Sitapura Commerce Park" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-card-media-zoom ease-card-media-zoom" />
+                  <span class="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-emerald-tint text-on-emerald-tint font-body text-label-sm">
+                    <span class="material-symbols-outlined text-[13px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">verified</span>
+                    Verified
+                  </span>
+                  <span class="absolute bottom-3 right-3 px-2 py-0.5 rounded-sm bg-primary/85 text-on-primary font-body text-label-sm tabular-nums">Updated 1d ago</span>
+                </div>
+                <div class="p-gutter-md flex flex-col gap-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-body text-label-sm text-on-surface-muted uppercase">Vardhman Infra</span>
+                    <span class="font-body text-label-sm text-on-surface-muted">Commercial</span>
+                  </div>
+                  <h3 class="font-headline text-headline-md text-on-surface">Sitapura Commerce Park</h3>
+                  <p class="font-body text-body-md text-on-surface-muted">Tonk Road, Jaipur • Grade-A Office</p>
+                  <div class="pt-1 flex items-baseline justify-between">
+                    <span class="font-body text-label-sm text-on-surface-muted uppercase">Starting</span>
+                    <span class="font-body text-title-lg text-on-surface tabular-nums">₹1.10 Cr</span>
+                  </div>
+                  <div class="pt-2 flex flex-wrap items-center gap-1.5 border-t border-outline-variant">
+                    <a href="../property-detail/PropertyDetailView.html" class="px-2 py-1 rounded bg-surface-container-low border border-outline-variant font-body text-label-sm text-on-surface hover:border-champagne-gold">Floor Plans</a>
+                    <a href="../property-detail/PropertyDetailView.html" class="px-2 py-1 rounded bg-surface-container-low border border-outline-variant font-body text-label-sm text-on-surface hover:border-champagne-gold">Brochure</a>
+                    <a href="../property-detail/PropertyDetailView.html" class="px-2 py-1 rounded bg-surface-container-low border border-outline-variant font-body text-label-sm text-on-surface hover:border-champagne-gold">Price List</a>
+                  </div>
+                </div>
+              </div>
+              <footer class="px-gutter-md py-3 border-t border-outline-variant bg-surface-container-low flex items-center justify-between">
+                <a href="../property-detail/PropertyDetailView.html" class="font-body text-label-sm text-on-surface hover:text-champagne-gold">View Details</a>
+                <button type="button" data-open-drawer="visit-drawer" data-project="Sitapura Commerce Park" class="font-body text-label-sm text-emerald-verified hover:underline">Schedule Site Visit</button>
+              </footer>
+            </article>
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-primary text-on-primary border-t border-on-surface-muted/20">
+      <div class="max-w-[1280px] mx-auto px-gutter-md lg:px-page-margin py-gutter-xl flex flex-col sm:flex-row items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-2.5">
+          <span class="font-body font-black text-[17px] tracking-widest uppercase">EDNO</span>
+          <span class="font-body text-label-sm text-on-primary/70 uppercase tracking-wider">Realty • Jaipur Customer Portal</span>
+        </div>
+        <p class="font-mono text-mono-sm text-champagne-gold" data-design-text-token="mono-sm">
+          OFFLINE BUILDER-OFFICE FINALIZATION • ZERO PORTAL PAYMENTS
+        </p>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- Slide-Over Drawer 1: Site Visit Booking Drawer -->
+  <div id="visit-drawer" hidden class="fixed inset-0 z-50 flex justify-end bg-primary/50">
+    <div class="w-full max-w-md bg-surface-container border-l border-outline-variant min-h-screen p-gutter-lg flex flex-col justify-between gap-gutter-lg overflow-y-auto">
+      <div class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between pb-gutter-sm border-b border-outline-variant">
+          <div>
+            <span class="font-body text-label-sm text-champagne-bronze uppercase">Guided Tour Request</span>
+            <h2 class="font-headline text-headline-md text-on-surface">Book Site Visit</h2>
+          </div>
+          <button type="button" data-close-drawer class="w-8 h-8 rounded border border-outline-variant flex items-center justify-center text-on-surface-muted hover:text-on-surface" aria-label="Close drawer">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <form id="drawer-visit-form" class="flex flex-col gap-gutter-md">
+          <div class="flex flex-col gap-1">
+            <label for="drawer-visit-project" class="font-body text-label-sm text-on-surface-muted uppercase">Select Project</label>
+            <select id="drawer-visit-project" class="rounded border-outline-variant bg-surface text-on-surface font-body text-body-md py-2 px-3 focus:border-champagne-gold focus:ring-champagne-gold">
+              <option value="Amber Residency">Amber Residency — Civil Lines</option>
+              <option value="Aravalli Luxury Villas">Aravalli Luxury Villas — Vaishali Nagar</option>
+              <option value="Jagatpura Greens">Jagatpura Greens — Jagatpura</option>
+              <option value="Sitapura Commerce Park">Sitapura Commerce Park — Tonk Road</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-gutter-sm">
+            <div class="flex flex-col gap-1">
+              <label for="drawer-visit-date" class="font-body text-label-sm text-on-surface-muted uppercase">Preferred Date</label>
+              <input id="drawer-visit-date" type="date" value="2026-12-27" class="rounded border-outline-variant bg-surface text-on-surface font-body text-body-md py-2 px-3 tabular-nums focus:border-champagne-gold focus:ring-champagne-gold" />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label for="drawer-visit-time" class="font-body text-label-sm text-on-surface-muted uppercase">Time Slot</label>
+              <select id="drawer-visit-time" class="rounded border-outline-variant bg-surface text-on-surface font-body text-body-md py-2 px-3 tabular-nums focus:border-champagne-gold focus:ring-champagne-gold">
+                <option>10:30 AM</option>
+                <option>12:30 PM</option>
+                <option>03:30 PM</option>
+                <option>05:00 PM</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <label for="drawer-visit-notes" class="font-body text-label-sm text-on-surface-muted uppercase">Pickup / Visit Notes</label>
+            <textarea id="drawer-visit-notes" rows="3" placeholder="Optional pickup address in Jaipur or specific unit floor preference..." class="rounded border-outline-variant bg-surface text-on-surface font-body text-body-md py-2 px-3 focus:border-champagne-gold focus:ring-champagne-gold"></textarea>
+          </div>
+
+          <!-- Reminder Preference Toggles -->
+          <div class="p-3.5 rounded bg-surface-container-low border border-outline-variant flex flex-col gap-2">
+            <span class="font-body text-label-sm text-on-surface uppercase">Reminder Preferences</span>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="font-body text-body-md text-on-surface">WhatsApp Visit Alerts</span>
+              <input type="checkbox" checked class="rounded border-outline text-primary focus:ring-champagne-gold" />
+            </label>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="font-body text-body-md text-on-surface">SMS Gate Pass</span>
+              <input type="checkbox" checked class="rounded border-outline text-primary focus:ring-champagne-gold" />
+            </label>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="font-body text-body-md text-on-surface">Email Calendar Invite</span>
+              <input type="checkbox" checked class="rounded border-outline text-primary focus:ring-champagne-gold" />
+            </label>
+          </div>
+
+          <!-- Confirmation Summary -->
+          <div class="p-3 rounded bg-emerald-tint text-on-emerald-tint font-body text-label-sm flex items-start gap-2">
+            <span class="material-symbols-outlined text-[16px] text-emerald-verified shrink-0 mt-0.5" aria-hidden="true">info</span>
+            <span>Your coordinator will confirm gate access within 15 minutes. Zero online fees required.</span>
+          </div>
+
+          <button type="submit" class="w-full py-2.5 px-4 rounded bg-primary text-on-primary font-body text-label-lg hover:bg-on-surface-muted transition-colors">
+            Confirm Site Visit Request
+          </button>
+
+          <div id="drawer-visit-success" hidden class="p-3 rounded bg-emerald-tint text-on-emerald-tint font-body text-body-md">
+            Site visit scheduled! Reminder preferences saved.
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Slide-Over Drawer 2: Profile & Preferences Drawer -->
+  <div id="profile-drawer" hidden class="fixed inset-0 z-50 flex justify-end bg-primary/50">
+    <div class="w-full max-w-md bg-surface-container border-l border-outline-variant min-h-screen p-gutter-lg flex flex-col justify-between gap-gutter-lg overflow-y-auto">
+      <div class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between pb-gutter-sm border-b border-outline-variant">
+          <div>
+            <span class="font-body text-label-sm text-champagne-bronze uppercase">Account &amp; Consent</span>
+            <h2 class="font-headline text-headline-md text-on-surface">Profile &amp; Preferences</h2>
+          </div>
+          <button type="button" data-close-drawer class="w-8 h-8 rounded border border-outline-variant flex items-center justify-center text-on-surface-muted hover:text-on-surface" aria-label="Close drawer">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <div class="flex flex-col gap-gutter-sm p-gutter-md rounded bg-surface-container-low border border-outline-variant">
+          <div class="flex items-center justify-between">
+            <span class="font-body text-label-sm text-on-surface-muted">Full Name</span>
+            <span class="font-body text-label-lg text-on-surface">Ananya Malhotra</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="font-body text-label-sm text-on-surface-muted">Verified Mobile</span>
+            <span class="font-mono text-mono-sm text-on-surface tabular-nums">+91 98290 44510 &#10003;</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="font-body text-label-sm text-on-surface-muted">Verified Email</span>
+            <span class="font-mono text-mono-sm text-emerald-verified">ananya.m@gmail.com &#10003;</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="font-body text-label-sm text-on-surface-muted">City Preference</span>
+            <span class="font-body text-label-lg text-on-surface">Jaipur</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2.5 p-gutter-md rounded border border-outline-variant">
+          <span class="font-body text-label-sm text-on-surface uppercase">Communication Consent</span>
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="font-body text-body-md text-on-surface">WhatsApp Property Updates</span>
+            <input type="checkbox" checked class="rounded border-outline text-primary focus:ring-champagne-gold" />
+          </label>
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="font-body text-body-md text-on-surface">SMS Site Visit Reminders</span>
+            <input type="checkbox" checked class="rounded border-outline text-primary focus:ring-champagne-gold" />
+          </label>
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="font-body text-body-md text-on-surface">Email Cost Sheet &amp; RERA Alerts</span>
+            <input type="checkbox" checked class="rounded border-outline text-primary focus:ring-champagne-gold" />
+          </label>
+        </div>
+
+        <div class="flex flex-col gap-2 p-gutter-md rounded bg-surface-container-low border border-outline-variant">
+          <span class="font-body text-label-sm text-on-surface uppercase">Active Session</span>
+          <div class="flex items-center justify-between">
+            <span class="font-body text-body-md text-on-surface-muted">Chrome • Jaipur, IN</span>
+            <span class="font-mono text-mono-sm text-emerald-verified">CURRENT</span>
+          </div>
+        </div>
+      </div>
+
+      <a href="../login-split-card/LoginSplitCard.html" class="w-full py-2.5 px-4 rounded border border-outline bg-surface text-center font-body text-label-lg text-on-surface hover:border-champagne-gold transition-colors">
+        Sign Out of All Devices
+      </a>
+    </div>
+  </div>
+
+  <!-- Slide-Over Drawer 3: Enquiry Updates History Drawer -->
+  <div id="updates-drawer" hidden class="fixed inset-0 z-50 flex justify-end bg-primary/50">
+    <div class="w-full max-w-md bg-surface-container border-l border-outline-variant min-h-screen p-gutter-lg flex flex-col gap-gutter-lg overflow-y-auto">
+      <div class="flex items-center justify-between pb-gutter-sm border-b border-outline-variant">
+        <div>
+          <span class="font-body text-label-sm text-champagne-bronze uppercase">Follow-Up Timeline</span>
+          <h2 id="updates-project-title" class="font-headline text-headline-md text-on-surface">Amber Residency</h2>
+        </div>
+        <button type="button" data-close-drawer class="w-8 h-8 rounded border border-outline-variant flex items-center justify-center text-on-surface-muted hover:text-on-surface" aria-label="Close drawer">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <div class="flex flex-col gap-gutter-md">
+        <div class="p-3.5 rounded bg-surface-container-low border border-outline-variant flex flex-col gap-1">
+          <div class="flex items-center justify-between">
+            <span class="font-body text-label-sm text-emerald-verified">WhatsApp Reminder Sent</span>
+            <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums">Today, 09:15 AM</span>
+          </div>
+          <p class="font-body text-body-md text-on-surface-muted">Gate pass &amp; directions shared for your upcoming tour with Riya Sharma.</p>
+        </div>
+
+        <div class="p-3.5 rounded bg-surface-container-low border border-outline-variant flex flex-col gap-1">
+          <div class="flex items-center justify-between">
+            <span class="font-body text-label-sm text-on-surface">Coordinator Call Completed</span>
+            <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums">23 Dec, 04:30 PM</span>
+          </div>
+          <p class="font-body text-body-md text-on-surface-muted">Discussed 3 BHK East-facing availability and RERA allotment process.</p>
+        </div>
+
+        <div class="p-3.5 rounded bg-surface-container-low border border-outline-variant flex flex-col gap-1">
+          <div class="flex items-center justify-between">
+            <span class="font-body text-label-sm text-champagne-bronze">Email OTP Verified</span>
+            <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums">22 Dec, 11:10 AM</span>
+          </div>
+          <p class="font-body text-body-md text-on-surface-muted">Enquiry registered under Verified Partner code PR-JPR-0418.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // Notification & Avatar dropdowns
+      const bellBtn = document.getElementById("notif-bell-btn");
+      const notifPop = document.getElementById("notif-popover");
+      const avatarBtn = document.getElementById("avatar-menu-btn");
+      const avatarDrop = document.getElementById("avatar-dropdown");
+
+      if (bellBtn && notifPop) {
+        bellBtn.addEventListener("click", function () {
+          const open = notifPop.hidden;
+          notifPop.hidden = !open;
+          bellBtn.setAttribute("aria-expanded", String(open));
+          if (avatarDrop) avatarDrop.hidden = true;
+        });
+      }
+
+      if (avatarBtn && avatarDrop) {
+        avatarBtn.addEventListener("click", function () {
+          const open = avatarDrop.hidden;
+          avatarDrop.hidden = !open;
+          avatarBtn.setAttribute("aria-expanded", String(open));
+          if (notifPop) notifPop.hidden = true;
+        });
+      }
+
+      // Slide-over drawers
+      function closeAllDrawers() {
+        document.querySelectorAll("#visit-drawer, #profile-drawer, #updates-drawer").forEach(function (d) {
+          d.hidden = true;
+        });
+      }
+
+      document.querySelectorAll("[data-open-drawer]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          closeAllDrawers();
+          const id = btn.getAttribute("data-open-drawer");
+          const proj = btn.getAttribute("data-project");
+          const drawer = document.getElementById(id);
+          if (drawer) {
+            if (proj && id === "visit-drawer") {
+              const sel = document.getElementById("drawer-visit-project");
+              if (sel) sel.value = proj;
+            }
+            drawer.hidden = false;
+          }
+          if (avatarDrop) avatarDrop.hidden = true;
+          if (notifPop) notifPop.hidden = true;
+        });
+      });
+
+      document.querySelectorAll("[data-open-updates]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          closeAllDrawers();
+          const proj = btn.getAttribute("data-open-updates");
+          const titleEl = document.getElementById("updates-project-title");
+          if (titleEl && proj) titleEl.textContent = proj;
+          const drawer = document.getElementById("updates-drawer");
+          if (drawer) drawer.hidden = false;
+        });
+      });
+
+      document.querySelectorAll("[data-close-drawer]").forEach(function (btn) {
+        btn.addEventListener("click", closeAllDrawers);
+      });
+
+      // Enquiry filter pills
+      document.querySelectorAll(".enq-filter-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const filter = btn.getAttribute("data-enq-filter");
+          document.querySelectorAll(".enq-filter-btn").forEach(function (b) {
+            b.className = "enq-filter-btn px-2.5 py-1 rounded border border-outline-variant bg-surface text-on-surface-muted hover:text-on-surface font-body text-label-sm";
+          });
+          btn.className = "enq-filter-btn px-2.5 py-1 rounded bg-primary text-on-primary font-body text-label-sm";
+
+          document.querySelectorAll(".enq-row").forEach(function (row) {
+            const st = row.getAttribute("data-status");
+            row.hidden = filter !== "all" && st !== filter;
+          });
+        });
+      });
+
+      // Drawer visit form submit
+      const drawerVisitForm = document.getElementById("drawer-visit-form");
+      const drawerVisitSuccess = document.getElementById("drawer-visit-success");
+      if (drawerVisitForm && drawerVisitSuccess) {
+        drawerVisitForm.addEventListener("submit", function (e) {
+          e.preventDefault();
+          drawerVisitSuccess.hidden = false;
+        });
+      }
+
+      // Quick calendar & cancel feedback
+      document.querySelectorAll(".visit-cal-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          btn.textContent = "Added ✓";
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

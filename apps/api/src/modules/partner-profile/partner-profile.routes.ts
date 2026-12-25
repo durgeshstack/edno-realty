@@ -46,7 +46,12 @@ const mobileVerifyOtpSchema = z.object({
 
 const businessSchema = z.object({
   business_name: z.string().trim().min(2).max(200).optional(),
-  gstin: z.string().trim().max(20).optional(),
+  gstin: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/, 'Enter a valid 15-character GSTIN')
+    .optional(),
   business_address: z.string().trim().max(500).optional(),
   rera_agent_number: z.string().trim().max(100).optional(),
 });

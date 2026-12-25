@@ -137,6 +137,16 @@ export function PartnerCommissionDetailPage({ rawId }: { rawId: string }): React
             <p><span className="text-muted-foreground">Base Type:</span> {detail.rule_snapshot.commission_base_type.replace(/_/g, ' ')}</p>
             <p><span className="text-muted-foreground">Slab Period:</span> {detail.rule_snapshot.evaluation_period}</p>
             <p><span className="text-muted-foreground">Calculation Type:</span> {detail.rule_snapshot.slab_calculation_type.replace(/_/g, ' ')}</p>
+            {detail.rule_snapshot.slab_unlocked ? (
+              <p>
+                <span className="text-muted-foreground">Slab Unlocked:</span>{' '}
+                {detail.rule_snapshot.slab_unlocked.min_units ?? 0}–
+                {detail.rule_snapshot.slab_unlocked.max_units ?? '∞'} units
+                {detail.rule_snapshot.slab_unlocked.rate_percent !== undefined
+                  ? ` (${detail.rule_snapshot.slab_unlocked.rate_percent}%)`
+                  : ''}
+              </p>
+            ) : null}
           </div>
         </Card>
 

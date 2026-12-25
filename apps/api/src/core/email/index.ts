@@ -315,6 +315,33 @@ export const emailTemplates = {
     };
   },
 
+  customerVerificationOtp(params: {
+    name: string;
+    code: string;
+    projectName: string;
+    flowLabel: 'property enquiry' | 'site visit request';
+    expiresMinutes: number;
+  }): Omit<EmailMessage, 'to'> {
+    const safeName = escapeHtml(params.name);
+    const safeProject = escapeHtml(params.projectName);
+    const safeCode = escapeHtml(params.code);
+    const body = `
+      <h2 style="margin:0 0 12px;">Verify your ${params.flowLabel}</h2>
+      <p>Hi ${safeName},</p>
+      <p>Use the one-time verification code below to confirm your ${params.flowLabel} for <strong>${safeProject}</strong>:</p>
+      <div style="margin:20px 0;padding:16px 20px;background:#f4f4f5;border-radius:10px;text-align:center;font-size:28px;font-weight:700;letter-spacing:8px;font-family:monospace;">
+        ${safeCode}
+      </div>
+      <p style="font-size:13px;color:#52525b;">This code expires in ${params.expiresMinutes} minutes. If you did not submit this request, please ignore this email.</p>
+    `;
+    return {
+      subject: `${params.code} is your EDNO Realty verification code`,
+      html: renderEmailLayout('Verify Your Email', body),
+      text: `Hi ${params.name},\n\nYour EDNO Realty verification code for ${params.projectName} (${params.flowLabel}) is: ${params.code}\n\nThis code expires in ${params.expiresMinutes} minutes.`,
+      templateName: 'customer_verification_otp',
+    };
+  },
+
   bookingUpdate(params: {
     recipientName: string;
     bookingCode: string;

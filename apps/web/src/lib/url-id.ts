@@ -50,3 +50,33 @@ export function decodeRouteId(token: string): number | null {
   const id = (masked ^ OBFUSCATION_MASK) >>> 0;
   return id;
 }
+
+/**
+ * Rewrites raw numeric partner detail links returned by API feeds/notifications
+ * (e.g. `/partner/leads/42#top`) into encoded route tokens (`/partner/leads/<hex10>#top`).
+ */
+export function normalizePartnerLink(link: string | null | undefined): string {
+  if (!link) return '/partner/dashboard';
+  return link.replace(
+    /^(\/partner\/(?:leads|bookings|projects|commissions|payouts)\/)(\d+)(?=$|[/?#])/,
+    (_match, prefix: string, rawId: string) => {
+      const id = Number.parseInt(rawId, 10);
+      return Number.isSafeInteger(id) && id >= 0 ? `${prefix}${encodeRouteId(id)}` : `${prefix}${rawId}`;
+    },
+  );
+}
+
+/**
+ * Rewrites raw numeric builder detail links returned by notification APIs
+ * (e.g. `/builder/bookings/42`) into encoded route tokens (`/builder/bookings/<hex10>`).
+ */
+export function normalizeBuilderLink(link: string | null | undefined): string {
+  if (!link) return '/builder/dashboard';
+  return link.replace(
+    /^(\/builder\/(?:bookings|projects|commissions|inventory\/units)\/)(\d+)(?=$|[/?#])/,
+    (_match, prefix: string, rawId: string) => {
+      const id = Number.parseInt(rawId, 10);
+      return Number.isSafeInteger(id) && id >= 0 ? `${prefix}${encodeRouteId(id)}` : `${prefix}${rawId}`;
+    },
+  );
+}

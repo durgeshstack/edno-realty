@@ -608,6 +608,13 @@ export function PartnerSecurityPage(): React.JSX.Element {
                     ))}
                   </div>
                   <div className="flex justify-end gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void navigator.clipboard?.writeText(backupCodes.join('\n'))}
+                    >
+                      Copy All
+                    </Button>
                     <Button variant="outline" size="sm" onClick={() => downloadBackupTxt(backupCodes)}>
                       Download TXT
                     </Button>

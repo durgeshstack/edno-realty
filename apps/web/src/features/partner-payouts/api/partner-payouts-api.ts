@@ -1,5 +1,5 @@
 import type { ApiSuccessResponse } from '@real-estate/shared';
-import { apiClient, getApiBaseUrl } from '@/lib/api-client';
+import { apiClient, getAccessToken, getApiBaseUrl } from '@/lib/api-client';
 
 export interface PartnerPayoutSummaryResponse {
   partner_id: number;
@@ -179,9 +179,21 @@ export const partnerPayoutsApi = {
 
   downloadPdf: async (id: number | string, kind: 'receipt' | 'statement', payoutCode: string) => {
     const url = `${getApiBaseUrl()}/partner/payouts/${id}/${kind}`;
-    const res = await fetch(url, { credentials: 'include' });
+    const token = getAccessToken();
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    const res = await fetch(url, { credentials: 'include', headers });
     if (!res.ok) {
-      throw new Error('Failed to download PDF');
+      let message = 'Failed to download PDF';
+      try {
+        const body = (await res.json()) as { error?: { message?: string }; message?: string };
+        message = body.error?.message ?? body.message ?? message;
+      } catch {
+        // ignore parse error
+      }
+      throw new Error(message);
     }
     const blob = await res.blob();
     const objectUrl = URL.createObjectURL(blob);

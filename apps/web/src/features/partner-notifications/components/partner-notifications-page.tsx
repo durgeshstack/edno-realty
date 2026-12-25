@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { normalizePartnerLink } from '@/lib/url-id';
 import { cn } from '@/lib/utils';
 import {
   partnerNotificationsApi,
@@ -122,7 +123,7 @@ export function PartnerNotificationsPage(): React.JSX.Element {
         // continue navigation
       }
     }
-    router.push(item.link);
+    router.push(normalizePartnerLink(item.link));
   };
 
   return (

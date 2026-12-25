@@ -347,6 +347,15 @@ export function PartnerCommissionPage(): React.JSX.Element {
       ),
     },
     {
+      key: 'rate',
+      header: 'Rate',
+      cell: (row) => (
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {row.rate_applied !== null && row.rate_applied !== undefined ? `${row.rate_applied}%` : '—'}
+        </span>
+      ),
+    },
+    {
       key: 'amount',
       header: 'Amount',
       cell: (row) => (
@@ -357,6 +366,16 @@ export function PartnerCommissionPage(): React.JSX.Element {
           )}
         >
           {row.amount >= 0 ? `+${formatInr(row.amount)}` : formatInr(row.amount)}
+        </span>
+      ),
+    },
+    {
+      key: 'running_balance',
+      header: 'Running Balance',
+      className: 'text-right',
+      cell: (row) => (
+        <span className="font-medium text-foreground tabular-nums">
+          {row.running_balance !== undefined ? formatInr(row.running_balance) : '—'}
         </span>
       ),
     },

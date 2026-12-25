@@ -364,14 +364,21 @@ export async function getPartnerBookingDetail(scope: PartnerScope, bookingId: nu
           amount: num(comm.total_amount),
           status: String(comm.status),
           status_display: mapPartnerCommissionStatus(String(comm.status)),
-          calculated_at: toIso(comm.created_at),
-          view_details_link: `/partner/commissions`,
+          calculated_at: toIso(comm.calculated_at ?? comm.created_at),
+          paid_at: comm.paid_at ? toIso(comm.paid_at) : null,
+          view_details_link: `/partner/commissions/${Number(comm.id)}`,
         }
       : null,
     cancellation: isCancelled
       ? {
           cancelled_at: b.cancellation_date ? String(b.cancellation_date) : toIso(b.updated_at),
           reason: b.cancellation_reason ? String(b.cancellation_reason) : 'Cancelled',
+          category: b.cancellation_category ? String(b.cancellation_category) : null,
+          category_display: b.cancellation_category
+            ? String(b.cancellation_category)
+                .replace(/_/g, ' ')
+                .replace(/\b\w/g, (ch) => ch.toUpperCase())
+            : null,
         }
       : null,
     clawback: clawback

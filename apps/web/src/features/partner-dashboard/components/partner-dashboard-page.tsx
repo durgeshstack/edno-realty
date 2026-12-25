@@ -25,7 +25,7 @@ import { StaticDropdown } from '@/components/common/static-dropdown';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { encodeRouteId } from '@/lib/url-id';
+import { encodeRouteId, normalizePartnerLink } from '@/lib/url-id';
 import { cn } from '@/lib/utils';
 import {
   partnerDashboardApi,
@@ -538,7 +538,7 @@ export function PartnerDashboardPage(): React.JSX.Element {
                 {activity.events.map((ev, idx) => (
                   <Link
                     key={`${ev.type}-${idx}`}
-                    href={ev.link}
+                    href={normalizePartnerLink(ev.link)}
                     className="flex items-start justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/40"
                   >
                     <div className="flex items-start gap-3">

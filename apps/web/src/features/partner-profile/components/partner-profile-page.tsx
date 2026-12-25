@@ -450,7 +450,7 @@ export function PartnerProfilePage(): React.JSX.Element {
         </Card>
 
         {/* Bank Details */}
-        <Card className="space-y-4 p-5 text-sm">
+        <Card id="bank" className="space-y-4 p-5 text-sm">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold text-foreground">Bank Details</h2>
             <Button variant="outline" size="sm" onClick={openBankModal}>
@@ -545,7 +545,7 @@ export function PartnerProfilePage(): React.JSX.Element {
         </Card>
 
         {/* KYC Documents */}
-        <Card className="space-y-4 p-5 text-sm">
+        <Card id="kyc" className="space-y-4 p-5 text-sm">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold text-foreground">KYC Documents</h2>
             <span className="text-xs font-medium text-muted-foreground">

@@ -94,11 +94,14 @@ export interface PartnerBookingDetailResponse {
     status: string;
     status_display: string;
     calculated_at: string;
+    paid_at?: string | null;
     view_details_link: string;
   } | null;
   cancellation: {
     cancelled_at: string;
     reason: string;
+    category?: string | null;
+    category_display?: string | null;
   } | null;
   clawback: {
     id: number;

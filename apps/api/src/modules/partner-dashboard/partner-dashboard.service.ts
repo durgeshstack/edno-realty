@@ -422,7 +422,16 @@ export async function getPartnerReferralCode(scope: PartnerScope, bypassCache: b
 export async function getPartnerActivityFeed(scope: PartnerScope, bypassCache: boolean) {
   const cacheKey = `partner:${scope.id}:dashboard:activity-feed`;
   return withPartnerCache(cacheKey, 30, bypassCache, async () => {
-    const [submittedLeads, approvedLeads, rejectedLeads, bookings, commissions, payouts, clawbacks] =
+    const [
+      submittedLeads,
+      approvedLeads,
+      rejectedLeads,
+      createdBookings,
+      confirmedBookings,
+      commissions,
+      payouts,
+      clawbacks,
+    ] =
       await Promise.all([
         db('leads as l')
           .leftJoin('customers as c', 'c.id', 'l.customer_id')
@@ -468,9 +477,16 @@ export async function getPartnerActivityFeed(scope: PartnerScope, bypassCache: b
         db('bookings as b')
           .leftJoin('projects as p', 'p.id', 'b.project_id')
           .where('b.partner_id', scope.id)
-          .select('b.id', 'b.booking_code', 'b.status', 'p.name as project_name', 'b.created_at', 'b.updated_at')
+          .select('b.id', 'b.booking_code', 'p.name as project_name', 'b.created_at')
+          .orderBy('b.created_at', 'desc')
+          .limit(2),
+        db('bookings as b')
+          .leftJoin('projects as p', 'p.id', 'b.project_id')
+          .where('b.partner_id', scope.id)
+          .where('b.status', 'confirmed')
+          .select('b.id', 'b.booking_code', 'p.name as project_name', 'b.updated_at')
           .orderBy('b.updated_at', 'desc')
-          .limit(3),
+          .limit(2),
         db('partner_commissions as pc')
           .leftJoin('bookings as b', 'b.id', 'pc.booking_id')
           .where('pc.partner_id', scope.id)
@@ -528,13 +544,22 @@ export async function getPartnerActivityFeed(scope: PartnerScope, bypassCache: b
         icon: 'alert-triangle',
       });
     }
-    for (const b of bookings) {
-      const isConfirmed = b.status === 'confirmed';
+    for (const b of createdBookings) {
       events.push({
-        type: isConfirmed ? 'booking_confirmed' : 'booking_created',
-        title: `${isConfirmed ? 'Booking confirmed' : 'Booking created'}: ${String(b.booking_code)}`,
+        type: 'booking_created',
+        title: `Booking created: ${String(b.booking_code)}`,
         description: String(b.project_name ?? 'Project'),
-        timestamp: toIso(isConfirmed ? b.updated_at : b.created_at),
+        timestamp: toIso(b.created_at),
+        link: `/partner/bookings/${b.id}`,
+        icon: 'calendar',
+      });
+    }
+    for (const b of confirmedBookings) {
+      events.push({
+        type: 'booking_confirmed',
+        title: `Booking confirmed: ${String(b.booking_code)}`,
+        description: String(b.project_name ?? 'Project'),
+        timestamp: toIso(b.updated_at),
         link: `/partner/bookings/${b.id}`,
         icon: 'check-circle',
       });

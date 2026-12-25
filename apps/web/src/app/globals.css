@@ -34,6 +34,17 @@
     --warning: 38 92% 50%;
     --warning-foreground: 0 0% 100%;
 
+    /* Stitch Discovery Portal semantic tokens */
+    --portal-surface: 45 25% 96%;
+    --portal-surface-low: 45 14% 94%;
+    --gold: 35 39% 54%;
+    --gold-bronze: 37 52% 31%;
+    --gold-tint: 32 100% 93%;
+    --gold-tint-foreground: 38 100% 13%;
+    --emerald-verified: 159 61% 26%;
+    --emerald-tint: 155 41% 93%;
+    --emerald-tint-foreground: 162 100% 11%;
+
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
     --ring: 222.2 47.4% 11.2%;
@@ -71,6 +82,17 @@
 
     --warning: 38 92% 50%;
     --warning-foreground: 0 0% 100%;
+
+    /* Stitch Discovery Portal semantic tokens (dark) */
+    --portal-surface: 222 42% 7%;
+    --portal-surface-low: 222 36% 10%;
+    --gold: 36 46% 62%;
+    --gold-bronze: 36 48% 68%;
+    --gold-tint: 36 40% 16%;
+    --gold-tint-foreground: 36 80% 84%;
+    --emerald-verified: 156 54% 46%;
+    --emerald-tint: 158 38% 15%;
+    --emerald-tint-foreground: 154 68% 78%;
 
     --border: 217.2 32.6% 17.5%;
     --input: 217.2 32.6% 17.5%;
@@ -175,4 +197,16 @@
 
 .tactile-glass-sheen:hover::before {
   opacity: 1;
+}
+
+@keyframes shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20%, 60% {
+    transform: translateX(-6px);
+  }
+  40%, 80% {
+    transform: translateX(6px);
+  }
 }

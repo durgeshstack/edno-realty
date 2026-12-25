@@ -54,6 +54,21 @@ const config: Config = {
           DEFAULT: 'hsl(var(--warning))',
           foreground: 'hsl(var(--warning-foreground))',
         },
+        portal: {
+          surface: 'hsl(var(--portal-surface))',
+          'surface-low': 'hsl(var(--portal-surface-low))',
+        },
+        gold: {
+          DEFAULT: 'hsl(var(--gold))',
+          bronze: 'hsl(var(--gold-bronze))',
+          tint: 'hsl(var(--gold-tint))',
+          'tint-foreground': 'hsl(var(--gold-tint-foreground))',
+        },
+        emerald: {
+          verified: 'hsl(var(--emerald-verified))',
+          tint: 'hsl(var(--emerald-tint))',
+          'tint-foreground': 'hsl(var(--emerald-tint-foreground))',
+        },
       },
       borderRadius: {
         lg: 'var(--radius)',

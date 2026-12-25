@@ -1,0 +1,87 @@
+import type { Metadata } from 'next';
+import { formatPriceRangeInr } from '@/features/discovery/utils/format';
+import { resolveMediaUrl } from '@/lib/api-client';
+import type { PropertyDetailData } from '../types/property-detail.types';
+
+export function buildProjectMetadata(project: PropertyDetailData | null): Metadata {
+  if (!project) {
+    return {
+      title: 'Project Details | EDNO Realty',
+      description: 'Explore RERA-aligned residential and commercial projects on EDNO Realty.',
+    };
+  }
+
+  const priceText = formatPriceRangeInr(project.price_range.min, project.price_range.max);
+  const locationText = project.location
+    ? `${project.location}, ${project.city.name}`
+    : project.city.name;
+  const title = `${project.name}, ${locationText} | ${priceText} | EDNO Realty`;
+  const description = [
+    `${project.name} by ${project.builder.name} in ${locationText}.`,
+    `${project.available_units_count} units available (${priceText}).`,
+    project.unit_types_available.length > 0 ? project.unit_types_available.join(', ') + '.' : '',
+    project.rera_number ? `RERA: ${project.rera_number}.` : '',
+    'Enquire now.',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const ogImage = project.media_summary.primary_image_url
+    ? resolveMediaUrl(project.media_summary.primary_image_url)
+    : undefined;
+
+  return {
+    title,
+    description,
+    alternates: {
+      canonical: project.share_url,
+    },
+    openGraph: {
+      title: `${project.name} — ${project.city.name}`,
+      description: `${project.available_units_count} units available (${priceText}). Book a site visit.`,
+      url: project.share_url,
+      type: 'website',
+      images: ogImage ? [{ url: ogImage }] : undefined,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${project.name} — ${project.city.name}`,
+      description,
+      images: ogImage ? [ogImage] : undefined,
+    },
+  };
+}
+
+export function buildProjectJsonLd(project: PropertyDetailData): Record<string, unknown> {
+  const ogImage = project.media_summary.primary_image_url
+    ? resolveMediaUrl(project.media_summary.primary_image_url)
+    : null;
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': project.project_type.toLowerCase() === 'commercial' ? 'Place' : 'Residence',
+    name: project.name,
+    description: project.description ?? undefined,
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: project.location ?? undefined,
+      addressLocality: project.city.name,
+      addressRegion: project.city.state_name || project.city.state_code,
+      addressCountry: 'IN',
+    },
+    ...(project.latitude !== null && project.longitude !== null
+      ? {
+          geo: {
+            '@type': 'GeoCoordinates',
+            latitude: project.latitude,
+            longitude: project.longitude,
+          },
+        }
+      : {}),
+    ...(ogImage ? { image: [ogImage] } : {}),
+    brand: {
+      '@type': 'Organization',
+      name: project.builder.name,
+    },
+  };
+}
