@@ -1,11 +1,23 @@
+import * as React from 'react';
 import type { Metadata } from 'next';
+import { LoadingState } from '@/components/common/states';
 import { SalesExecutivePage } from '@/features/crm-workspace/components/sales-executive-page';
 
 export const metadata: Metadata = {
-  title: 'Sales Executive CRM | EDNO Realty',
-  description: 'Site visits, 16-stage sales pipeline, follow-ups, and offline booking entry.',
+  title: 'Sales Executive Dashboard | EDNO Realty',
+  description: 'Personal sales pipeline, today and upcoming site visits, bookings in progress, and performance summary.',
 };
 
 export default function Page() {
-  return <SalesExecutivePage />;
+  return (
+    <React.Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-portal-surface">
+          <LoadingState label="Loading Sales Executive Dashboard..." />
+        </div>
+      }
+    >
+      <SalesExecutivePage />
+    </React.Suspense>
+  );
 }
