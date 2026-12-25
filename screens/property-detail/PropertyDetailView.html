@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Amber Residency — Edno Realty Property Detail</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Yrsa:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-champagne-tint selection:text-on-champagne-tint">
+  <div class="min-h-screen flex flex-col">
+
+    <!-- Minimal Sticky Header (Shell Parity with Discovery Portal) -->
+    <header class="sticky top-0 z-40 bg-surface/95 backdrop-blur-md border-b border-outline-variant">
+      <div class="max-w-[1280px] mx-auto px-gutter-md lg:px-page-margin h-16 flex items-center justify-between gap-gutter-lg">
+        <!-- Brand Logo Lockup -->
+        <a href="../jaipur-discovery-portal/JaipurDiscoveryPortal.html" class="flex items-center gap-2.5 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-champagne-gold rounded-sm" aria-label="Edno Realty Home">
+          <svg class="w-7 h-7 text-on-surface shrink-0 transition-transform duration-state-change ease-state-change group-hover:scale-105" viewBox="0 0 320 320" fill="none" aria-hidden="true">
+            <path fill="currentColor" d="M12 0H308L224 84H96Z M12 320H308L224 236H96Z M0 12V308L84 224V96Z M320 12V308L236 224V96Z"/>
+            <rect x="108" y="108" width="104" height="104" fill="#B8925A"/>
+          </svg>
+          <span class="font-body font-black text-[19px] leading-none tracking-widest text-on-surface uppercase">EDNO</span>
+          <span class="h-3.5 w-px bg-outline-variant hidden sm:inline-block" aria-hidden="true"></span>
+          <span class="font-body text-label-sm text-on-surface-muted uppercase tracking-wider hidden sm:inline-block" data-design-text-token="label-sm">Realty</span>
+        </a>
+
+        <!-- Navigation Links (Desktop) -->
+        <nav aria-label="Primary Navigation" class="hidden lg:flex items-center gap-gutter-lg">
+          <a href="../jaipur-discovery-portal/JaipurDiscoveryPortal.html#projects" class="font-body text-label-lg text-on-surface hover:text-champagne-gold transition-colors duration-state-change ease-state-change" data-design-text-token="label-lg">Projects</a>
+          <a href="../jaipur-discovery-portal/JaipurDiscoveryPortal.html#projects" class="font-body text-label-lg text-on-surface-muted hover:text-on-surface transition-colors duration-state-change ease-state-change" data-design-text-token="label-lg">Residential</a>
+          <a href="../jaipur-discovery-portal/JaipurDiscoveryPortal.html#projects" class="font-body text-label-lg text-on-surface-muted hover:text-on-surface transition-colors duration-state-change ease-state-change" data-design-text-token="label-lg">Commercial</a>
+          <a href="../jaipur-discovery-portal/JaipurDiscoveryPortal.html#ecosystem" class="font-body text-label-lg text-on-surface-muted hover:text-on-surface transition-colors duration-state-change ease-state-change" data-design-text-token="label-lg">For Builders</a>
+          <a href="../jaipur-discovery-portal/JaipurDiscoveryPortal.html#ecosystem" class="font-body text-label-lg text-on-surface-muted hover:text-on-surface transition-colors duration-state-change ease-state-change" data-design-text-token="label-lg">For Partners</a>
+        </nav>
+
+        <!-- Secondary Pill Actions & Primary CTA -->
+        <div class="flex items-center gap-gutter-sm">
+          <a
+            href="../jaipur-discovery-portal/JaipurDiscoveryPortal.html#ecosystem"
+            class="hidden md:inline-flex items-center justify-center px-3.5 py-2 rounded-full border border-outline-variant bg-surface-container text-on-surface font-body text-label-sm transition-colors duration-state-change ease-state-change hover:border-champagne-gold hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-champagne-gold"
+          >
+            <span data-design-text-token="label-sm">Broker Login / Register</span>
+          </a>
+          <a
+            href="../jaipur-discovery-portal/JaipurDiscoveryPortal.html#ecosystem"
+            class="hidden sm:inline-flex items-center justify-center px-3.5 py-2 rounded-full border border-outline-variant bg-surface-container text-on-surface font-body text-label-sm transition-colors duration-state-change ease-state-change hover:border-champagne-gold hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-champagne-gold"
+          >
+            <span data-design-text-token="label-sm">Builder Portal</span>
+          </a>
+          <a
+            href="#site-visit-scheduler"
+            data-component-id="button-primary"
+            data-component-type="button"
+            data-component-variant="primary"
+            class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2 rounded bg-primary text-on-primary font-body text-label-lg transition-colors duration-state-change ease-state-change hover:bg-on-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-champagne-gold"
+          >
+            <span data-design-text-token="label-lg">Request Callback</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <div class="max-w-[1280px] mx-auto px-gutter-md lg:px-page-margin py-gutter-xl flex flex-col gap-gutter-xl">
+
+        <!-- Breadcrumb & Verification Header -->
+        <section aria-label="Property Summary Header" class="flex flex-col gap-gutter-md">
+          <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 font-body text-label-sm text-on-surface-muted">
+            <a href="../jaipur-discovery-portal/JaipurDiscoveryPortal.html" class="inline-flex items-center gap-1 hover:text-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
+              <span>All Verified Projects</span>
+            </a>
+            <span aria-hidden="true">/</span>
+            <span>Bengaluru</span>
+            <span aria-hidden="true">/</span>
+            <span>Indiranagar</span>
+            <span aria-hidden="true">/</span>
+            <span class="text-on-surface">Amber Residency</span>
+          </nav>
+
+          <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-gutter-lg">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex flex-wrap items-center gap-gutter-sm">
+                <span
+                  data-component-id="badge-success"
+                  data-component-type="badge"
+                  data-component-variant="success"
+                  role="status"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-emerald-tint text-on-emerald-tint font-body text-label-sm"
+                >
+                  <span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">verified</span>
+                  <span data-design-text-token="label-sm">Dual-Verified</span>
+                </span>
+                <span class="px-2.5 py-1 rounded-sm bg-champagne-tint text-on-champagne-tint font-mono text-mono-sm" data-design-text-token="mono-sm">
+                  RERA: PRM/KA/RERA/1251/2481
+                </span>
+                <span class="px-2.5 py-1 rounded-sm bg-surface-container-low text-on-surface-muted font-body text-label-sm tabular-nums" data-design-text-token="label-sm">
+                  Updated 2h ago
+                </span>
+              </div>
+
+              <h1
+                data-component-id="typography-display"
+                data-component-type="typography"
+                data-component-variant="display"
+                data-design-text-token="headline-lg"
+                class="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface"
+              >Amber Residency</h1>
+              <p class="font-body text-body-lg text-on-surface-muted" data-design-text-token="body-lg">
+                By <span class="text-on-surface font-bold">Ashadeep Buildcon</span> • Indiranagar, Bengaluru • 3 &amp; 4 BHK Bespoke Residences
+              </p>
+            </div>
+
+            <div class="flex flex-col lg:items-end gap-1">
+              <span class="font-body text-label-sm text-on-surface-muted uppercase" data-design-text-token="label-sm">Verified Starting Price</span>
+              <p class="font-headline text-headline-lg text-on-surface tabular-nums" data-design-text-token="headline-lg">₹1.45 Cr – ₹2.85 Cr</p>
+              <span class="font-body text-label-sm text-on-surface-muted tabular-nums" data-design-text-token="label-sm">₹7,840 / sq. ft. base • Zero Portal Fees</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Architectural Media Gallery -->
+        <section aria-label="Property Gallery" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md">
+          <div class="lg:col-span-9 rounded-md overflow-hidden border border-outline-variant bg-surface-container-low h-[360px] md:h-[440px] relative">
+            <img
+              id="gallery-main-img"
+              src="../../images/proj_amber_residency.jpg"
+              alt="Amber Residency architectural exterior courtyard in Indiranagar, Bengaluru"
+              class="w-full h-full object-cover transition-transform duration-card-media-zoom ease-card-media-zoom"
+            />
+            <div class="absolute bottom-4 left-4 px-3 py-1.5 rounded bg-primary/85 text-on-primary font-body text-label-sm">
+              <span id="gallery-caption">Exterior Sandstone Facade &amp; Central Courtyard</span>
+            </div>
+          </div>
+
+          <div class="lg:col-span-3 grid grid-cols-3 lg:grid-cols-1 gap-gutter-md">
+            <button
+              type="button"
+              data-gallery-src="../../images/proj_amber_residency.jpg"
+              data-gallery-caption="Exterior Sandstone Facade & Central Courtyard"
+              class="gallery-thumb group relative rounded-md overflow-hidden border-2 border-champagne-gold h-28 lg:h-[136px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-champagne-gold"
+            >
+              <img src="../../images/proj_amber_residency.jpg" alt="Sandstone facade" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-card-media-zoom" />
+              <span class="absolute inset-x-0 bottom-0 bg-primary/75 text-on-primary px-2.5 py-1 font-body text-label-sm">Facade</span>
+            </button>
+
+            <button
+              type="button"
+              data-gallery-src="../../images/hero_jaipur_3d.jpg"
+              data-gallery-caption="Twilight Architectural Elevation & Cantilevered Balconies"
+              class="gallery-thumb group relative rounded-md overflow-hidden border border-outline-variant hover:border-champagne-gold h-28 lg:h-[136px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-champagne-gold"
+            >
+              <img src="../../images/hero_jaipur_3d.jpg" alt="Twilight elevation" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-card-media-zoom" />
+              <span class="absolute inset-x-0 bottom-0 bg-primary/75 text-on-primary px-2.5 py-1 font-body text-label-sm">Twilight View</span>
+            </button>
+
+            <button
+              type="button"
+              data-gallery-src="../../images/proj_aravalli_villas.jpg"
+              data-gallery-caption="Private Residents' Pool & Landscaped Verandah"
+              class="gallery-thumb group relative rounded-md overflow-hidden border border-outline-variant hover:border-champagne-gold h-28 lg:h-[136px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-champagne-gold"
+            >
+              <img src="../../images/proj_aravalli_villas.jpg" alt="Residents pool" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-card-media-zoom" />
+              <span class="absolute inset-x-0 bottom-0 bg-primary/75 text-on-primary px-2.5 py-1 font-body text-label-sm">Courtyard Pool</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Main 8/4 Split: Interactive Floor Plans + Price List vs. Sticky Site Visit Scheduler -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+
+          <!-- Left Column (8 cols) -->
+          <div class="lg:col-span-8 flex flex-col gap-gutter-xl">
+
+            <!-- Key Specifications Strip -->
+            <section aria-label="Key Specifications" class="grid grid-cols-2 sm:grid-cols-4 gap-gutter-md bg-surface-container border border-outline-variant rounded-md p-gutter-lg">
+              <div class="flex flex-col gap-1">
+                <span class="font-body text-label-sm text-on-surface-muted uppercase" data-design-text-token="label-sm">Carpet Area</span>
+                <span class="font-body text-title-md text-on-surface tabular-nums" data-design-text-token="title-md">1,850 – 2,640 sq. ft.</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <span class="font-body text-label-sm text-on-surface-muted uppercase" data-design-text-token="label-sm">Configurations</span>
+                <span class="font-body text-title-md text-on-surface" data-design-text-token="title-md">3 BHK &amp; 4 BHK</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <span class="font-body text-label-sm text-on-surface-muted uppercase" data-design-text-token="label-sm">Possession</span>
+                <span class="font-body text-title-md text-on-surface tabular-nums" data-design-text-token="title-md">Dec 2027</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <span class="font-body text-label-sm text-on-surface-muted uppercase" data-design-text-token="label-sm">Total Units</span>
+                <span class="font-body text-title-md text-on-surface tabular-nums" data-design-text-token="title-md">48 Estates (11 Open)</span>
+              </div>
+            </section>
+
+            <!-- Interactive Floor Plans Section -->
+            <section aria-label="Interactive Floor Plans" class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-lg">
+              <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+                <div>
+                  <span class="font-body text-label-sm text-champagne-bronze uppercase" data-design-text-token="label-sm">Architectural Blueprints</span>
+                  <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Interactive Floor Plans</h2>
+                </div>
+
+                <!-- Configuration Tabs -->
+                <div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="Floor plan configurations">
+                  <button type="button" role="tab" aria-selected="true" data-plan-key="3bhk" class="plan-tab px-3.5 py-2 rounded bg-primary text-on-primary font-body text-label-sm tabular-nums transition-colors duration-state-change">
+                    3 BHK • 1,850 sq. ft.
+                  </button>
+                  <button type="button" role="tab" aria-selected="false" data-plan-key="4bhk" class="plan-tab px-3.5 py-2 rounded border border-outline-variant bg-surface text-on-surface font-body text-label-sm tabular-nums hover:border-champagne-gold transition-colors duration-state-change">
+                    4 BHK • 2,320 sq. ft.
+                  </button>
+                  <button type="button" role="tab" aria-selected="false" data-plan-key="penthouse" class="plan-tab px-3.5 py-2 rounded border border-outline-variant bg-surface text-on-surface font-body text-label-sm tabular-nums hover:border-champagne-gold transition-colors duration-state-change">
+                    Penthouse • 2,640 sq. ft.
+                  </button>
+                </div>
+              </div>
+
+              <!-- Architectural SVG Blueprint Viewer -->
+              <div class="bg-surface-container-low border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md">
+                <div class="flex items-center justify-between gap-2">
+                  <span id="plan-wing-label" class="font-mono text-mono-sm text-on-surface-muted" data-design-text-token="mono-sm">TOWER A • TYPE 3A • EAST FACING</span>
+                  <div class="flex items-center gap-2">
+                    <button id="zoom-toggle-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-outline-variant bg-surface-container text-on-surface font-body text-label-sm hover:border-champagne-gold">
+                      <span class="material-symbols-outlined text-[15px]" aria-hidden="true">zoom_in</span>
+                      <span id="zoom-label">100%</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Interactive Blueprint Canvas -->
+                <div class="overflow-hidden rounded bg-surface border border-outline-variant p-gutter-md flex items-center justify-center">
+                  <svg id="floorplan-svg" viewBox="0 0 680 380" class="w-full max-w-[640px] h-auto transition-transform duration-state-change ease-state-change" role="img" aria-label="Interactive architectural floor plan">
+                    <!-- Outer Wall -->
+                    <rect x="20" y="20" width="640" height="340" fill="#F8F7F4" stroke="#111315" stroke-width="3"/>
+
+                    <!-- Living & Dining -->
+                    <g class="room-zone cursor-pointer" data-room="Living &amp; Dining Hall" data-dim="24'0&quot; × 16'6&quot;">
+                      <rect x="20" y="20" width="280" height="190" fill="#FFFFFF" stroke="#111315" stroke-width="1.5"/>
+                      <text x="160" y="105" text-anchor="middle" fill="#111315" font-family="Lato, sans-serif" font-size="13" font-weight="700">LIVING &amp; DINING</text>
+                      <text x="160" y="125" text-anchor="middle" fill="#5F6672" font-family="Spline Sans Mono, monospace" font-size="11">24'0" × 16'6"</text>
+                    </g>
+
+                    <!-- Private Verandah -->
+                    <g class="room-zone cursor-pointer" data-room="Private Sandstone Verandah" data-dim="24'0&quot; × 7'6&quot;">
+                      <rect x="20" y="210" width="280" height="150" fill="#FFEEDB" fill-opacity="0.45" stroke="#B8925A" stroke-width="1.5" stroke-dasharray="5 3"/>
+                      <text x="160" y="280" text-anchor="middle" fill="#785926" font-family="Lato, sans-serif" font-size="12" font-weight="700">PRIVATE VERANDAH</text>
+                      <text x="160" y="300" text-anchor="middle" fill="#785926" font-family="Spline Sans Mono, monospace" font-size="11">24'0" × 7'6"</text>
+                    </g>
+
+                    <!-- Master Suite -->
+                    <g class="room-zone cursor-pointer" data-room="Master Suite + Walk-in" data-dim="16'0&quot; × 14'6&quot;">
+                      <rect x="300" y="20" width="200" height="170" fill="#FFFFFF" stroke="#111315" stroke-width="1.5"/>
+                      <text x="400" y="98" text-anchor="middle" fill="#111315" font-family="Lato, sans-serif" font-size="13" font-weight="700">MASTER SUITE</text>
+                      <text x="400" y="118" text-anchor="middle" fill="#5F6672" font-family="Spline Sans Mono, monospace" font-size="11">16'0" × 14'6"</text>
+                    </g>
+
+                    <!-- Bedroom 2 -->
+                    <g class="room-zone cursor-pointer" data-room="Bedroom 02" data-dim="13'6&quot; × 12'0&quot;">
+                      <rect x="500" y="20" width="160" height="170" fill="#FFFFFF" stroke="#111315" stroke-width="1.5"/>
+                      <text x="580" y="98" text-anchor="middle" fill="#111315" font-family="Lato, sans-serif" font-size="12" font-weight="700">BEDROOM 02</text>
+                      <text x="580" y="118" text-anchor="middle" fill="#5F6672" font-family="Spline Sans Mono, monospace" font-size="11">13'6" × 12'0"</text>
+                    </g>
+
+                    <!-- Kitchen & Utility -->
+                    <g class="room-zone cursor-pointer" data-room="Modular Kitchen &amp; Utility" data-dim="14'0&quot; × 11'0&quot;">
+                      <rect x="300" y="190" width="180" height="170" fill="#F2F1EE" stroke="#111315" stroke-width="1.5"/>
+                      <text x="390" y="270" text-anchor="middle" fill="#111315" font-family="Lato, sans-serif" font-size="12" font-weight="700">KITCHEN &amp; UTILITY</text>
+                      <text x="390" y="290" text-anchor="middle" fill="#5F6672" font-family="Spline Sans Mono, monospace" font-size="11">14'0" × 11'0"</text>
+                    </g>
+
+                    <!-- Bedroom 3 / Study -->
+                    <g class="room-zone cursor-pointer" data-room="Bedroom 03 / Study" data-dim="12'6&quot; × 12'0&quot;">
+                      <rect x="480" y="190" width="180" height="170" fill="#FFFFFF" stroke="#111315" stroke-width="1.5"/>
+                      <text id="svg-room3-title" x="570" y="270" text-anchor="middle" fill="#111315" font-family="Lato, sans-serif" font-size="12" font-weight="700">BEDROOM 03</text>
+                      <text id="svg-room3-dim" x="570" y="290" text-anchor="middle" fill="#5F6672" font-family="Spline Sans Mono, monospace" font-size="11">12'6" × 12'0"</text>
+                    </g>
+                  </svg>
+                </div>
+
+                <!-- Selected Room Dimension Readout -->
+                <div class="flex flex-wrap items-center justify-between gap-2 px-2">
+                  <p id="room-readout" class="font-body text-body-md text-on-surface-muted">
+                    Click any room in the blueprint to inspect dimensions.
+                  </p>
+                  <button id="download-plan-btn" type="button" class="inline-flex items-center gap-1.5 font-body text-label-lg text-champagne-bronze hover:underline">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
+                    <span>Download Floor Plan (PDF)</span>
+                  </button>
+                </div>
+                <div id="plan-download-toast" hidden class="p-2.5 rounded bg-emerald-tint text-on-emerald-tint font-body text-label-sm">
+                  Verified architectural PDF dossier prepared for download.
+                </div>
+              </div>
+
+              <!-- Plan Specification Summary -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-gutter-md pt-2 border-t border-outline-variant">
+                <div class="flex flex-col gap-0.5">
+                  <span class="font-body text-label-sm text-on-surface-muted">RERA Carpet Area</span>
+                  <span id="plan-carpet" class="font-body text-title-md text-on-surface tabular-nums">1,850 sq. ft.</span>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <span class="font-body text-label-sm text-on-surface-muted">Verandah / Balcony</span>
+                  <span id="plan-balcony" class="font-body text-title-md text-on-surface tabular-nums">285 sq. ft.</span>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <span class="font-body text-label-sm text-on-surface-muted">Facing</span>
+                  <span id="plan-facing" class="font-body text-title-md text-on-surface">East / Courtyard</span>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <span class="font-body text-label-sm text-on-surface-muted">All-Inclusive Guide</span>
+                  <span id="plan-price" class="font-body text-title-md text-emerald-verified tabular-nums">₹1.45 Cr</span>
+                </div>
+              </div>
+            </section>
+
+            <!-- Price List & Offline Finalization Preview -->
+            <section aria-label="Verified Price Breakdown" class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+              <div>
+                <span class="font-body text-label-sm text-champagne-bronze uppercase" data-design-text-token="label-sm">Transparent Cost Sheet</span>
+                <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Price List &amp; Payment Milestones</h2>
+              </div>
+
+              <div class="border border-outline-variant rounded-md divide-y divide-outline-variant">
+                <div class="px-gutter-md py-3 flex items-center justify-between">
+                  <span class="font-body text-body-md text-on-surface-muted">Base Unit Consideration (1,850 sq. ft.)</span>
+                  <span class="font-body text-label-lg text-on-surface tabular-nums">₹1,32,50,000</span>
+                </div>
+                <div class="px-gutter-md py-3 flex items-center justify-between">
+                  <span class="font-body text-body-md text-on-surface-muted">Covered Basement Parking (2 Bays) &amp; Club</span>
+                  <span class="font-body text-label-lg text-on-surface tabular-nums">₹8,50,000</span>
+                </div>
+                <div class="px-gutter-md py-3 flex items-center justify-between">
+                  <span class="font-body text-body-md text-on-surface-muted">Estimated GST &amp; Statutory Charges</span>
+                  <span class="font-body text-label-lg text-on-surface tabular-nums">₹4,00,000</span>
+                </div>
+                <div class="px-gutter-md py-3 flex items-center justify-between bg-surface-container-low">
+                  <span class="font-body text-title-md text-on-surface">Total Verified Guide Price</span>
+                  <span class="font-body text-title-lg text-on-surface tabular-nums">₹1,45,00,000</span>
+                </div>
+              </div>
+
+              <!-- Calm Offline Finalization Note (Zero Pay Now buttons) -->
+              <div class="bg-surface-container-low border border-outline-variant rounded-sm px-gutter-md py-3 flex items-start gap-2.5">
+                <span class="material-symbols-outlined text-emerald-verified text-[18px] shrink-0 mt-0.5" aria-hidden="true">verified_user</span>
+                <p class="font-body text-body-md text-on-surface-muted" data-design-text-token="body-md">
+                  Direct bookings are finalized at the builder's office with our team's end-to-end verification. Zero online booking payments are collected on Edno Realty.
+                </p>
+              </div>
+            </section>
+          </div>
+
+          <!-- Right Column: Sticky Site Visit Scheduler (4 cols) -->
+          <aside id="site-visit-scheduler" aria-label="Schedule Site Visit" class="lg:col-span-4 lg:sticky lg:top-24 bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <div>
+              <span class="font-body text-label-sm text-emerald-verified uppercase" data-design-text-token="label-sm">Dedicated Specialist</span>
+              <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Schedule Site Visit</h2>
+              <p class="font-body text-body-md text-on-surface-muted" data-design-text-token="body-md">
+                Private guided tour of Amber Residency with Riya Sharma (Civil Lines Lead).
+              </p>
+            </div>
+
+            <form id="detail-visit-form" class="flex flex-col gap-gutter-md">
+              <!-- Visit Mode Toggle -->
+              <div class="grid grid-cols-2 gap-2 p-1 rounded bg-surface-container-low border border-outline-variant">
+                <button type="button" data-visit-mode="In-Person Tour" class="visit-mode-btn py-2 px-2 rounded bg-primary text-on-primary font-body text-label-sm transition-colors duration-state-change">In-Person Tour</button>
+                <button type="button" data-visit-mode="Live Video Tour" class="visit-mode-btn py-2 px-2 rounded text-on-surface-muted font-body text-label-sm hover:text-on-surface transition-colors duration-state-change">Live Video Tour</button>
+              </div>
+
+              <!-- Date Selector Pills -->
+              <div class="flex flex-col gap-1.5">
+                <span class="font-body text-label-sm text-on-surface-muted uppercase">Select Date</span>
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" data-visit-date="Tue, 23 Dec" class="date-pill py-2 px-3 rounded border border-champagne-gold bg-champagne-tint/40 text-on-surface font-body text-label-sm tabular-nums text-left">Tue, 23 Dec</button>
+                  <button type="button" data-visit-date="Wed, 24 Dec" class="date-pill py-2 px-3 rounded border border-outline-variant bg-surface text-on-surface-muted font-body text-label-sm tabular-nums text-left hover:border-champagne-gold">Wed, 24 Dec</button>
+                  <button type="button" data-visit-date="Thu, 25 Dec" class="date-pill py-2 px-3 rounded border border-outline-variant bg-surface text-on-surface-muted font-body text-label-sm tabular-nums text-left hover:border-champagne-gold">Thu, 25 Dec</button>
+                  <button type="button" data-visit-date="Sat, 27 Dec" class="date-pill py-2 px-3 rounded border border-outline-variant bg-surface text-on-surface-muted font-body text-label-sm tabular-nums text-left hover:border-champagne-gold">Sat, 27 Dec</button>
+                </div>
+              </div>
+
+              <!-- Time Slot Pills -->
+              <div class="flex flex-col gap-1.5">
+                <span class="font-body text-label-sm text-on-surface-muted uppercase">Preferred Slot</span>
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" data-visit-slot="10:30 AM" class="slot-pill py-2 px-3 rounded border border-champagne-gold bg-champagne-tint/40 text-on-surface font-body text-label-sm tabular-nums">10:30 AM</button>
+                  <button type="button" data-visit-slot="12:30 PM" class="slot-pill py-2 px-3 rounded border border-outline-variant bg-surface text-on-surface-muted font-body text-label-sm tabular-nums hover:border-champagne-gold">12:30 PM</button>
+                  <button type="button" data-visit-slot="03:30 PM" class="slot-pill py-2 px-3 rounded border border-outline-variant bg-surface text-on-surface-muted font-body text-label-sm tabular-nums hover:border-champagne-gold">03:30 PM</button>
+                  <button type="button" data-visit-slot="05:00 PM" class="slot-pill py-2 px-3 rounded border border-outline-variant bg-surface text-on-surface-muted font-body text-label-sm tabular-nums hover:border-champagne-gold">05:00 PM</button>
+                </div>
+              </div>
+
+              <!-- Visitor Contact -->
+              <div class="flex flex-col gap-1">
+                <label for="dv-name" class="font-body text-label-sm text-on-surface-muted uppercase">Full Name</label>
+                <input id="dv-name" type="text" placeholder="Ananya Malhotra" required class="rounded border-outline-variant bg-surface text-on-surface font-body text-body-md py-2 px-3 focus:border-champagne-gold focus:ring-champagne-gold" />
+              </div>
+
+              <div class="flex flex-col gap-1">
+                <label for="dv-mobile" class="font-body text-label-sm text-on-surface-muted uppercase">Mobile Number</label>
+                <input id="dv-mobile" type="tel" placeholder="+91 98290 44510" required class="rounded border-outline-variant bg-surface text-on-surface font-body text-body-md py-2 px-3 tabular-nums focus:border-champagne-gold focus:ring-champagne-gold" />
+              </div>
+
+              <button
+                type="submit"
+                data-component-id="button-with-icon"
+                data-component-type="button"
+                data-component-variant="with-icon"
+                class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded bg-primary text-on-primary font-body text-label-lg transition-colors duration-state-change hover:bg-on-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-champagne-gold"
+              >
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_today</span>
+                <span data-design-text-token="label-lg">Confirm Site Visit</span>
+              </button>
+            </form>
+
+            <!-- Visit Confirmation State -->
+            <div id="detail-visit-confirmed" hidden class="p-gutter-md rounded-md bg-emerald-tint text-on-emerald-tint flex flex-col gap-2">
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">check_circle</span>
+                <span class="font-body text-title-md">Site Visit Scheduled</span>
+              </div>
+              <p id="detail-visit-summary" class="font-body text-body-md tabular-nums">
+                In-Person Tour confirmed for Tue, 23 Dec at 10:30 AM.
+              </p>
+              <button id="reschedule-visit-btn" type="button" class="self-start font-body text-label-sm underline">Change Date or Time</button>
+            </div>
+
+            <p class="font-body text-label-sm text-on-surface-muted pt-2 border-t border-outline-variant">
+              Zero online payment required. Final allotment is completed at the Ashadeep Buildcon office.
+            </p>
+          </aside>
+
+        </div>
+
+        <!-- Related Verified Properties -->
+        <section aria-label="Related Verified Properties" class="pt-gutter-xl border-t border-outline-variant flex flex-col gap-gutter-lg">
+          <div class="flex flex-wrap items-end justify-between gap-gutter-md">
+            <div>
+              <span class="font-body text-label-sm text-champagne-bronze uppercase" data-design-text-token="label-sm">Similar Verified Inventory</span>
+              <h2 class="font-headline text-headline-lg-mobile md:text-headline-md text-on-surface" data-design-text-token="headline-md">Related Verified Properties</h2>
+            </div>
+            <a href="../jaipur-discovery-portal/JaipurDiscoveryPortal.html#projects" class="inline-flex items-center gap-1.5 font-body text-label-lg text-on-surface hover:text-champagne-gold transition-colors duration-state-change">
+              <span data-design-text-token="label-lg">View All Pan-India Projects</span>
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+            </a>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+            <!-- Related Card 1 -->
+            <article class="group h-full bg-surface-container border border-outline-variant hover:border-champagne-gold rounded-md overflow-hidden flex flex-col justify-between transition-colors duration-state-change">
+              <div>
+                <div class="relative h-48 overflow-hidden bg-surface-container-low">
+                  <img src="../../images/proj_aravalli_villas.jpg" alt="Aravalli Luxury Villas" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-card-media-zoom ease-card-media-zoom" />
+                  <span class="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-emerald-tint text-on-emerald-tint font-body text-label-sm">
+                    <span class="material-symbols-outlined text-[13px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">verified</span>
+                    Verified
+                  </span>
+                  <span class="absolute bottom-3 right-3 px-2 py-0.5 rounded-sm bg-primary/85 text-on-primary font-body text-label-sm tabular-nums">Updated 4h ago</span>
+                </div>
+                <div class="p-gutter-lg flex flex-col gap-gutter-sm">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-body text-label-sm text-on-surface-muted uppercase">Suryansh Estates</span>
+                    <span class="font-body text-label-sm text-on-surface-muted">Villa</span>
+                  </div>
+                  <h3 class="font-headline text-headline-md text-on-surface">Aravalli Luxury Villas</h3>
+                  <p class="font-body text-body-md text-on-surface-muted">Jubilee Hills, Hyderabad • 4+ BHK</p>
+                  <div class="pt-2 flex items-baseline justify-between">
+                    <span class="font-body text-label-sm text-on-surface-muted uppercase">Starting</span>
+                    <span class="font-body text-title-lg text-on-surface tabular-nums">₹3.20 Cr</span>
+                  </div>
+                </div>
+              </div>
+              <footer class="px-gutter-lg py-3 border-t border-outline-variant bg-surface-container-low flex items-center justify-between">
+                <a href="PropertyDetailView.html" class="font-body text-label-lg text-on-surface hover:text-champagne-gold transition-colors duration-state-change">View Details</a>
+                <a href="#site-visit-scheduler" class="font-body text-label-lg text-emerald-verified hover:underline">Book Site Visit</a>
+              </footer>
+            </article>
+
+            <!-- Related Card 2 -->
+            <article class="group h-full bg-surface-container border border-outline-variant hover:border-champagne-gold rounded-md overflow-hidden flex flex-col justify-between transition-colors duration-state-change">
+              <div>
+                <div class="relative h-48 overflow-hidden bg-surface-container-low">
+                  <img src="../../images/proj_jagatpura_greens.jpg" alt="Koregaon Canopy Residences" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-card-media-zoom ease-card-media-zoom" />
+                  <span class="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-emerald-tint text-on-emerald-tint font-body text-label-sm">
+                    <span class="material-symbols-outlined text-[13px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">verified</span>
+                    Verified
+                  </span>
+                  <span class="absolute bottom-3 right-3 px-2 py-0.5 rounded-sm bg-primary/85 text-on-primary font-body text-label-sm tabular-nums">Updated 1d ago</span>
+                </div>
+                <div class="p-gutter-lg flex flex-col gap-gutter-sm">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-body text-label-sm text-on-surface-muted uppercase">Mahima Heritage</span>
+                    <span class="font-body text-label-sm text-on-surface-muted">Flat</span>
+                  </div>
+                  <h3 class="font-headline text-headline-md text-on-surface">Koregaon Canopy Residences</h3>
+                  <p class="font-body text-body-md text-on-surface-muted">Koregaon Park, Pune • 2 BHK, 3 BHK</p>
+                  <div class="pt-2 flex items-baseline justify-between">
+                    <span class="font-body text-label-sm text-on-surface-muted uppercase">Starting</span>
+                    <span class="font-body text-title-lg text-on-surface tabular-nums">₹92.5 L</span>
+                  </div>
+                </div>
+              </div>
+              <footer class="px-gutter-lg py-3 border-t border-outline-variant bg-surface-container-low flex items-center justify-between">
+                <a href="PropertyDetailView.html" class="font-body text-label-lg text-on-surface hover:text-champagne-gold transition-colors duration-state-change">View Details</a>
+                <a href="#site-visit-scheduler" class="font-body text-label-lg text-emerald-verified hover:underline">Book Site Visit</a>
+              </footer>
+            </article>
+
+            <!-- Related Card 3 -->
+            <article class="group h-full bg-surface-container border border-outline-variant hover:border-champagne-gold rounded-md overflow-hidden flex flex-col justify-between transition-colors duration-state-change">
+              <div>
+                <div class="relative h-48 overflow-hidden bg-surface-container-low">
+                  <img src="../../images/proj_ajmer_estates.jpg" alt="DLF Crest Meadow Plots" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-card-media-zoom ease-card-media-zoom" />
+                  <span class="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-emerald-tint text-on-emerald-tint font-body text-label-sm">
+                    <span class="material-symbols-outlined text-[13px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">verified</span>
+                    Verified
+                  </span>
+                  <span class="absolute bottom-3 right-3 px-2 py-0.5 rounded-sm bg-primary/85 text-on-primary font-body text-label-sm tabular-nums">Updated 2d ago</span>
+                </div>
+                <div class="p-gutter-lg flex flex-col gap-gutter-sm">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-body text-label-sm text-on-surface-muted uppercase">Manglam Landmarks</span>
+                    <span class="font-body text-label-sm text-on-surface-muted">Plot</span>
+                  </div>
+                  <h3 class="font-headline text-headline-md text-on-surface">DLF Crest Meadow Plots</h3>
+                  <p class="font-body text-body-md text-on-surface-muted">DLF Phase 5, Gurugram • Gated Plot</p>
+                  <div class="pt-2 flex items-baseline justify-between">
+                    <span class="font-body text-label-sm text-on-surface-muted uppercase">Starting</span>
+                    <span class="font-body text-title-lg text-on-surface tabular-nums">₹1.35 Cr</span>
+                  </div>
+                </div>
+              </div>
+              <footer class="px-gutter-lg py-3 border-t border-outline-variant bg-surface-container-low flex items-center justify-between">
+                <a href="PropertyDetailView.html" class="font-body text-label-lg text-on-surface hover:text-champagne-gold transition-colors duration-state-change">View Details</a>
+                <a href="#site-visit-scheduler" class="font-body text-label-lg text-emerald-verified hover:underline">Book Site Visit</a>
+              </footer>
+            </article>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Clean Architectural Footer (Shell Parity) -->
+    <footer class="bg-primary text-on-primary border-t border-on-surface-muted/20">
+      <div class="max-w-[1280px] mx-auto px-gutter-md lg:px-page-margin py-section grid grid-cols-1 md:grid-cols-4 gap-gutter-xl">
+        <div class="md:col-span-2 flex flex-col gap-gutter-md">
+          <div class="flex items-center gap-2.5">
+            <svg class="w-7 h-7 text-on-primary shrink-0" viewBox="0 0 320 320" fill="none" aria-hidden="true">
+              <path fill="currentColor" d="M12 0H308L224 84H96Z M12 320H308L224 236H96Z M0 12V308L84 224V96Z M320 12V308L236 224V96Z"/>
+              <rect x="108" y="108" width="104" height="104" fill="#B8925A"/>
+            </svg>
+            <span class="font-body font-black text-[19px] leading-none tracking-widest text-on-primary uppercase">EDNO</span>
+            <span class="h-3.5 w-px bg-on-primary/20" aria-hidden="true"></span>
+            <span class="font-body text-label-sm text-on-primary/70 uppercase tracking-wider" data-design-text-token="label-sm">Realty</span>
+          </div>
+          <p class="font-body text-body-md text-on-primary/75 max-w-md text-pretty" data-design-text-token="body-md">
+            India's dual-verified real estate discovery portal. Built for architectural transparency—all bookings are finalized offline at the builder's office with end-to-end verification.
+          </p>
+          <p class="font-mono text-mono-sm text-champagne-gold" data-design-text-token="mono-sm">
+            RERA-ALIGNED LISTINGS • ZERO DIRECT PORTAL PAYMENTS
+          </p>
+        </div>
+
+        <div class="flex flex-col gap-gutter-sm">
+          <h3 class="font-body text-label-sm text-on-primary/60 uppercase" data-design-text-token="label-sm">Pan-India Markets</h3>
+          <a href="../jaipur-discovery-portal/JaipurDiscoveryPortal.html#projects" class="font-body text-body-md text-on-primary/85 hover:text-champagne-gold transition-colors duration-state-change">Delhi NCR &amp; Gurugram</a>
+          <a href="../jaipur-discovery-portal/JaipurDiscoveryPortal.html#projects" class="font-body text-body-md text-on-primary/85 hover:text-champagne-gold transition-colors duration-state-change">Bengaluru, Mumbai &amp; Hyderabad</a>
+          <a href="../jaipur-discovery-portal/JaipurDiscoveryPortal.html#ecosystem" class="font-body text-body-md text-champagne-gold hover:underline">Builder Portal Sign-In</a>
+          <a href="../jaipur-discovery-portal/JaipurDiscoveryPortal.html#ecosystem" class="font-body text-body-md text-champagne-gold hover:underline">Channel Partner Login</a>
+        </div>
+
+        <div class="flex flex-col gap-gutter-sm">
+          <h3 class="font-body text-label-sm text-on-primary/60 uppercase" data-design-text-token="label-sm">National Advisory Desk</h3>
+          <p class="font-body text-body-md text-on-primary/85" data-design-text-token="body-md">Connaught Place, New Delhi<br>Regional Desks Pan-India</p>
+          <p class="font-body text-body-md text-on-primary/85 tabular-nums" data-design-text-token="body-md">+91 11 4020 8800</p>
+          <p class="font-body text-body-md text-champagne-gold" data-design-text-token="body-md">advisory@ednorealty.com</p>
+        </div>
+      </div>
+
+      <div class="border-t border-on-primary/10">
+        <div class="max-w-[1280px] mx-auto px-gutter-md lg:px-page-margin py-gutter-md flex flex-col sm:flex-row items-center justify-between gap-gutter-sm">
+          <p class="font-body text-label-sm text-on-primary/60" data-design-text-token="label-sm">© 2026 Edno Realty Pvt. Ltd. All rights reserved.</p>
+          <p class="font-body text-label-sm text-on-primary/60" data-design-text-token="label-sm">RERA Compliance • Privacy • Terms</p>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    // Gallery Switcher
+    const mainImg = document.getElementById("gallery-main-img");
+    const mainCap = document.getElementById("gallery-caption");
+    document.querySelectorAll(".gallery-thumb").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        mainImg.src = btn.getAttribute("data-gallery-src");
+        mainCap.textContent = btn.getAttribute("data-gallery-caption");
+        document.querySelectorAll(".gallery-thumb").forEach((b) => {
+          b.classList.remove("border-2", "border-champagne-gold");
+          b.classList.add("border", "border-outline-variant");
+        });
+        btn.classList.remove("border", "border-outline-variant");
+        btn.classList.add("border-2", "border-champagne-gold");
+      });
+    });
+
+    // Interactive Floor Plan Tabs
+    const PLANS = {
+      "3bhk": {
+        wing: "TOWER A • TYPE 3A • EAST FACING",
+        carpet: "1,850 sq. ft.",
+        balcony: "285 sq. ft.",
+        facing: "East / Courtyard",
+        price: "₹1.45 Cr",
+        room3Title: "BEDROOM 03",
+        room3Dim: "12'6\" × 12'0\""
+      },
+      "4bhk": {
+        wing: "TOWER B • TYPE 4B • NORTH-EAST CORNER",
+        carpet: "2,320 sq. ft.",
+        balcony: "360 sq. ft.",
+        facing: "North-East",
+        price: "₹2.18 Cr",
+        room3Title: "GUEST SUITE 04",
+        room3Dim: "14'6\" × 13'0\""
+      },
+      "penthouse": {
+        wing: "SKY DECK • PENTHOUSE • PANORAMIC",
+        carpet: "2,640 sq. ft.",
+        balcony: "520 sq. ft.",
+        facing: "360° Aravalli View",
+        price: "₹2.85 Cr",
+        room3Title: "PRIVATE LOUNGE",
+        room3Dim: "18'0\" × 14'0\""
+      }
+    };
+
+    document.querySelectorAll(".plan-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        const key = tab.getAttribute("data-plan-key");
+        const p = PLANS[key];
+        document.querySelectorAll(".plan-tab").forEach((t) => {
+          t.setAttribute("aria-selected", "false");
+          t.className = "plan-tab px-3.5 py-2 rounded border border-outline-variant bg-surface text-on-surface font-body text-label-sm tabular-nums hover:border-champagne-gold transition-colors duration-state-change";
+        });
+        tab.setAttribute("aria-selected", "true");
+        tab.className = "plan-tab px-3.5 py-2 rounded bg-primary text-on-primary font-body text-label-sm tabular-nums transition-colors duration-state-change";
+
+        document.getElementById("plan-wing-label").textContent = p.wing;
+        document.getElementById("plan-carpet").textContent = p.carpet;
+        document.getElementById("plan-balcony").textContent = p.balcony;
+        document.getElementById("plan-facing").textContent = p.facing;
+        document.getElementById("plan-price").textContent = p.price;
+        document.getElementById("svg-room3-title").textContent = p.room3Title;
+        document.getElementById("svg-room3-dim").textContent = p.room3Dim;
+      });
+    });
+
+    // Blueprint Room Highlight & Zoom Toggle
+    const roomReadout = document.getElementById("room-readout");
+    document.querySelectorAll(".room-zone").forEach((zone) => {
+      zone.addEventListener("click", () => {
+        const name = zone.getAttribute("data-room");
+        const dim = zone.getAttribute("data-dim");
+        roomReadout.innerHTML = `<span class="text-on-surface font-bold">${name}</span> • Clear Dimension: <span class="font-mono text-champagne-bronze">${dim}</span>`;
+      });
+    });
+
+    let zoomed = false;
+    const svgEl = document.getElementById("floorplan-svg");
+    const zoomLabel = document.getElementById("zoom-label");
+    document.getElementById("zoom-toggle-btn").addEventListener("click", () => {
+      zoomed = !zoomed;
+      svgEl.style.transform = zoomed ? "scale(1.18)" : "scale(1)";
+      zoomLabel.textContent = zoomed ? "118%" : "100%";
+    });
+
+    document.getElementById("download-plan-btn").addEventListener("click", () => {
+      document.getElementById("plan-download-toast").hidden = false;
+    });
+
+    // Site Visit Scheduler Interactive Pills
+    let selectedMode = "In-Person Tour";
+    let selectedDate = "Tue, 23 Dec";
+    let selectedSlot = "10:30 AM";
+
+    document.querySelectorAll(".visit-mode-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectedMode = btn.getAttribute("data-visit-mode");
+        document.querySelectorAll(".visit-mode-btn").forEach((b) => {
+          b.className = "visit-mode-btn py-2 px-2 rounded text-on-surface-muted font-body text-label-sm hover:text-on-surface transition-colors duration-state-change";
+        });
+        btn.className = "visit-mode-btn py-2 px-2 rounded bg-primary text-on-primary font-body text-label-sm transition-colors duration-state-change";
+      });
+    });
+
+    document.querySelectorAll(".date-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectedDate = btn.getAttribute("data-visit-date");
+        document.querySelectorAll(".date-pill").forEach((b) => {
+          b.className = "date-pill py-2 px-3 rounded border border-outline-variant bg-surface text-on-surface-muted font-body text-label-sm tabular-nums text-left hover:border-champagne-gold";
+        });
+        btn.className = "date-pill py-2 px-3 rounded border border-champagne-gold bg-champagne-tint/40 text-on-surface font-body text-label-sm tabular-nums text-left";
+      });
+    });
+
+    document.querySelectorAll(".slot-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectedSlot = btn.getAttribute("data-visit-slot");
+        document.querySelectorAll(".slot-pill").forEach((b) => {
+          b.className = "slot-pill py-2 px-3 rounded border border-outline-variant bg-surface text-on-surface-muted font-body text-label-sm tabular-nums hover:border-champagne-gold";
+        });
+        btn.className = "slot-pill py-2 px-3 rounded border border-champagne-gold bg-champagne-tint/40 text-on-surface font-body text-label-sm tabular-nums";
+      });
+    });
+
+    const visitForm = document.getElementById("detail-visit-form");
+    const visitConfirmed = document.getElementById("detail-visit-confirmed");
+    visitForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      document.getElementById("detail-visit-summary").textContent = `${selectedMode} confirmed for ${selectedDate} at ${selectedSlot}. Riya Sharma will coordinate pickup.`;
+      visitForm.hidden = true;
+      visitConfirmed.hidden = false;
+    });
+
+    document.getElementById("reschedule-visit-btn").addEventListener("click", () => {
+      visitConfirmed.hidden = true;
+      visitForm.hidden = false;
+    });
+  </script>
+</body>
+</html>

@@ -52,10 +52,12 @@ export function PartnerPayoutDetailPage({ rawId }: { rawId: string }): React.JSX
     void loadDetail();
   }, [loadDetail]);
 
+  const [cancelError, setCancelError] = React.useState<string | null>(null);
+
   const handleCancel = async () => {
     if (!detail) return;
     setCancelling(true);
-    setError(null);
+    setCancelError(null);
     try {
       const res = await partnerPayoutsApi.cancelPayout(detail.id, cancelReason);
       setCancelModalOpen(false);
@@ -63,7 +65,7 @@ export function PartnerPayoutDetailPage({ rawId }: { rawId: string }): React.JSX
       setActionMessage(res.message);
       await loadDetail();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to cancel payout.');
+      setCancelError(err instanceof Error ? err.message : 'Unable to cancel payout.');
     } finally {
       setCancelling(false);
     }
@@ -74,8 +76,9 @@ export function PartnerPayoutDetailPage({ rawId }: { rawId: string }): React.JSX
     setDownloading(kind);
     try {
       await partnerPayoutsApi.downloadPdf(detail.id, kind, detail.payout_code);
-    } catch {
-      setError(`Failed to download ${kind} PDF.`);
+      setActionMessage(`${kind === 'receipt' ? 'Receipt' : 'Statement'} PDF downloaded.`);
+    } catch (err) {
+      setActionMessage(err instanceof Error ? err.message : `Failed to download ${kind} PDF.`);
     } finally {
       setDownloading(null);
     }
@@ -255,6 +258,29 @@ export function PartnerPayoutDetailPage({ rawId }: { rawId: string }): React.JSX
         )}
       </Card>
 
+      {detail.clawback_details && detail.clawback_details.length > 0 ? (
+        <Card className="space-y-3 border-amber-500/30 bg-amber-500/10 p-5 text-sm">
+          <h2 className="font-semibold text-amber-700 dark:text-amber-400">
+            Clawback Deductions ({detail.clawback_details.length})
+          </h2>
+          <ul className="space-y-2 text-xs">
+            {detail.clawback_details.map((item, idx) => (
+              <li key={idx} className="flex items-center justify-between border-b border-amber-500/20 pb-1.5 last:border-0">
+                <span className="text-foreground">{item.reason ?? 'Clawback adjustment'}</span>
+                <span className="font-semibold text-destructive tabular-nums">-{formatInr(item.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
+      {detail.notes ? (
+        <Card className="space-y-1 p-5 text-xs">
+          <h2 className="text-sm font-semibold text-foreground">Notes</h2>
+          <p className="text-muted-foreground">{detail.notes}</p>
+        </Card>
+      ) : null}
+
       {cancelModalOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <Card className="max-h-[90vh] w-full max-w-md space-y-4 overflow-y-auto p-6">
@@ -263,6 +289,11 @@ export function PartnerPayoutDetailPage({ rawId }: { rawId: string }): React.JSX
               Cancelling <strong>{detail.payout_code}</strong> ({formatInr(detail.net_amount)}) will
               make your payable commissions available for a future payout request.
             </p>
+            {cancelError ? (
+              <p className="rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                {cancelError}
+              </p>
+            ) : null}
             <div className="space-y-1.5">
               <Label htmlFor="cancel-reason">Reason (optional)</Label>
               <Input
@@ -273,7 +304,14 @@ export function PartnerPayoutDetailPage({ rawId }: { rawId: string }): React.JSX
               />
             </div>
             <div className="flex justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={() => setCancelModalOpen(false)}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setCancelError(null);
+                  setCancelModalOpen(false);
+                }}
+              >
                 Keep Request
               </Button>
               <Button

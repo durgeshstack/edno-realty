@@ -387,6 +387,33 @@ export async function submitPartnerLead(
         : 'Submitted by partner',
     });
 
+    if (isDuplicate) {
+      try {
+        const admins = await trx('users as u')
+          .join('roles as r', 'r.id', 'u.role_id')
+          .whereIn('r.slug', ['city_admin', 'call_center', 'super_admin'])
+          .where('u.is_active', true)
+          .andWhere((qb) => {
+            qb.where('u.city_id', input.city_id).orWhere('r.slug', 'super_admin');
+          })
+          .select('u.id');
+        if (admins.length > 0) {
+          await trx('notifications').insert(
+            admins.map((a: Record<string, unknown>) => ({
+              user_id: Number(a.id),
+              type: 'duplicate_lead_submitted',
+              title: `Duplicate Lead Submitted: ${leadCode}`,
+              message: `Partner ${scope.name} submitted a duplicate lead for ${String(project.name)}. Admin review required.`,
+              reference_type: 'lead',
+              reference_id: Number(createdLead.id),
+            })),
+          );
+        }
+      } catch {
+        // Non-blocking notification
+      }
+    }
+
     await logAudit(
       {
         user_type: 'partner',
@@ -444,7 +471,7 @@ export async function getPartnerLeadDetail(scope: PartnerScope, leadId: number) 
       'c.email as customer_email',
       'p.project_code',
       'p.name as project_name',
-      'p.address as project_location',
+      'p.location as project_location',
       'bl.id as builder_id',
       'bl.name as builder_name',
       'ci.id as city_id',
@@ -469,8 +496,8 @@ export async function getPartnerLeadDetail(scope: PartnerScope, leadId: number) 
         'b.status',
         'b.agreement_value',
         'u.unit_number',
-        'u.type as unit_type',
-        'u.carpet_area as area_sqft',
+        'u.unit_type',
+        'u.area_sqft',
       )
       .orderBy('b.created_at', 'desc')
       .first(),

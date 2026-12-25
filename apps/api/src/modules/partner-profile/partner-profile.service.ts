@@ -67,6 +67,24 @@ async function getLatestReferralChangeAt(partnerId: number): Promise<Date | null
 }
 
 async function enforceOtpRateLimit(partnerId: number, purpose: string): Promise<void> {
+  const latest = await db('otp_verifications')
+    .where({ entity_type: 'partner', entity_id: partnerId, purpose })
+    .orderBy('created_at', 'desc')
+    .select('created_at')
+    .first();
+  if (latest?.created_at) {
+    const sentAt =
+      latest.created_at instanceof Date ? latest.created_at : new Date(String(latest.created_at));
+    const elapsedMs = Date.now() - sentAt.getTime();
+    if (elapsedMs < 60 * 1000) {
+      const waitSec = Math.ceil((60 * 1000 - elapsedMs) / 1000);
+      throw new AppError(`Please wait ${waitSec} seconds before requesting another OTP.`, {
+        statusCode: 429,
+        code: 'RATE_LIMIT_EXCEEDED',
+      });
+    }
+  }
+
   const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
   const row = await db('otp_verifications')
     .where({ entity_type: 'partner', entity_id: partnerId, purpose })
@@ -104,7 +122,10 @@ async function verifyPartnerOtp(
 
   const expiresAt = record.expires_at instanceof Date ? record.expires_at : new Date(String(record.expires_at));
   if (expiresAt.getTime() < Date.now()) {
-    throw new BadRequestError('OTP has expired. Please request a new one.');
+    throw new AppError('OTP has expired. Please request a new one.', {
+      statusCode: 410,
+      code: 'OTP_EXPIRED',
+    });
   }
 
   if (Number(record.attempts ?? 0) >= OTP_MAX_ATTEMPTS) {
@@ -130,13 +151,18 @@ async function notifySuperAdmins(title: string, message: string, data: Record<st
       .where('u.is_active', true)
       .select('u.id');
     if (admins.length > 0) {
+      const refId =
+        typeof data.partner_id === 'number' && Number.isFinite(data.partner_id)
+          ? data.partner_id
+          : null;
       await db('notifications').insert(
         admins.map((a: Record<string, unknown>) => ({
           user_id: Number(a.id),
           type: 'partner_profile_review',
           title,
           message,
-          data: JSON.stringify(data),
+          reference_type: typeof data.reference_type === 'string' ? data.reference_type : 'partner',
+          reference_id: refId,
         })),
       );
     }
@@ -449,15 +475,15 @@ export async function updatePartnerBusinessInfo(
     throw new ForbiddenError('Business info is only applicable for professional partners.');
   }
 
+  const updatePayload: Record<string, unknown> = { updated_at: db.fn.now() };
+  if (input.business_name !== undefined) updatePayload.business_name = input.business_name || null;
+  if (input.gstin !== undefined) updatePayload.gstin = input.gstin || null;
+  if (input.business_address !== undefined) updatePayload.business_address = input.business_address || null;
+  if (input.rera_agent_number !== undefined) updatePayload.rera_agent_number = input.rera_agent_number || null;
+
   const [updated] = await db('partners')
     .where({ id: scope.id })
-    .update({
-      business_name: input.business_name ?? null,
-      gstin: input.gstin ?? null,
-      business_address: input.business_address ?? null,
-      rera_agent_number: input.rera_agent_number ?? null,
-      updated_at: db.fn.now(),
-    })
+    .update(updatePayload)
     .returning(['business_name', 'gstin', 'business_address', 'rera_agent_number', 'updated_at']);
 
   await db('audit_logs').insert({

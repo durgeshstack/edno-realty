@@ -61,7 +61,13 @@ export function computeNotificationLink(
   if (referenceType === 'partner_payout' && referenceId) {
     return `/partner/payouts/${referenceId}`;
   }
-  if (type === 'kyc_status_changed' || type === 'bank_verification_status' || type === 'profile_change_required') {
+  if (type === 'kyc_status_changed') {
+    return '/partner/profile#kyc';
+  }
+  if (type === 'bank_verification_status') {
+    return '/partner/profile#bank';
+  }
+  if (type === 'profile_change_required') {
     return '/partner/profile';
   }
   return '/partner/notifications';

@@ -470,6 +470,19 @@ export async function listPartnerCommissionLedger(
     .limit(query.limit)
     .offset(offset);
 
+  // Compute running balance chronologically over the partner's ledger entries
+  const balanceMap = new Map<number, number>();
+  const allPartnerEntries = await db('partner_commission_ledger')
+    .where({ partner_id: scope.id })
+    .select('id', 'amount')
+    .orderBy('entry_date', 'asc')
+    .orderBy('id', 'asc');
+  let cumulative = 0;
+  for (const entry of allPartnerEntries) {
+    cumulative += num(entry.amount);
+    balanceMap.set(Number(entry.id), Math.round(cumulative * 100) / 100);
+  }
+
   return {
     data: rows.map((r: Record<string, unknown>) => ({
       id: Number(r.id),
@@ -477,6 +490,7 @@ export async function listPartnerCommissionLedger(
       entry_type_display: mapLedgerEntryType(String(r.entry_type)),
       entry_date: toDateStr(r.entry_date),
       amount: num(r.amount),
+      running_balance: balanceMap.get(Number(r.id)) ?? 0,
       rate_applied: r.rate_applied !== null && r.rate_applied !== undefined ? num(r.rate_applied) : null,
       period_type: r.period_type ? String(r.period_type) : null,
       period_year: r.period_year ? Number(r.period_year) : null,

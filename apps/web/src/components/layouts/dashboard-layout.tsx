@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { ThemeSwitcher } from '@/components/common/theme-switcher';
 import { EdnoLogo } from '@/components/common/edno-logo';
+import { BuilderNotificationBell } from '@/features/builder-notifications/components/builder-notification-bell';
 import { PartnerNotificationBell } from '@/features/partner-notifications/components/partner-notification-bell';
 import { Breadcrumb } from './breadcrumb';
 
@@ -143,6 +144,8 @@ export function Header() {
       <div className="flex items-center gap-1.5">
         {user?.role === 'partner' ? (
           <PartnerNotificationBell />
+        ) : user?.role === 'builder' ? (
+          <BuilderNotificationBell />
         ) : (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

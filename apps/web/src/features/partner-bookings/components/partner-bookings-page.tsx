@@ -53,9 +53,11 @@ export function PartnerBookingsPage(): React.JSX.Element {
   const [dateTo, setDateTo] = React.useState('');
   const [page, setPage] = React.useState(1);
   const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
 
   const loadBookings = React.useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const [listRes, statsRes] = await Promise.all([
         partnerBookingsApi.list({
@@ -74,8 +76,8 @@ export function PartnerBookingsPage(): React.JSX.Element {
       setTotal(listRes.pagination.total);
       setTotalPages(listRes.pagination.total_pages);
       setStats(statsRes);
-    } catch {
-      // keep state
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load bookings. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -302,6 +304,15 @@ export function PartnerBookingsPage(): React.JSX.Element {
           />
         </div>
       </Card>
+
+      {error ? (
+        <Card className="flex flex-wrap items-center justify-between gap-3 border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
+          <span>{error}</span>
+          <Button variant="outline" size="sm" onClick={() => void loadBookings()}>
+            Retry
+          </Button>
+        </Card>
+      ) : null}
 
       <DataTable
         columns={columns}

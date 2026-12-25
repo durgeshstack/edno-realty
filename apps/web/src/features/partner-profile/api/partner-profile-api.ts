@@ -1,5 +1,5 @@
 import type { ApiSuccessResponse } from '@real-estate/shared';
-import { apiClient, getApiBaseUrl } from '@/lib/api-client';
+import { apiClient } from '@/lib/api-client';
 
 export interface PartnerProfileResponse {
   id: number;
@@ -141,15 +141,11 @@ export const partnerProfileApi = {
   reuploadKyc: async (docType: string, file: File) => {
     const form = new FormData();
     form.append('file', file);
-    const res = await fetch(`${getApiBaseUrl()}/partner/profile/kyc/${docType}/reupload`, {
-      method: 'POST',
-      credentials: 'include',
-      body: form,
-    });
-    if (!res.ok) {
-      throw new Error('Failed to upload KYC document');
-    }
-    return res.json();
+    const res = await apiClient.post<ApiSuccessResponse<{ message: string; file_url?: string }>>(
+      `/partner/profile/kyc/${docType}/reupload`,
+      form,
+    );
+    return res.data;
   },
 
   checkReferralCode: async (code: string) => {

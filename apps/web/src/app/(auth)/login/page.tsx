@@ -3,6 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
   Building2,
@@ -30,6 +31,12 @@ import { apiClient } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { useAppForm, useFormSubmit } from '@/hooks/use-app-form';
 import { useAuthStore } from '@/stores/auth-store';
+import {
+  customerLoginResendOtp,
+  customerLoginSendOtp,
+  customerLoginVerifyOtp,
+} from '@/features/customer-account/api/customer-account.api';
+import { OtpDigitInput } from '@/features/customer-enquiry/components/otp-digit-input';
 
 type PortalRole = 'customer' | 'partner' | 'builder' | 'staff';
 type AuthMethod = 'password' | 'otp';
@@ -73,18 +80,28 @@ const ROLE_IDS: PortalRole[] = ['customer', 'partner', 'builder', 'staff'];
 
 export default function LoginPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const setSession = useAuthStore((s) => s.setSession);
 
   const [selectedRole, setSelectedRole] = React.useState<PortalRole>('customer');
-  const [authMethod, setAuthMethod] = React.useState<AuthMethod>('password');
+  const [authMethod, setAuthMethod] = React.useState<AuthMethod>('otp');
   const [showPassword, setShowPassword] = React.useState(false);
   const [otpCode, setOtpCode] = React.useState('');
+  const [customerOtpToken, setCustomerOtpToken] = React.useState('');
+  const [customerOtpSent, setCustomerOtpSent] = React.useState(false);
+  const [customerCooldown, setCustomerCooldown] = React.useState(0);
   const [otpNotice, setOtpNotice] = React.useState<string | null>(null);
   const [otpError, setOtpError] = React.useState<string | null>(null);
   const [otpSending, setOtpSending] = React.useState(false);
   const [otpVerifying, setOtpVerifying] = React.useState(false);
   const [isRedirecting, setIsRedirecting] = React.useState(false);
   const [parallaxOffset, setParallaxOffset] = React.useState({ x: 0, y: 0 });
+
+  React.useEffect(() => {
+    if (customerCooldown <= 0) return;
+    const t = window.setInterval(() => setCustomerCooldown((p) => Math.max(0, p - 1)), 1000);
+    return () => window.clearInterval(t);
+  }, [customerCooldown]);
 
   const activeRoleMeta = ROLE_META[selectedRole];
 
@@ -127,12 +144,26 @@ export default function LoginPage() {
     setOtpError(null);
     setOtpNotice(null);
     try {
-      await apiClient.post<ApiSuccessResponse<{ sent: boolean }>>(
-        '/auth/login-otp/request',
-        { email },
-        { skipAuth: true },
-      );
-      setOtpNotice(`If an active account exists, a 6-digit code was sent to ${email}.`);
+      if (selectedRole === 'customer') {
+        const res =
+          customerOtpSent && customerOtpToken
+            ? await customerLoginResendOtp(customerOtpToken)
+            : await customerLoginSendOtp(email.toLowerCase());
+        if ('otp_token' in res && typeof res.otp_token === 'string' && res.otp_token) {
+          setCustomerOtpToken(res.otp_token);
+        }
+        setCustomerOtpSent(true);
+        setOtpCode('');
+        setCustomerCooldown(60);
+        setOtpNotice(res.message);
+      } else {
+        await apiClient.post<ApiSuccessResponse<{ sent: boolean }>>(
+          '/auth/login-otp/request',
+          { email },
+          { skipAuth: true },
+        );
+        setOtpNotice(`If an active account exists, a 6-digit code was sent to ${email}.`);
+      }
     } catch (err) {
       setOtpError(err instanceof Error ? err.message : 'Failed to send verification code.');
     } finally {
@@ -148,6 +179,10 @@ export default function LoginPage() {
       setOtpError('Please enter a valid email address.');
       return;
     }
+    if (selectedRole === 'customer' && !customerOtpSent) {
+      await handleOtpRequest();
+      return;
+    }
     if (!/^\d{6}$/.test(otpCode.trim())) {
       setOtpError('Please enter the 6-digit verification code.');
       return;
@@ -155,16 +190,23 @@ export default function LoginPage() {
     setOtpVerifying(true);
     setOtpError(null);
     try {
-      const res = await apiClient.post<
-        ApiSuccessResponse<{ user: AuthUser; accessToken: string; expiresIn: string }>
-      >(
-        '/auth/login-otp/verify',
-        { email, code: otpCode.trim() },
-        { skipAuth: true },
-      );
-      setIsRedirecting(true);
-      setSession(res.data.user, res.data.accessToken);
-      router.push(getRoleDashboardPath(res.data.user.role));
+      if (selectedRole === 'customer') {
+        await customerLoginVerifyOtp(customerOtpToken, otpCode.trim());
+        queryClient.removeQueries({ queryKey: ['customer-account'] });
+        setIsRedirecting(true);
+        router.replace('/account');
+      } else {
+        const res = await apiClient.post<
+          ApiSuccessResponse<{ user: AuthUser; accessToken: string; expiresIn: string }>
+        >(
+          '/auth/login-otp/verify',
+          { email, code: otpCode.trim() },
+          { skipAuth: true },
+        );
+        setIsRedirecting(true);
+        setSession(res.data.user, res.data.accessToken);
+        router.push(getRoleDashboardPath(res.data.user.role));
+      }
     } catch (err) {
       setOtpError(err instanceof Error ? err.message : 'Invalid or expired verification code.');
     } finally {
@@ -315,7 +357,15 @@ export default function LoginPage() {
                     type="button"
                     role="radio"
                     aria-checked={isSelected}
-                    onClick={() => setSelectedRole(roleId)}
+                    onClick={() => {
+                      setSelectedRole(roleId);
+                      setOtpError(null);
+                      setOtpNotice(null);
+                      setOtpCode('');
+                      setCustomerOtpSent(false);
+                      setCustomerOtpToken('');
+                      setAuthMethod(roleId === 'customer' ? 'otp' : authMethod);
+                    }}
                     className={cn(
                       'flex items-center justify-between gap-2 rounded-xl border p-2.5 text-left transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B8925A]',
                       isSelected
@@ -357,58 +407,65 @@ export default function LoginPage() {
             </div>
           </div>
 
-          {/* Auth Method Segmented Switch */}
-          <div
-            role="tablist"
-            aria-label="Authentication Method"
-            className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-secondary/70 p-1"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={authMethod === 'password'}
-              onClick={() => {
-                setAuthMethod('password');
-                setOtpNotice(null);
-              }}
-              className={cn(
-                'inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B8925A]',
-                authMethod === 'password'
-                  ? 'border border-border/80 bg-card text-foreground shadow-sm'
-                  : 'border border-transparent text-muted-foreground hover:text-foreground',
-              )}
+          {/* Auth Method Segmented Switch (Customer is Email OTP only per CP-04) */}
+          {selectedRole !== 'customer' ? (
+            <div
+              role="tablist"
+              aria-label="Authentication Method"
+              className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-secondary/70 p-1"
             >
-              <KeyRound
+              <button
+                type="button"
+                role="tab"
+                aria-selected={authMethod === 'password'}
+                onClick={() => {
+                  setAuthMethod('password');
+                  setOtpNotice(null);
+                }}
                 className={cn(
-                  'h-4 w-4',
-                  authMethod === 'password' ? 'text-[#785926] dark:text-[#B8925A]' : '',
+                  'inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B8925A]',
+                  authMethod === 'password'
+                    ? 'border border-border/80 bg-card text-foreground shadow-sm'
+                    : 'border border-transparent text-muted-foreground hover:text-foreground',
                 )}
-                aria-hidden="true"
-              />
-              <span>Password</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={authMethod === 'otp'}
-              onClick={() => setAuthMethod('otp')}
-              className={cn(
-                'inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B8925A]',
-                authMethod === 'otp'
-                  ? 'border border-border/80 bg-card text-foreground shadow-sm'
-                  : 'border border-transparent text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <MessageSquare
+              >
+                <KeyRound
+                  className={cn(
+                    'h-4 w-4',
+                    authMethod === 'password' ? 'text-[#785926] dark:text-[#B8925A]' : '',
+                  )}
+                  aria-hidden="true"
+                />
+                <span>Password</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={authMethod === 'otp'}
+                onClick={() => setAuthMethod('otp')}
                 className={cn(
-                  'h-4 w-4',
-                  authMethod === 'otp' ? 'text-[#785926] dark:text-[#B8925A]' : '',
+                  'inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B8925A]',
+                  authMethod === 'otp'
+                    ? 'border border-border/80 bg-card text-foreground shadow-sm'
+                    : 'border border-transparent text-muted-foreground hover:text-foreground',
                 )}
-                aria-hidden="true"
-              />
-              <span>OTP Verification</span>
-            </button>
-          </div>
+              >
+                <MessageSquare
+                  className={cn(
+                    'h-4 w-4',
+                    authMethod === 'otp' ? 'text-[#785926] dark:text-[#B8925A]' : '',
+                  )}
+                  aria-hidden="true"
+                />
+                <span>OTP Verification</span>
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 rounded-xl border border-emerald-verified/30 bg-emerald-tint px-3.5 py-2 text-xs font-semibold text-emerald-tint-foreground">
+              <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Passwordless Email OTP login for Customer Accounts</span>
+            </div>
+          )}
 
           {authMethod === 'password' ? (
             <form onSubmit={onSubmit} className="space-y-4">
@@ -506,37 +563,75 @@ export default function LoginPage() {
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor="otp-code-input" className="text-xs font-bold">
-                    6-Digit One-Time Passcode
-                  </Label>
-                  <button
-                    type="button"
-                    disabled={otpSending}
-                    onClick={() => void handleOtpRequest()}
-                    className="text-xs font-bold text-[#785926] transition-colors hover:text-foreground disabled:opacity-50 dark:text-[#B8925A]"
-                  >
-                    {otpSending ? 'Sending...' : otpNotice ? 'Resend OTP' : 'Send OTP'}
-                  </button>
+              {selectedRole === 'customer' && customerOtpSent ? (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label className="text-xs font-bold">6-Digit Login Code</Label>
+                    {customerCooldown > 0 ? (
+                      <span className="text-xs font-semibold tabular-nums text-muted-foreground">
+                        Resend in {customerCooldown}s
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={otpSending}
+                        onClick={() => void handleOtpRequest()}
+                        className="text-xs font-bold text-[#785926] transition-colors hover:text-foreground disabled:opacity-50 dark:text-[#B8925A]"
+                      >
+                        {otpSending ? 'Sending...' : 'Resend OTP'}
+                      </button>
+                    )}
+                  </div>
+                  <OtpDigitInput
+                    value={otpCode}
+                    onChange={(val) => {
+                      setOtpCode(val);
+                      setOtpError(null);
+                    }}
+                    disabled={otpVerifying || isRedirecting}
+                    hasError={Boolean(otpError)}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {otpNotice ?? 'We sent a 6-digit login code to your email.'}
+                  </p>
                 </div>
-                <Input
-                  id="otp-code-input"
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  value={otpCode}
-                  onChange={(e) => {
-                    setOtpCode(e.target.value.replace(/\D/g, ''));
-                    setOtpError(null);
-                  }}
-                  placeholder="• • • • • •"
-                  className="h-10 rounded-lg bg-card px-3.5 font-mono tracking-widest tabular-nums"
-                />
+              ) : selectedRole === 'customer' ? (
                 <p className="text-xs text-muted-foreground">
-                  {otpNotice ?? 'We will dispatch a verification code to your registered email.'}
+                  We will send a 6-digit login code to your registered email address.
                 </p>
-              </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="otp-code-input" className="text-xs font-bold">
+                      6-Digit One-Time Passcode
+                    </Label>
+                    <button
+                      type="button"
+                      disabled={otpSending}
+                      onClick={() => void handleOtpRequest()}
+                      className="text-xs font-bold text-[#785926] transition-colors hover:text-foreground disabled:opacity-50 dark:text-[#B8925A]"
+                    >
+                      {otpSending ? 'Sending...' : otpNotice ? 'Resend OTP' : 'Send OTP'}
+                    </button>
+                  </div>
+                  <Input
+                    id="otp-code-input"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={otpCode}
+                    onChange={(e) => {
+                      setOtpCode(e.target.value.replace(/\D/g, ''));
+                      setOtpError(null);
+                    }}
+                    placeholder="• • • • • •"
+                    className="h-10 rounded-lg bg-card px-3.5 font-mono tracking-widest tabular-nums"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {otpNotice ?? 'We will dispatch a verification code to your registered email.'}
+                  </p>
+                </div>
+              )}
 
               {otpError ? (
                 <p role="alert" className="text-xs font-medium text-destructive">
@@ -548,17 +643,23 @@ export default function LoginPage() {
                 type="submit"
                 size="lg"
                 className="mt-1 h-11 w-full"
-                disabled={otpVerifying || isRedirecting}
-                aria-busy={otpVerifying || isRedirecting}
+                disabled={otpSending || otpVerifying || isRedirecting}
+                aria-busy={otpSending || otpVerifying || isRedirecting}
               >
-                {otpVerifying || isRedirecting ? (
+                {otpSending || otpVerifying || isRedirecting ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    <span>Signing in...</span>
+                    <span>
+                      {otpSending ? 'Sending code...' : 'Signing in...'}
+                    </span>
                   </>
                 ) : (
                   <>
-                    <span>{activeRoleMeta.ctaLabel}</span>
+                    <span>
+                      {selectedRole === 'customer' && !customerOtpSent
+                        ? 'Send Login Code'
+                        : activeRoleMeta.ctaLabel}
+                    </span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </>
                 )}

@@ -106,6 +106,7 @@ export async function listPartnerProjects(
       ? await Promise.all([
           db('units')
             .whereIn('project_id', projectIds)
+            .whereNull('deleted_at')
             .select(
               'project_id',
               db.raw("COUNT(*) as total_units"),
@@ -237,6 +238,7 @@ export async function getPartnerProjectStats(scope: PartnerScope) {
       .where('p.status', 'published')
       .whereNull('p.deleted_at')
       .where('u.status', 'available')
+      .whereNull('u.deleted_at')
       .select(
         db.raw('COUNT(*) as available_units'),
         db.raw('MIN(u.price) as min_price'),
@@ -328,6 +330,7 @@ export async function getPartnerProjectDetail(scope: PartnerScope, projectId: nu
     db('project_media').where({ project_id: projectId }).select('media_type'),
     db('units')
       .where({ project_id: projectId })
+      .whereNull('deleted_at')
       .select(
         db.raw('COUNT(*) as total'),
         db.raw("COUNT(*) FILTER (WHERE status = 'available') as available"),
@@ -409,7 +412,7 @@ export async function listPartnerProjectUnits(
   await assertPartnerProjectAccess(scope, projectId);
   const offset = (query.page - 1) * query.limit;
 
-  let base = db('units').where({ project_id: projectId, status: 'available' });
+  let base = db('units').where({ project_id: projectId, status: 'available' }).whereNull('deleted_at');
   if (query.unit_type && query.unit_type !== 'all') {
     base = base.andWhere('unit_type', query.unit_type);
   }

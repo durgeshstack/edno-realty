@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight, Lock } from 'lucide-react';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { decodeRouteId } from '@/lib/url-id';
+import { decodeRouteId, normalizePartnerLink } from '@/lib/url-id';
 import { partnerBookingsApi, type PartnerBookingDetailResponse } from '../api/partner-bookings-api';
 
 function formatInr(amount: number): string {
@@ -110,6 +110,19 @@ export function PartnerBookingDetailPage({
             <p><span className="text-muted-foreground">Booking Value:</span> <span className="font-semibold text-foreground tabular-nums">{formatInr(detail.booking_details.total_value)}</span></p>
             <p><span className="text-muted-foreground">Agreement Value:</span> <span className="font-semibold text-foreground tabular-nums">{formatInr(detail.booking_details.agreement_value)}</span></p>
             <p><span className="text-muted-foreground">Booking Amount:</span> <span className="font-medium text-foreground tabular-nums">{formatInr(detail.booking_details.booking_amount)}</span></p>
+            <p className="pt-1">
+              <span className="text-muted-foreground">Attributed To:</span>{' '}
+              <span className="font-medium text-foreground">
+                {detail.attribution.attributed_to_partner.name} (
+                {detail.attribution.attributed_to_partner.partner_code})
+              </span>
+            </p>
+            <p>
+              <span className="text-muted-foreground">Referral Code:</span>{' '}
+              <span className="font-mono text-foreground">
+                {detail.attribution.attributed_to_partner.referral_code}
+              </span>
+            </p>
             <p className="flex items-center gap-1.5 pt-1">
               <Lock className="h-3.5 w-3.5 text-emerald-600" />
               <span className="text-muted-foreground">Attribution Locked Until:</span>{' '}
@@ -160,7 +173,7 @@ export function PartnerBookingDetailPage({
         </div>
         {detail.commission ? (
           <Button variant="outline" size="sm" asChild>
-            <Link href={detail.commission.view_details_link}>
+            <Link href={normalizePartnerLink(detail.commission.view_details_link)}>
               View Commission Details <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
             </Link>
           </Button>
@@ -171,12 +184,22 @@ export function PartnerBookingDetailPage({
         <Card className="space-y-2 border-destructive/30 bg-destructive/5 p-5 text-xs">
           <h2 className="text-sm font-semibold text-destructive">Cancellation Info</h2>
           <p><span className="text-muted-foreground">Cancelled At:</span> {detail.cancellation.cancelled_at}</p>
-          <p><span className="text-muted-foreground">Reason:</span> {detail.cancellation.reason}</p>
-          {detail.clawback ? (
-            <p className="font-medium text-destructive">
-              Clawback: {formatInr(detail.clawback.amount)} ({detail.clawback.status})
-            </p>
+          {detail.cancellation.category_display ? (
+            <p><span className="text-muted-foreground">Category:</span> {detail.cancellation.category_display}</p>
           ) : null}
+          <p><span className="text-muted-foreground">Reason:</span> {detail.cancellation.reason}</p>
+        </Card>
+      ) : null}
+
+      {detail.clawback ? (
+        <Card className="space-y-1.5 border-amber-500/30 bg-amber-500/10 p-5 text-xs">
+          <h2 className="text-sm font-semibold text-amber-700 dark:text-amber-400">Clawback Info</h2>
+          <p>
+            <span className="text-muted-foreground">Amount:</span>{' '}
+            <strong className="text-foreground tabular-nums">{formatInr(detail.clawback.amount)}</strong>{' '}
+            · Status: <strong className="capitalize text-foreground">{detail.clawback.status}</strong>
+          </p>
+          <p><span className="text-muted-foreground">Reason:</span> {detail.clawback.reason}</p>
         </Card>
       ) : null}
     </PageContainer>

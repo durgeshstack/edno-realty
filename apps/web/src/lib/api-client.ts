@@ -61,6 +61,10 @@ let accessTokenGetter: () => string | null = () => null;
 let tokenRefresher: (() => Promise<string | null>) | null = null;
 let refreshInFlight: Promise<string | null> | null = null;
 
+export function getAccessToken(): string | null {
+  return accessTokenGetter();
+}
+
 function refreshAccessTokenOnce(): Promise<string | null> {
   if (!tokenRefresher) return Promise.resolve(null);
   if (!refreshInFlight) {

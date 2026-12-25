@@ -34,6 +34,7 @@ import { builderBookingsRoutes } from './modules/builder-bookings/builder-bookin
 import { builderCommissionRoutes } from './modules/builder-commission/builder-commission.routes.js';
 import { builderDashboardRoutes } from './modules/builder-dashboard/builder-dashboard.routes.js';
 import { builderInventoryRoutes } from './modules/builder-inventory/builder-inventory.routes.js';
+import { builderNotificationsRoutes } from './modules/builder-notifications/builder-notifications.routes.js';
 import { builderProfileRoutes } from './modules/builder-profile/builder-profile.routes.js';
 import { builderProjectsRoutes } from './modules/builder-projects/builder-projects.routes.js';
 import { builderSecurityRoutes } from './modules/builder-security/builder-security.routes.js';
@@ -43,6 +44,13 @@ import { cityReportsRoutes } from './modules/city-reports/city-reports.routes.js
 import { cityExternalRoutes } from './modules/city-external/city-external.routes.js';
 import { commissionRulesRoutes } from './modules/commission-rules/commission-rules.routes.js';
 import { customersRoutes } from './modules/customers/customers.routes.js';
+import {
+  customerDiscoveryRoutes,
+  customerMapsRoutes,
+} from './modules/customer-discovery/customer-discovery.routes.js';
+import { customerProjectsRoutes } from './modules/customer-projects/customer-projects.routes.js';
+import { customerEnquiryRoutes } from './modules/customer-enquiry/customer-enquiry.routes.js';
+import { customerAccountRoutes } from './modules/customer-account/customer-account.routes.js';
 import { dashboardRoutes } from './modules/dashboard/dashboard.routes.js';
 import { employeesRoutes } from './modules/employees/employees.routes.js';
 import { impersonationRoutes } from './modules/impersonation/impersonation.routes.js';
@@ -147,6 +155,11 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(leadsRoutes, { prefix: `${env.API_PREFIX}/leads` });
   await app.register(siteVisitsRoutes, { prefix: `${env.API_PREFIX}/site-visits` });
   await app.register(customersRoutes, { prefix: `${env.API_PREFIX}/customers` });
+  await app.register(customerDiscoveryRoutes, { prefix: `${env.API_PREFIX}/customer/discovery` });
+  await app.register(customerMapsRoutes, { prefix: `${env.API_PREFIX}/customer/maps` });
+  await app.register(customerProjectsRoutes, { prefix: `${env.API_PREFIX}/customer/projects` });
+  await app.register(customerEnquiryRoutes, { prefix: `${env.API_PREFIX}/customer` });
+  await app.register(customerAccountRoutes, { prefix: `${env.API_PREFIX}/customer` });
   await app.register(cityExternalRoutes, { prefix: `${env.API_PREFIX}/city` });
   await app.register(cityCommissionsRoutes, { prefix: `${env.API_PREFIX}/city` });
   await app.register(cityCommunicationsRoutes, { prefix: `${env.API_PREFIX}/city` });
@@ -166,6 +179,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(builderCommissionRoutes, { prefix: `${env.API_PREFIX}/builder/commission` });
   await app.register(builderDashboardRoutes, { prefix: `${env.API_PREFIX}/builder/dashboard` });
   await app.register(builderInventoryRoutes, { prefix: `${env.API_PREFIX}/builder/inventory` });
+  await app.register(builderNotificationsRoutes, { prefix: `${env.API_PREFIX}/builder/notifications` });
   await app.register(builderProfileRoutes, { prefix: `${env.API_PREFIX}/builder/profile` });
   await app.register(builderProjectsRoutes, { prefix: `${env.API_PREFIX}/builder/projects` });
   await app.register(builderSecurityRoutes, { prefix: `${env.API_PREFIX}/builder/security` });

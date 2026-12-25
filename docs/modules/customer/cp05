@@ -1,0 +1,909 @@
+# RESPONSIBILITY-CP-05 — Notifications (Customer Web Portal)
+
+**Sequence:** CP-05 (Customer Portal #5 — Last Module)  
+**Role:** Customer (authenticated via email OTP)  
+**Depends on:** #1 Auth (email OTP), CP-03 Enquiry/Site Visit, CP-04 Customer Account, #17 Leads Management, CA-04 Site Visits  
+**Blocks:** Customer awareness of enquiry/site visit/booking updates
+
+---
+
+## 1. OVERVIEW
+
+Customer apni **notifications** dekh sakta hai — enquiry status changes, site visit confirmations, booking updates, account activity. Sab ek jagah. Email OTP login ke baad hi accessible.
+
+**Core principle:**
+- **Auto-scoped to own customer** (`notifications.user_type = 'customer'` + `notifications.user_id = currentUser.customer_id`)
+- **Customer-friendly content** — no internal statuses, no employee names
+- **Notification center** — full page + header bell icon with badge
+- **Mark as read / unread** — track read state
+- **Mark all as read** — bulk action
+- **Filters** — type, read status, date range
+- **Pagination** — 20/page, newest first
+- **Email notifications** — also sent via email (from event sources)
+- **No notification preferences** — Phase 2
+- **Auto-expire** — 90 days
+
+**What Customer sees:**
+- Notification center (full list)
+- Header bell icon with unread count badge
+- Notification detail (click → navigate to relevant module)
+- Mark individual as read/unread
+- Mark all as read
+- Filters (type, read status, date range)
+
+**What Customer does NOT do:**
+- Configure notification preferences (Phase 2)
+- Delete notifications (auto-expire after 90 days)
+- View other customers' notifications
+- Send notifications
+- Reply to notifications
+- Mute specific notification types (Phase 2)
+
+---
+
+## 2. PREREQUISITES
+
+- [ ] #1 Auth complete — email OTP login
+- [ ] CP-03 Enquiry/Site Visit complete — event sources
+- [ ] CP-04 Customer Account complete — login, session
+- [ ] #17 Leads Management complete — lead status changes
+- [ ] CA-04 Site Visits complete — site visit workflow
+- [ ] Phase 1 base tables: `notifications`, `customers`, `leads`, `site_visits`, `bookings`
+- [ ] `notifications` table exists with: `id`, `user_type`, `user_id`, `type`, `title`, `message`, `reference_type`, `reference_id`, `is_read`, `read_at`, `created_at`
+- [ ] Notification creation service (from #1 — used by all modules)
+- [ ] Settings: `notification.auto_expire_days` (default 90)
+
+---
+
+## 3. CONFIRMED DECISIONS
+
+| # | Decision | Value |
+|---|---|---|
+| D-1 | Data scope | **Auto-scoped to own customer** |
+| D-2 | Notification types | **11 event types** (Section 5) |
+| D-3 | Read state | **Tracked** — unread badge in header |
+| D-4 | Mark individual | **Read/unread toggle** |
+| D-5 | Mark all | **Bulk read all** |
+| D-6 | Filters | Type, category, read/unread, date range |
+| D-7 | Pagination | **20/page**, newest first |
+| D-8 | Polling | **Manual refresh** (Phase 1); real-time Phase 2 |
+| D-9 | Bell icon | **Header** — unread count badge |
+| D-10 | Click notification | **Navigate** to relevant module |
+| D-11 | Delete notifications | **❌ Not allowed** — auto-expire after 90 days |
+| D-12 | Notification preferences | **❌ Phase 2** |
+| D-13 | Export | **❌ Not available** |
+| D-14 | Auto-expire | **90 days** (configurable) |
+| D-15 | Unread count | **Real-time on page load** — refreshes on navigation |
+| D-16 | Badge cap | **99+** if more than 99 unread |
+| D-17 | Filter default | **All notifications** (read + unread) |
+| D-18 | Click behavior | **Mark as read + navigate** |
+| D-19 | Bell icon click | **Opens notification dropdown** (5 most recent) + "View All" link |
+| D-20 | Notification email | **Separate** — email also sent (from event sources) |
+| D-21 | Auth required | **Login required** (unlike discovery which is guest) |
+| D-22 | Employee names | **❌ Hidden** — "Our team" only |
+| D-23 | Content language | **Customer-friendly** — no internal jargon |
+
+---
+
+## 4. SCOPE
+
+### ✅ IN SCOPE
+
+- **Notification center** (full list page)
+- **Header bell icon** with unread badge
+- **Dropdown** (5 most recent notifications + View All)
+- **Notification types** (11 types — Section 5)
+- **Mark individual as read/unread**
+- **Mark all as read**
+- **Filters** (type, category, read status, date range)
+- **Pagination** (20/page)
+- **Click → navigate** to relevant module
+- **Auto-expire** after 90 days
+- **Unread count** in bell badge
+- **Manual refresh**
+- **Login required** — redirect to login if not authenticated
+
+### ❌ OUT OF SCOPE
+
+- Notification preferences — Phase 2
+- Delete notifications — no (auto-expire only)
+- Custom notification rules — Phase 2
+- Email/push notification settings — Phase 2
+- Real-time WebSocket — Phase 2
+- Bulk select + mark read — Phase 2 (mark all read is only bulk)
+- Notification sound — Phase 2
+- Reply to notifications — no
+- View other customers' notifications — blocked
+- Export — Phase 1 no
+- Scheduled digest emails — Phase 2
+- Guest access — login required
+
+---
+
+## 5. NOTIFICATION TYPES (11 — Customer-Friendly)
+
+### Event Types for Customers
+
+| # | Type | Trigger | Reference | Navigate To | Priority |
+|---|---|---|---|---|---|
+| 1 | `enquiry_submitted` | Enquiry submitted successfully | `lead` | `/account/enquiries/:id` | 🟢 Normal |
+| 2 | `enquiry_status_changed` | Lead status updated (under review, contacted, interested, etc.) | `lead` | `/account/enquiries/:id` | 🟢 Normal |
+| 3 | `enquiry_closed` | Lead closed (not interested, lost, invalid) | `lead` | `/account/enquiries/:id` | 🟡 Medium |
+| 4 | `site_visit_requested` | Site visit request received | `site_visit` | `/account/site-visits/:id` | 🟢 Normal |
+| 5 | `site_visit_scheduled` | Team confirmed site visit (date/time confirmed) | `site_visit` | `/account/site-visits/:id` | 🔵 High |
+| 6 | `site_visit_completed` | Site visit completed | `site_visit` | `/account/site-visits/:id` | 🟢 Normal |
+| 7 | `site_visit_cancelled` | Site visit cancelled (by team or no-show) | `site_visit` | `/account/site-visits/:id` | 🟡 Medium |
+| 8 | `booking_in_progress` | Booking in progress (customer visited builder office) | `lead` | `/account/enquiries/:id` | 🔵 High |
+| 9 | `booking_confirmed` | Booking confirmed | `booking` | `/account/enquiries/:id` | 🟢 High |
+| 10 | `booking_cancelled` | Booking cancelled | `booking` | `/account/enquiries/:id` | 🟡 Medium |
+| 11 | `account_email_changed` | Email changed (security notification) | `customer` | `/account/profile` | 🟡 Medium |
+| 12 | `welcome` | Welcome notification after first login | `customer` | `/account` | 🟢 Normal |
+
+**Note:** 12 types — grouped into 5 logical categories for filter dropdown.
+
+### Grouped Filter Categories
+
+| Category | Types Included |
+|---|---|
+| **Enquiries** | enquiry_submitted, enquiry_status_changed, enquiry_closed |
+| **Site Visits** | site_visit_requested, site_visit_scheduled, site_visit_completed, site_visit_cancelled |
+| **Bookings** | booking_in_progress, booking_confirmed, booking_cancelled |
+| **Account** | account_email_changed, welcome |
+
+### Priority Levels
+
+| Priority | Display | Types |
+|---|---|---|
+| 🔴 **High** | Red badge | site_visit_scheduled, booking_in_progress, booking_confirmed |
+| 🟡 **Medium** | Yellow badge | enquiry_closed, site_visit_cancelled, booking_cancelled, account_email_changed |
+| 🟢 **Normal** | Standard | enquiry_submitted, enquiry_status_changed, site_visit_requested, site_visit_completed, welcome |
+
+---
+
+## 6. NOTIFICATION CONTENT TEMPLATES
+
+### Example Templates (Customer-Friendly)
+
+**Enquiry submitted:**
+Title: ✅ Enquiry submitted: Green Valley Residency
+Message: Thank you for your interest! Our team will contact you shortly.
+Type: enquiry_submitted
+Reference: lead_id = 500
+Link: /account/enquiries/500
+
+text
+
+**Enquiry status changed (under review):**
+Title: Your enquiry is under review
+Message: Our team is reviewing your enquiry for Green Valley Residency. We'll contact you soon.
+Type: enquiry_status_changed
+Reference: lead_id = 500
+Link: /account/enquiries/500
+
+text
+
+**Enquiry status changed (team contacted):**
+Title: 📞 Our team contacted you
+Message: We've reached out regarding your enquiry for Green Valley Residency. Looking forward to speaking with you!
+Type: enquiry_status_changed
+Reference: lead_id = 500
+Link: /account/enquiries/500
+
+text
+
+**Site visit requested:**
+Title: 📅 Site visit requested: Green Valley Residency
+Message: We've received your site visit request for Dec 26, 2026 · 10:00 AM. Our team will confirm shortly.
+Type: site_visit_requested
+Reference: site_visit_id = 200
+Link: /account/site-visits/200
+
+text
+
+**Site visit scheduled:**
+Title: ✅ Site visit confirmed: Dec 26, 2026
+Message: Your site visit to Green Valley Residency has been confirmed for Dec 26, 2026 · 10:00 AM. Our team member Amit will meet you.
+Type: site_visit_scheduled
+Reference: site_visit_id = 200
+Link: /account/site-visits/200
+
+text
+
+**Site visit completed:**
+Title: ✅ Site visit completed
+Message: Thank you for visiting Green Valley Residency. We hope you liked the property!
+Type: site_visit_completed
+Reference: site_visit_id = 200
+Link: /account/site-visits/200
+
+text
+
+**Site visit cancelled:**
+Title: Site visit cancelled
+Message: Your site visit to Green Valley Residency has been cancelled. Please contact us to reschedule.
+Type: site_visit_cancelled
+Reference: site_visit_id = 200
+Link: /account/site-visits/200
+
+text
+
+**Booking in progress:**
+Title: 🏠 Booking in progress: Green Valley Residency
+Message: Your booking for unit A-101 is being processed. Our team will update you soon.
+Type: booking_in_progress
+Reference: lead_id = 500
+Link: /account/enquiries/500
+
+text
+
+**Booking confirmed:**
+Title: 🎉 Booking confirmed: BOOK-2026-0001
+Message: Congratulations! Your booking for A-101 (Green Valley Residency) is confirmed.
+Type: booking_confirmed
+Reference: booking_id = 100
+Link: /account/enquiries/500
+
+text
+
+**Booking cancelled:**
+Title: Booking cancelled
+Message: Your booking BOOK-2026-0001 has been cancelled. Please contact us for more details.
+Type: booking_cancelled
+Reference: booking_id = 100
+Link: /account/enquiries/500
+
+text
+
+**Account email changed:**
+Title: Email address changed
+Message: Your email was changed to rahul.new@example.com. If this wasn't you, contact support immediately.
+Type: account_email_changed
+Reference: customer_id = 250
+Link: /account/profile
+
+text
+
+**Welcome:**
+Title: 👋 Welcome to Edno Realty!
+Message: Thanks for signing up. Browse projects and submit enquiries anytime.
+Type: welcome
+Reference: customer_id = 250
+Link: /account
+
+text
+
+---
+
+## 7. DATABASE SCHEMA
+
+### `notifications` table (from #1 — confirm)
+
+```sql
+CREATE TABLE notifications (
+    id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_type       VARCHAR(30) NOT NULL,           -- user | builder | partner | customer
+    user_id         BIGINT NOT NULL,                -- customer_id for customer notifications
+    type            VARCHAR(50) NOT NULL,           -- enquiry_submitted | site_visit_scheduled | ...
+    title           VARCHAR(200) NOT NULL,
+    message         TEXT,
+    reference_type  VARCHAR(50),                    -- lead | site_visit | booking | customer
+    reference_id    BIGINT,
+    is_read         BOOLEAN NOT NULL DEFAULT FALSE,
+    read_at         TIMESTAMPTZ,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_notif_user      ON notifications(user_type, user_id, created_at DESC);
+CREATE INDEX idx_notif_unread    ON notifications(user_type, user_id) WHERE is_read = FALSE;
+CREATE INDEX idx_notif_type      ON notifications(type);
+CREATE INDEX idx_notif_reference ON notifications(reference_type, reference_id);
+No schema changes needed. Table exists from Phase 1.
+
+Query for customer notifications
+sql
+SELECT
+    id, type, title, message,
+    reference_type, reference_id,
+    is_read, read_at, created_at
+FROM notifications
+WHERE user_type = 'customer'
+  AND user_id = :customerId
+ORDER BY created_at DESC
+LIMIT :limit OFFSET :offset;
+Query for unread count
+sql
+SELECT COUNT(*) AS unread_count
+FROM notifications
+WHERE user_type = 'customer'
+  AND user_id = :customerId
+  AND is_read = FALSE;
+Auto-expire cleanup (cron)
+sql
+-- Delete notifications older than 90 days
+DELETE FROM notifications
+WHERE created_at < NOW() - INTERVAL '90 days';
+8. API ENDPOINTS
+#	Method	Endpoint	Purpose
+1	GET	/api/customer/notifications	List notifications (filters + pagination)
+2	GET	/api/customer/notifications/recent	Recent 5 notifications (for dropdown)
+3	GET	/api/customer/notifications/unread-count	Unread count (for bell badge)
+4	GET	/api/customer/notifications/:id	Notification detail (mark as read + return)
+5	PATCH	/api/customer/notifications/:id/read	Mark individual as read
+6	PATCH	/api/customer/notifications/:id/unread	Mark individual as unread
+7	POST	/api/customer/notifications/mark-all-read	Mark all as read
+8	GET	/api/customer/notifications/filters	Available filter options
+Note: All endpoints require customer authentication (email OTP session). Guest access → redirect to /account/login.
+
+9. API DETAILS
+9.1 GET /api/customer/notifications — List
+Query params:
+
+text
+?type=enquiry_submitted|site_visit_scheduled|booking_confirmed|...|all
+&category=enquiries|site_visits|bookings|account|all
+&read_status=read|unread|all
+&date_from=2026-12-01
+&date_to=2026-12-31
+&page=1&limit=20
+&sort_order=desc
+Role scoping: Middleware auto-filters user_type = 'customer' AND user_id = currentUser.customer_id
+
+Response:
+
+json
+{
+  "data": [
+    {
+      "id": 5001,
+      "type": "booking_confirmed",
+      "type_display": "Booking Confirmed",
+      "title": "🎉 Booking confirmed: BOOK-2026-0001",
+      "message": "Congratulations! Your booking for A-101 (Green Valley Residency) is confirmed.",
+      "reference_type": "booking",
+      "reference_id": 100,
+      "link": "/account/enquiries/500",
+      "is_read": false,
+      "read_at": null,
+      "created_at": "2026-12-14T16:00:00Z"
+    },
+    {
+      "id": 5000,
+      "type": "site_visit_scheduled",
+      "type_display": "Site Visit Confirmed",
+      "title": "✅ Site visit confirmed: Dec 26, 2026",
+      "message": "Your site visit to Green Valley Residency has been confirmed for Dec 26, 2026 · 10:00 AM.",
+      "reference_type": "site_visit",
+      "reference_id": 200,
+      "link": "/account/site-visits/200",
+      "is_read": true,
+      "read_at": "2026-12-20T09:00:00Z",
+      "created_at": "2026-12-20T08:00:00Z"
+    }
+  ],
+  "pagination": {
+    "current_page": 1,
+    "per_page": 20,
+    "total": 12,
+    "total_pages": 1
+  },
+  "filters": {
+    "type": "all",
+    "category": "all",
+    "read_status": "all"
+  }
+}
+Note: type_display = human-readable label. link = frontend navigation path.
+
+9.2 GET /api/customer/notifications/recent — Recent 5
+Purpose: For header bell dropdown
+
+Response:
+
+json
+{
+  "notifications": [
+    {
+      "id": 5001,
+      "type": "booking_confirmed",
+      "type_display": "Booking Confirmed",
+      "title": "🎉 Booking confirmed: BOOK-2026-0001",
+      "message": "Congratulations! Your booking is confirmed.",
+      "link": "/account/enquiries/500",
+      "is_read": false,
+      "created_at": "2026-12-14T16:00:00Z"
+    },
+    {
+      "id": 5000,
+      "type": "site_visit_scheduled",
+      "type_display": "Site Visit Confirmed",
+      "title": "✅ Site visit confirmed: Dec 26, 2026",
+      "message": "Your site visit has been confirmed.",
+      "link": "/account/site-visits/200",
+      "is_read": true,
+      "created_at": "2026-12-20T08:00:00Z"
+    }
+  ],
+  "unread_count": 3,
+  "total": 12
+}
+Limit: 5 most recent notifications.
+
+9.3 GET /api/customer/notifications/unread-count
+Response:
+
+json
+{
+  "unread_count": 3,
+  "badge_display": "3"
+}
+Note: If unread_count > 99 → badge_display: "99+"
+
+9.4 GET /api/customer/notifications/:id — Detail
+Behavior:
+
+Validates notification belongs to customer
+
+Auto-marks as read (if not already read)
+
+Returns notification detail
+
+Response:
+
+json
+{
+  "id": 5001,
+  "type": "booking_confirmed",
+  "type_display": "Booking Confirmed",
+  "title": "🎉 Booking confirmed: BOOK-2026-0001",
+  "message": "Congratulations! Your booking for A-101 (Green Valley Residency) is confirmed.",
+  "reference_type": "booking",
+  "reference_id": 100,
+  "link": "/account/enquiries/500",
+  "is_read": true,
+  "read_at": "2026-12-25T10:05:00Z",
+  "created_at": "2026-12-14T16:00:00Z"
+}
+Errors:
+
+403 — cross-customer access
+
+404 — not found
+
+9.5 PATCH /api/customer/notifications/:id/read — Mark Read
+Validation:
+
+Notification belongs to customer
+
+Not already read (idempotent)
+
+On success:
+
+is_read = true
+
+read_at = NOW()
+
+Response:
+
+json
+{
+  "id": 5001,
+  "is_read": true,
+  "read_at": "2026-12-25T10:05:00Z",
+  "unread_count": 2
+}
+9.6 PATCH /api/customer/notifications/:id/unread — Mark Unread
+Validation:
+
+Notification belongs to customer
+
+Was read
+
+On success:
+
+is_read = false
+
+read_at = null
+
+Response:
+
+json
+{
+  "id": 5001,
+  "is_read": false,
+  "read_at": null,
+  "unread_count": 3
+}
+9.7 POST /api/customer/notifications/mark-all-read — Mark All Read
+Behavior:
+
+Marks all unread notifications for this customer as read
+
+Sets read_at = NOW() for all
+
+Response:
+
+json
+{
+  "marked_count": 3,
+  "unread_count": 0,
+  "message": "All notifications marked as read."
+}
+9.8 GET /api/customer/notifications/filters
+Response:
+
+json
+{
+  "types": [
+    { "value": "enquiry_submitted", "label": "Enquiry Submitted", "category": "enquiries" },
+    { "value": "enquiry_status_changed", "label": "Enquiry Status Update", "category": "enquiries" },
+    { "value": "enquiry_closed", "label": "Enquiry Closed", "category": "enquiries" },
+    { "value": "site_visit_requested", "label": "Site Visit Requested", "category": "site_visits" },
+    { "value": "site_visit_scheduled", "label": "Site Visit Confirmed", "category": "site_visits" },
+    { "value": "site_visit_completed", "label": "Site Visit Completed", "category": "site_visits" },
+    { "value": "site_visit_cancelled", "label": "Site Visit Cancelled", "category": "site_visits" },
+    { "value": "booking_in_progress", "label": "Booking in Progress", "category": "bookings" },
+    { "value": "booking_confirmed", "label": "Booking Confirmed", "category": "bookings" },
+    { "value": "booking_cancelled", "label": "Booking Cancelled", "category": "bookings" },
+    { "value": "account_email_changed", "label": "Email Changed", "category": "account" },
+    { "value": "welcome", "label": "Welcome", "category": "account" }
+  ],
+  "categories": [
+    { "value": "enquiries", "label": "Enquiries" },
+    { "value": "site_visits", "label": "Site Visits" },
+    { "value": "bookings", "label": "Bookings" },
+    { "value": "account", "label": "Account" }
+  ],
+  "read_statuses": [
+    { "value": "read", "label": "Read" },
+    { "value": "unread", "label": "Unread" },
+    { "value": "all", "label": "All" }
+  ]
+}
+10. FRONTEND SCREENS
+Screen 1: Notification Center (Full Page)
+URL: /account/notifications
+
+Access: Login required (redirect to /account/login if not authenticated)
+
+text
+┌──────────────────────────────────────────────────────────────────────┐
+│  🏠 Edno Realty    [City: Jaipur ▾]    [Account: Rahul ▾]            │
+├──────────────────────────────────────────────────────────────────────┤
+│  My Account  →  Notifications                                        │
+├──────────────────────────────────────────────────────────────────────┤
+│  [Search______] [Category ▾] [Read Status ▾] [Date Range ▾]         │
+│                                          [Mark All Read]             │
+├──────────────────────────────────────────────────────────────────────┤
+│  ┌────────────────────────────────────────────────────────────┐     │
+│  │ 🔵 🎉 Booking confirmed: BOOK-2026-0001          2 min ago │     │
+│  │ Congratulations! Your booking for A-101 (Green Valley     │     │
+│  │ Residency) is confirmed.                                   │     │
+│  │ [View Details →]                                           │     │
+│  ├────────────────────────────────────────────────────────────┤     │
+│  │ ⚪ ✅ Site visit confirmed: Dec 26, 2026        1 hour ago│     │
+│  │ Your site visit to Green Valley Residency has been         │     │
+│  │ confirmed for Dec 26, 2026 · 10:00 AM.                     │     │
+│  │ [View Details →]                                           │     │
+│  ├────────────────────────────────────────────────────────────┤     │
+│  │ 🔵 📞 Our team contacted you                    2 hours ago│     │
+│  │ We've reached out regarding your enquiry for               │     │
+│  │ Green Valley Residency.                                    │     │
+│  │ [View Details →]                                           │     │
+│  ├────────────────────────────────────────────────────────────┤     │
+│  │ ⚪ Site visit cancelled                         1 day ago │     │
+│  │ Your site visit to Skyline Towers has been cancelled.      │     │
+│  │ [View Details →]                                           │     │
+│  └────────────────────────────────────────────────────────────┘     │
+│                                                                      │
+│  ◀ 1 ▶   Showing 1–20 of 12        20 per page ▾                 │
+└──────────────────────────────────────────────────────────────────────┘
+Features:
+
+Filters: search, category, read status, date range
+
+"Mark All Read" button (top right)
+
+Notification cards:
+
+Unread indicator (🔵) or read (⚪)
+
+Type icon + title + relative time
+
+Message preview
+
+"View →" link (navigates to relevant module)
+
+Click card → mark read + navigate
+
+Pagination (20/page)
+
+Empty state:
+
+text
+┌──────────────────────────────────────────────────────┐
+│  No notifications yet                                 │
+│                                                       │
+│  You'll see updates about your enquiries, site        │
+│  visits and bookings here.                            │
+└──────────────────────────────────────────────────────┘
+Screen 2: Header Bell Icon
+Location: Top bar (always visible when logged in)
+
+States:
+
+0 unread:
+
+text
+┌─────────┐
+│  🔔     │
+└─────────┘
+Unread count:
+
+text
+┌─────────┐
+│  🔔  ③  │
+└─────────┘
+99+ unread:
+
+text
+┌─────────┐
+│  🔔 99+ │
+└─────────┘
+Behavior:
+
+Click → opens dropdown (recent 5 notifications)
+
+Badge shows unread count
+
+Real-time update on page navigation
+
+Manual refresh on click
+
+Screen 3: Bell Dropdown
+Opens on: Bell icon click
+
+text
+┌──────────────────────────────────────────────┐
+│  Notifications                                │
+├──────────────────────────────────────────────┤
+│  🔵 🎉 Booking confirmed: BOOK-2026-0001     │
+│  Your booking is confirmed!                   │
+│  2 min ago · [View →]                         │
+├──────────────────────────────────────────────┤
+│  ⚪ ✅ Site visit confirmed: Dec 26, 2026     │
+│  Your site visit has been confirmed.          │
+│  1 hour ago · [View →]                        │
+├──────────────────────────────────────────────┤
+│  🔵 📞 Our team contacted you                 │
+│  We've reached out regarding your enquiry.   │
+│  2 hours ago · [View →]                       │
+├──────────────────────────────────────────────┤
+│  ... 2 more ...                               │
+├──────────────────────────────────────────────┤
+│  [Mark All Read]      [View All →]            │
+└──────────────────────────────────────────────┘
+Features:
+
+5 most recent notifications
+
+Unread indicator (🔵)
+
+Click notification → mark read + navigate
+
+"Mark All Read" button
+
+"View All" → navigates to /account/notifications
+
+Screen 4: Notification Detail (Click from List)
+On click:
+
+Notification marks as read (API call)
+
+Navigates to relevant module via link field
+
+Badge count updates
+
+Recommended: Direct navigation (fastest UX)
+
+11. BUSINESS RULES
+#	Rule	Enforcement
+BR-1	All data auto-filtered to own customer	Backend middleware
+BR-2	Login required (redirect to login if not authenticated)	Auth middleware
+BR-3	Notification types — 12 types	Backend enum
+BR-4	Read state tracked	is_read, read_at
+BR-5	Mark individual read/unread	Backend endpoints
+BR-6	Mark all read	Bulk endpoint
+BR-7	Filters (type, category, read status, date)	Backend
+BR-8	Pagination 20/page, newest first	Backend
+BR-9	Bell badge count (unread)	Backend
+BR-10	Badge cap at 99+	Frontend
+BR-11	Click → mark read + navigate	Backend + frontend
+BR-12	Auto-expire after 90 days	Cron (daily)
+BR-13	No delete endpoint	No DELETE
+BR-14	No notification preferences	No settings endpoint
+BR-15	Cross-customer access blocked (403)	Backend scope
+BR-16	Views not logged	No audit on view
+BR-17	Notification creation via service (from event sources)	Backend service
+BR-18	Links pre-computed in response	Backend
+BR-19	Search on title + message	Backend
+BR-20	No export	No export endpoint
+BR-21	Bell refresh — page load + navigation	Frontend
+BR-22	Employee names hidden in content	Backend notification content
+BR-23	Customer-friendly language	Backend content templates
+BR-24	Guest access blocked	Auth middleware
+12. AUDIT LOG EVENTS
+None — notification actions are view-level (not audit-logged). Only security/financial actions go to audit log.
+
+13. UI STATES
+Loading states
+Notification list skeleton (5-10 placeholder cards)
+
+Bell dropdown skeleton
+
+Mark read button loading
+
+Empty states
+State	Display
+No notifications yet	"No notifications yet. You'll see updates about your enquiries, site visits and bookings here."
+No unread	"All caught up! 🎉"
+No filter results	"No notifications match filters" + "Clear Filters"
+Bell dropdown empty	"No notifications yet"
+Error states
+API error → toast + retry
+
+Cross-customer → 403
+
+Not found → 404
+
+Session expired → redirect to login
+
+Not logged in → redirect to /account/login
+
+Success states
+Marked read → badge updates (no toast — subtle)
+
+Marked all read → toast "All notifications marked as read"
+
+Unread count updates in bell badge
+
+14. ACCEPTANCE CRITERIA
+Notification Center
+□ Page loads with notification list (login required)
+□ Not logged in → redirect to /account/login
+□ Only own notifications visible
+□ Notification cards render correctly (title, message, time, type icon)
+□ Unread indicator (🔵) shown for unread
+□ Read indicator (⚪) shown for read
+□ Filters work (search, category, read status, date range)
+□ Pagination: 20/page, newest first
+□ Click notification → marks read + navigates
+□ "Mark All Read" button works
+□ Empty state shown when no notifications
+Bell Icon
+□ Bell icon visible in header (when logged in)
+□ Unread count badge shown
+□ Badge caps at 99+
+□ Badge updates on page navigation
+□ Badge updates on mark read/unread
+□ Badge updates on mark all read
+□ Click → opens dropdown
+Bell Dropdown
+□ Shows 5 most recent notifications
+□ Unread indicator shown
+□ Click notification → navigates
+□ "View All" → navigates to notification center
+□ "Mark All Read" → marks all + badge updates
+Mark Read/Unread
+□ Mark single as read → badge decreases
+□ Mark single as unread → badge increases
+□ Mark all as read → badge → 0
+□ Mark read via click → navigates + badge updates
+Auto-Expire
+□ Cron runs daily
+□ Notifications > 90 days old removed
+Security
+□ Cross-customer access blocked (403)
+□ Cannot view other customers' notifications
+□ No delete endpoint accessible
+□ Guest access blocked (redirect to login)
+□ Employee names hidden in notifications
+□ No partner info in notifications
+General
+□ Data auto-scoped to own customer
+□ Views not audit logged
+□ Empty / error / loading states
+□ Responsive (desktop + tablet + mobile)
+□ No export button
+15. IMPLEMENTATION CHECKLIST
+Backend
+□ Verify notifications table exists (Phase 1)
+□ GET /api/customer/notifications — list (filters + pagination)
+□ GET /api/customer/notifications/recent — recent 5 (for dropdown)
+□ GET /api/customer/notifications/unread-count — unread count
+□ GET /api/customer/notifications/:id — detail (auto-mark read)
+□ PATCH /api/customer/notifications/:id/read — mark read
+□ PATCH /api/customer/notifications/:id/unread — mark unread
+□ POST /api/customer/notifications/mark-all-read — bulk
+□ GET /api/customer/notifications/filters — filter options
+□ Customer auth middleware (login required — redirect to login)
+□ Customer scope middleware (user_type = 'customer' AND user_id = customer_id)
+□ Type display mapping (type → human label)
+□ Link computation (reference_type + reference_id → URL)
+□ Bell badge count query
+□ Auto-expire cron (daily, >90 days)
+□ Cross-customer block check
+□ Notification creation service — used by event sources (CP-03, CP-04)
+□ Customer-friendly content templates
+Frontend
+□ Notification center page (full list)
+□ Notification card component
+□ Filter bar (search, category, read status, date range)
+□ Pagination
+□ "Mark All Read" button
+□ Header bell icon with badge
+□ Bell dropdown (recent 5)
+□ Click notification → mark read + navigate
+□ Unread indicator (🔵 / ⚪)
+□ Type icons (per notification type)
+□ Relative time formatter ("2 min ago")
+□ Loading skeletons
+□ Empty states
+□ Error states + retry
+□ Toast notifications (for mark all read)
+□ Responsive layout
+□ Badge updates on navigation
+□ Auth guard (redirect to login if not authenticated)
+16. OPEN QUESTIONS
+None — all decisions confirmed.
+
+END OF RESPONSIBILITY-CP-05
+
+text
+
+---
+
+## 📥 Save Instructions
+
+1. Upar code block copy karo
+2. `docs/modules/RESPONSIBILITY-CP-05-Customer-Notifications.md` naam se save karo
+3. Coding agent ko de do
+
+---
+
+## 🔑 Key Points Summary
+
+| Aspect | Value |
+|---|---|
+| **Data scope** | Auto-scoped to own customer |
+| **Auth required** | **Login required** (email OTP) |
+| **Notification types** | 12 types (enquiries, site visits, bookings, account) |
+| **Bell icon** | Header with unread count badge |
+| **Badge cap** | 99+ |
+| **Dropdown** | Recent 5 notifications + View All |
+| **Mark read** | Individual + bulk (mark all) |
+| **Mark unread** | Individual toggle |
+| **Click** | Marks read + navigates to module |
+| **Filters** | Search, category, read status, date range |
+| **Pagination** | 20/page, newest first |
+| **Auto-expire** | 90 days (cron daily) |
+| **Delete** | ❌ Not allowed |
+| **Preferences** | ❌ Phase 2 |
+| **Export** | ❌ Not available |
+| **Employee names** | ❌ Hidden ("Our team" only) |
+
+---
+
+## 🎉 Customer Web Portal Phase 1 — COMPLETE!
+
+**All 5 CP modules documented:**
+
+| # | Module | Status |
+|---|---|---|
+| CP-01 | Discovery Portal | ✅ |
+| CP-02 | Property Detail | ✅ |
+| CP-03 | Enquiry & Site Visit Request | ✅ |
+| CP-04 | Customer Account | ✅ |
+| CP-05 | Notifications | ✅ |
+
+
+

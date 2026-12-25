@@ -123,6 +123,7 @@ export interface PartnerCommissionLedgerItem {
   entry_type_display: string;
   entry_date: string;
   amount: number;
+  running_balance?: number;
   rate_applied: number | null;
   period_type: string | null;
   period_year: number | null;

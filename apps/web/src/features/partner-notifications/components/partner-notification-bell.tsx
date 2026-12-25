@@ -12,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { normalizePartnerLink } from '@/lib/url-id';
 import { cn } from '@/lib/utils';
 import {
   partnerNotificationsApi,
@@ -65,7 +66,7 @@ export function PartnerNotificationBell(): React.JSX.Element {
         // ignore
       }
     }
-    router.push(item.link);
+    router.push(normalizePartnerLink(item.link));
   };
 
   const handleMarkAllRead = async () => {
