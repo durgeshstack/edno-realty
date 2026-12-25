@@ -14,6 +14,7 @@ import type { DropdownOption } from '@real-estate/shared';
 import { DateRangePicker } from '@/components/common/date-range-picker';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { DataTable, type DataTableColumn } from '@/components/data-table/data-table';
+import { showFeedbackFromNotice } from '@/components/common/feedback-modal';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -259,7 +260,12 @@ export function PartnerLeadsPage(): React.JSX.Element {
       setSubmitOpen(false);
       resetModalForm();
       setToast({ ok: true, text: res.message });
-      await loadList();
+      showFeedbackFromNotice(res.message);
+      if (page !== 1) {
+        setPage(1);
+      } else {
+        await loadList();
+      }
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Failed to submit lead.');
     } finally {

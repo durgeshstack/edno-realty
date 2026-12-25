@@ -1,0 +1,478 @@
+<!DOCTYPE html><html lang="en" class="scroll-smooth"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edno Realty — Call Center Manager CRM (Jaipur)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="623128fc3b7b5224===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#111315',
+        'on-primary': '#F8F7F4',
+        'secondary': '#5F6672',
+        'on-secondary': '#FFFFFF',
+        'champagne-gold': '#B8925A',
+        'champagne-bronze': '#785926',
+        'on-champagne-gold': '#111315',
+        'champagne-tint': '#FFEEDB',
+        'on-champagne-tint': '#442B00',
+        'emerald-verified': '#1A6B4F',
+        'on-emerald-verified': '#FFFFFF',
+        'emerald-tint': '#E6F4EE',
+        'on-emerald-tint': '#003827',
+        'surface': '#F8F7F4',
+        'on-surface': '#111315',
+        'surface-container-low': '#F2F1EE',
+        'on-surface-container-low': '#111315',
+        'surface-container': '#FFFFFF',
+        'on-surface-container': '#111315',
+        'surface-container-high': '#E3E2DF',
+        'on-surface-container-high': '#111315',
+        'on-surface-muted': '#5F6672',
+        'outline': '#C7C6C4',
+        'outline-variant': '#E3E2DF',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Yrsa"', 'sans-serif'],
+        'headline': ['"Yrsa"', 'sans-serif'],
+        'title': ['"Lato"', 'sans-serif'],
+        'body': ['"Lato"', 'sans-serif'],
+        'label': ['"Lato"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '62px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['28px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'card-media-zoom': '500ms',
+        'surface-enter': '280ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'card-media-zoom': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'card-media-zoom': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Yrsa:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-champagne-tint selection:text-on-champagne-tint">
+  <div class="min-h-screen flex bg-surface">
+
+    <!-- Left Sidebar -->
+    <aside aria-label="Call Center Manager Navigation" class="min-h-screen w-56 shrink-0 bg-primary text-on-primary border-r border-on-primary/10 flex flex-col justify-between">
+      <div class="flex flex-col">
+        <div class="h-16 px-gutter-md flex items-center border-b border-on-primary/10">
+          <a href="../jaipur-discovery-portal/JaipurDiscoveryPortal.html" class="flex items-center gap-2.5 overflow-hidden">
+            <svg class="w-7 h-7 text-on-primary shrink-0" viewBox="0 0 320 320" fill="none" aria-hidden="true">
+              <path fill="currentColor" d="M12 0H308L224 84H96Z M12 320H308L224 236H96Z M0 12V308L84 224V96Z M320 12V308L236 224V96Z"></path>
+              <rect x="108" y="108" width="104" height="104" fill="#B8925A"></rect>
+            </svg>
+            <div class="flex items-center gap-2 whitespace-nowrap">
+              <span class="font-body font-black text-[17px] leading-none tracking-widest text-on-primary uppercase">EDNO</span>
+              <span class="font-body text-label-sm text-champagne-gold uppercase tracking-wider" data-design-text-token="label-sm">CC Mgr</span>
+            </div>
+          </a>
+        </div>
+
+        <nav aria-label="Call Center Manager Sections" class="p-gutter-sm flex flex-col gap-1">
+          <a href="#cc-queues" class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded bg-on-primary/10 text-on-primary border border-champagne-gold/40">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[18px] text-champagne-gold shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">view_list</span>
+              <span class="font-body text-label-lg" data-design-text-token="label-lg">Call Center Queues</span>
+            </span>
+            
+          </a>
+          <a href="#sla-escalations" class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded text-on-primary/75 hover:text-on-primary hover:bg-on-primary/5 transition-colors">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">notification_important</span>
+              <span class="font-body text-label-lg" data-design-text-token="label-lg">SLA Escalations</span>
+            </span>
+            
+          </a>
+          <a href="#team-reports" class="w-full flex items-center gap-3 px-3 py-2.5 rounded text-on-primary/75 hover:text-on-primary hover:bg-on-primary/5 transition-colors">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">bar_chart</span>
+            <span class="font-body text-label-lg" data-design-text-token="label-lg">Team Reports</span>
+          </a>
+          <a href="../reports-audit-logs/ReportsAuditLogs.html" class="w-full flex items-center gap-3 px-3 py-2.5 rounded text-on-primary/75 hover:text-on-primary hover:bg-on-primary/5 transition-colors">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">history</span>
+            <span class="font-body text-label-lg" data-design-text-token="label-lg">Audit Logs</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-gutter-md border-t border-on-primary/10 flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-champagne-gold text-on-champagne-gold flex items-center justify-center font-body text-label-lg shrink-0">AK</div>
+        <div class="overflow-hidden">
+          <p class="font-body text-label-lg text-on-primary truncate" data-design-text-token="label-lg">Arjun Kapoor</p>
+          <p class="font-body text-label-sm text-on-primary/60 truncate" data-design-text-token="label-sm">CC Manager • Jaipur</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <header class="sticky top-0 z-30 bg-surface/95 backdrop-blur-md border-b border-outline-variant px-gutter-lg py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex flex-col gap-0.5">
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-champagne-tint text-on-champagne-tint font-body text-label-sm">Jaipur Call Center</span>
+            <span class="font-mono text-mono-sm text-emerald-verified">15-MIN SLA MONITOR</span>
+          </div>
+          <h1 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Call Center Manager Console</h1>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="button" class="export-toast-btn px-3 py-2 rounded border border-outline-variant bg-surface-container font-body text-label-sm text-on-surface hover:border-champagne-gold">Export CSV</button>
+          <button type="button" class="export-toast-btn px-3 py-2 rounded bg-primary text-on-primary font-body text-label-sm hover:bg-on-surface-muted">Export PDF</button>
+        </div>
+      </header>
+
+      <main class="flex-1 p-gutter-lg flex flex-col gap-gutter-xl">
+
+        <!-- Top 4-Card Operational Summary -->
+        <section id="cc-kpis" aria-label="Call Center Operations Summary" class="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+          <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-1">
+            <span class="font-body text-label-sm text-on-surface-muted uppercase">Unassigned Queue</span>
+            <div class="flex items-baseline justify-between">
+              <span class="font-headline text-headline-md text-on-surface tabular-nums">19</span>
+              <span class="font-mono text-mono-sm text-on-surface-muted">P1–P5</span>
+            </div>
+          </div>
+          <div class="bg-surface-container border border-champagne-gold rounded-md p-gutter-md flex flex-col justify-between gap-1">
+            <span class="font-body text-label-sm text-champagne-bronze uppercase">Active SLA Escalations</span>
+            <div class="flex items-baseline justify-between">
+              <span class="font-headline text-headline-md text-champagne-bronze tabular-nums">4</span>
+              <span class="font-mono text-mono-sm text-champagne-bronze">&gt;12m Alert</span>
+            </div>
+          </div>
+          <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-1">
+            <span class="font-body text-label-sm text-on-surface-muted uppercase">Avg First-Response</span>
+            <div class="flex items-baseline justify-between">
+              <span class="font-headline text-headline-md text-emerald-verified tabular-nums">6m 18s</span>
+              <span class="font-mono text-mono-sm text-emerald-verified">Target 15m</span>
+            </div>
+          </div>
+          <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-1">
+            <span class="font-body text-label-sm text-on-surface-muted uppercase">Team Qualified → Sales</span>
+            <div class="flex items-baseline justify-between">
+              <span class="font-headline text-headline-md text-emerald-verified tabular-nums">38.6%</span>
+              <span class="font-mono text-mono-sm text-on-surface-muted">98 / 254</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Pillar 1 & 2: Call Center Queues (7 cols) + SLA Escalations (5 cols) -->
+        <section id="cc-queues" aria-label="Call Center Queues and SLA Escalations" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+          <!-- Call Center Queues -->
+          <div class="lg:col-span-7 bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span class="font-body text-label-sm text-champagne-bronze uppercase">Priority: Partner &gt; Company &gt; Marketing &gt; Portal &gt; Walk-in</span>
+                <h2 class="font-headline text-headline-md text-on-surface">Call Center Queues</h2>
+              </div>
+              <button id="open-transfer-modal-btn" type="button" class="px-3.5 py-2 rounded bg-primary text-on-primary font-body text-label-sm hover:bg-on-surface-muted transition-colors">
+                Route / Transfer Lead
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="Queue Filters">
+              <button type="button" class="px-3 py-1.5 rounded bg-primary text-on-primary font-body text-label-sm">All Active (24)</button>
+              <button type="button" class="px-3 py-1.5 rounded border border-outline-variant bg-surface font-body text-label-sm text-on-surface-muted hover:text-on-surface">Unassigned (19)</button>
+              <button type="button" class="px-3 py-1.5 rounded border border-outline-variant bg-surface font-body text-label-sm text-on-surface-muted hover:text-on-surface">P1 Partner Lock (11)</button>
+              <button type="button" class="px-3 py-1.5 rounded border border-outline-variant bg-surface font-body text-label-sm text-on-surface-muted hover:text-on-surface">Duplicate Holds (2)</button>
+            </div>
+
+            <div class="overflow-x-auto border border-outline-variant rounded-md">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-surface-container-low border-b border-outline-variant">
+                    <th class="px-3 py-2.5 font-body text-label-sm text-on-surface-muted uppercase">Lead &amp; Project</th>
+                    <th class="px-3 py-2.5 font-body text-label-sm text-on-surface-muted uppercase">Source &amp; 90d Lock</th>
+                    <th class="px-3 py-2.5 font-body text-label-sm text-on-surface-muted uppercase">Assigned To</th>
+                    <th class="px-3 py-2.5 font-body text-label-sm text-on-surface-muted uppercase text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-outline-variant">
+                  <tr>
+                    <td class="px-3 py-3">
+                      <span class="font-mono text-mono-sm text-champagne-bronze tabular-nums block">LD-JPR-9061</span>
+                      <span class="font-body text-body-md text-on-surface">Amber Residency</span>
+                    </td>
+                    <td class="px-3 py-3">
+                      <span class="px-2 py-0.5 rounded-sm bg-emerald-tint text-on-emerald-tint font-body text-label-sm">P1: Partner</span>
+                      <span class="block font-mono text-mono-sm text-on-surface-muted mt-1">PR-JPR-0418 (89d)</span>
+                    </td>
+                    <td class="px-3 py-3 font-body text-label-sm text-champagne-bronze">Unassigned</td>
+                    <td class="px-3 py-3 text-right">
+                      <button type="button" class="route-btn px-2.5 py-1 rounded border border-outline-variant bg-surface font-body text-label-sm hover:border-champagne-gold">Assign</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="px-3 py-3">
+                      <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums block">LD-JPR-9049</span>
+                      <span class="font-body text-body-md text-on-surface">Aravalli Luxury Villas</span>
+                    </td>
+                    <td class="px-3 py-3">
+                      <span class="px-2 py-0.5 rounded-sm bg-champagne-tint text-on-champagne-tint font-body text-label-sm">P4: Portal (Dup)</span>
+                      <span class="block font-mono text-mono-sm text-on-surface-muted mt-1">PR-JPR-0192 (74d)</span>
+                    </td>
+                    <td class="px-3 py-3 font-body text-label-sm text-on-surface">Neha Verma</td>
+                    <td class="px-3 py-3 text-right">
+                      <button type="button" class="route-btn px-2.5 py-1 rounded border border-outline-variant bg-surface font-body text-label-sm hover:border-champagne-gold">Transfer</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="px-3 py-3">
+                      <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums block">LD-JPR-9053</span>
+                      <span class="font-body text-body-md text-on-surface">Jagatpura Greens</span>
+                    </td>
+                    <td class="px-3 py-3">
+                      <span class="px-2 py-0.5 rounded-sm bg-surface-container-low border border-outline-variant font-body text-label-sm text-on-surface">P3: Marketing</span>
+                      <span class="block font-mono text-mono-sm text-on-surface-muted mt-1">Direct Company</span>
+                    </td>
+                    <td class="px-3 py-3 font-body text-label-sm text-on-surface">Pooja Kumawat</td>
+                    <td class="px-3 py-3 text-right">
+                      <button type="button" class="route-btn px-2.5 py-1 rounded border border-outline-variant bg-surface font-body text-label-sm hover:border-champagne-gold">Transfer</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- SLA Escalations Panel -->
+          <div id="sla-escalations" class="lg:col-span-5 bg-surface-container border border-champagne-gold rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between gap-2 pb-gutter-sm border-b border-outline-variant">
+              <div>
+                <span class="font-body text-label-sm text-champagne-bronze uppercase">15-Min Breach Prevention</span>
+                <h2 class="font-headline text-headline-md text-on-surface">SLA Escalations (4)</h2>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-champagne-tint text-on-champagne-tint font-mono text-mono-sm tabular-nums">Alert @ 12:00</span>
+            </div>
+
+            <div class="flex flex-col gap-2.5">
+              <div class="p-3 rounded bg-surface border border-champagne-gold flex flex-col gap-2">
+                <div class="flex items-center justify-between">
+                  <span class="font-mono text-mono-sm text-champagne-bronze tabular-nums">LD-JPR-9061 • Amber Residency</span>
+                  <span class="px-2 py-0.5 rounded-sm bg-champagne-tint text-on-champagne-tint font-mono text-mono-sm tabular-nums">13:45 / 15:00</span>
+                </div>
+                <p class="font-body text-label-sm text-on-surface-muted">Unassigned P1 Partner lead (PR-JPR-0418). Auto-reroute triggers in 1m 15s.</p>
+                <div class="flex items-center justify-between pt-1">
+                  <span class="font-mono text-mono-sm text-on-surface-muted">Lock: 89d Preserved</span>
+                  <button type="button" class="route-btn px-2.5 py-1 rounded bg-primary text-on-primary font-body text-label-sm hover:bg-on-surface-muted">Escalate &amp; Route</button>
+                </div>
+              </div>
+
+              <div class="p-3 rounded bg-surface border border-outline-variant flex flex-col gap-2">
+                <div class="flex items-center justify-between">
+                  <span class="font-mono text-mono-sm text-on-surface tabular-nums">LD-JPR-9057 • Sitapura Park</span>
+                  <span class="px-2 py-0.5 rounded-sm bg-champagne-tint text-on-champagne-tint font-mono text-mono-sm tabular-nums">12:18 / 15:00</span>
+                </div>
+                <p class="font-body text-label-sm text-on-surface-muted">Assigned to Rahul Joshi (No attempt logged yet). P2 Company OTP lead.</p>
+                <div class="flex items-center justify-between pt-1">
+                  <span class="font-mono text-mono-sm text-on-surface-muted">Email OTP Verified</span>
+                  <button type="button" class="route-btn px-2.5 py-1 rounded border border-outline-variant bg-surface-container-low font-body text-label-sm hover:border-champagne-gold">Re-Route Now</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Pillar 3: Team Reports -->
+        <section id="team-reports" aria-label="Call Center Team Reports" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+          <div class="lg:col-span-7 bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <span class="font-body text-label-sm text-champagne-bronze uppercase">Shift &amp; Compliance Metrics</span>
+                <h2 class="font-headline text-headline-md text-on-surface">Executive Team Report</h2>
+              </div>
+              <span class="font-mono text-mono-sm text-on-surface-muted">TODAY • JAIPUR SHIFT A</span>
+            </div>
+            <div class="overflow-x-auto border border-outline-variant rounded-md">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-surface-container-low border-b border-outline-variant">
+                    <th class="px-3 py-2.5 font-body text-label-sm text-on-surface-muted uppercase">Executive</th>
+                    <th class="px-3 py-2.5 font-body text-label-sm text-on-surface-muted uppercase">Calls / Status</th>
+                    <th class="px-3 py-2.5 font-body text-label-sm text-on-surface-muted uppercase">Follow-Ups</th>
+                    <th class="px-3 py-2.5 font-body text-label-sm text-on-surface-muted uppercase">Qualified</th>
+                    <th class="px-3 py-2.5 font-body text-label-sm text-on-surface-muted uppercase">Rec Compliance</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-outline-variant tabular-nums">
+                  <tr>
+                    <td class="px-3 py-3 font-body text-label-lg text-on-surface">Neha Verma</td>
+                    <td class="px-3 py-3 font-body text-body-md text-emerald-verified">34 • Live</td>
+                    <td class="px-3 py-3 font-body text-body-md text-on-surface">5</td>
+                    <td class="px-3 py-3 font-body text-body-md text-on-surface">42%</td>
+                    <td class="px-3 py-3 font-mono text-mono-sm text-emerald-verified">100%</td>
+                  </tr>
+                  <tr>
+                    <td class="px-3 py-3 font-body text-label-lg text-on-surface">Rahul Joshi</td>
+                    <td class="px-3 py-3 font-body text-body-md text-on-surface-muted">28 • Ready</td>
+                    <td class="px-3 py-3 font-body text-body-md text-on-surface">7</td>
+                    <td class="px-3 py-3 font-body text-body-md text-on-surface">36%</td>
+                    <td class="px-3 py-3 font-mono text-mono-sm text-emerald-verified">98.5%</td>
+                  </tr>
+                  <tr>
+                    <td class="px-3 py-3 font-body text-label-lg text-on-surface">Pooja Kumawat</td>
+                    <td class="px-3 py-3 font-body text-body-md text-emerald-verified">31 • Live</td>
+                    <td class="px-3 py-3 font-body text-body-md text-on-surface">4</td>
+                    <td class="px-3 py-3 font-body text-body-md text-on-surface">39%</td>
+                    <td class="px-3 py-3 font-mono text-mono-sm text-emerald-verified">100%</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <div>
+              <span class="font-body text-label-sm text-champagne-bronze uppercase">Intake &amp; Qualification</span>
+              <h2 class="font-headline text-headline-md text-on-surface">Source-Wise Team Report</h2>
+            </div>
+            <div class="flex flex-col gap-3">
+              <div class="flex flex-col gap-1">
+                <div class="flex justify-between font-body text-label-sm"><span>P1: Verified Partners</span><span class="tabular-nums">44% (112)</span></div>
+                <div class="h-2 rounded-full bg-surface-container-low overflow-hidden"><div class="h-full bg-emerald-verified w-[44%]"></div></div>
+              </div>
+              <div class="flex flex-col gap-1">
+                <div class="flex justify-between font-body text-label-sm"><span>P2: Company Campaigns</span><span class="tabular-nums">26% (66)</span></div>
+                <div class="h-2 rounded-full bg-surface-container-low overflow-hidden"><div class="h-full bg-primary w-[26%]"></div></div>
+              </div>
+              <div class="flex flex-col gap-1">
+                <div class="flex justify-between font-body text-label-sm"><span>P3: Digital Marketing</span><span class="tabular-nums">18% (46)</span></div>
+                <div class="h-2 rounded-full bg-surface-container-low overflow-hidden"><div class="h-full bg-champagne-gold w-[18%]"></div></div>
+              </div>
+              <div class="flex flex-col gap-1">
+                <div class="flex justify-between font-body text-label-sm"><span>P4/P5: Portal &amp; Walk-in</span><span class="tabular-nums">12% (30)</span></div>
+                <div class="h-2 rounded-full bg-surface-container-low overflow-hidden"><div class="h-full bg-outline w-[12%]"></div></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Permission-Gated Lead Transfer Modal -->
+  <div id="transfer-modal" hidden class="fixed inset-0 z-50 flex items-center justify-center bg-primary/50 p-gutter-md">
+    <div class="w-full max-w-md bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md shadow-xl">
+      <div class="flex items-center justify-between pb-2 border-b border-outline-variant">
+        <h2 class="font-headline text-headline-md text-on-surface">Permission-Gated Lead Transfer</h2>
+        <button id="close-transfer-modal" type="button" class="text-on-surface-muted hover:text-on-surface" aria-label="Close modal">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <form id="transfer-form" class="flex flex-col gap-gutter-sm">
+        <div class="p-2.5 rounded bg-champagne-tint/40 font-body text-label-sm text-on-surface">
+          Partner Attribution Lock (PR-JPR-0418) will be preserved automatically.
+        </div>
+        <div class="flex flex-col gap-1">
+          <label for="tr-exec" class="font-body text-label-sm text-on-surface-muted uppercase">Target Executive</label>
+          <select id="tr-exec" class="rounded border-outline-variant bg-surface font-body text-body-md py-2 px-3">
+            <option>Rahul Joshi (Available)</option>
+            <option>Neha Verma</option>
+            <option>Pooja Kumawat</option>
+          </select>
+        </div>
+        <div class="flex flex-col gap-1">
+          <label for="tr-reason" class="font-body text-label-sm text-on-surface-muted uppercase">Transfer Reason *</label>
+          <select id="tr-reason" required class="rounded border-outline-variant bg-surface font-body text-body-md py-2 px-3">
+            <option>SLA Escalation (15-min Breach Prevention)</option>
+            <option>Language / Locality Preference</option>
+            <option>Shift Handover</option>
+          </select>
+        </div>
+        <div class="flex flex-col gap-1">
+          <label for="tr-note" class="font-body text-label-sm text-on-surface-muted uppercase">Immutable Audit-Log Note *</label>
+          <textarea id="tr-note" rows="2" required placeholder="Required for SHA-256 audit trail..." class="rounded border-outline-variant bg-surface font-body text-body-md py-2 px-3"></textarea>
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded bg-primary text-on-primary font-body text-label-lg hover:bg-on-surface-muted">Confirm Audited Transfer</button>
+        <p id="transfer-success" hidden class="font-body text-label-sm text-emerald-verified">Transfer logged to immutable audit trail.</p>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const modal = document.getElementById("transfer-modal");
+      document.querySelectorAll("#open-transfer-modal-btn, .route-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () { modal.hidden = false; });
+      });
+      document.getElementById("close-transfer-modal").addEventListener("click", function () { modal.hidden = true; });
+      document.getElementById("transfer-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        document.getElementById("transfer-success").hidden = false;
+      });
+    })();
+  </script>
+
+
+<iframe data-snapdom-internal aria-hidden="true" style="position: absolute; left: -9999px; top: 0px; width: 0px; height: 0px; border: 0px; visibility: hidden; pointer-events: none;"></iframe></body></html>

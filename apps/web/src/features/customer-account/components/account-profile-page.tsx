@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { feedbackModal } from '@/components/common/feedback-modal';
 import { ErrorState, LoadingState } from '@/components/common/states';
 import { OtpDigitInput } from '@/features/customer-enquiry/components/otp-digit-input';
 import { ApiClientError } from '@/lib/api-client';
@@ -83,6 +84,11 @@ export function AccountProfilePage() {
       await queryClient.invalidateQueries({ queryKey: ['customer-account'] });
       setEditOpen(false);
       setStatusMessage('Profile updated.');
+      feedbackModal.success({
+        title: 'Profile Updated',
+        description: 'Your personal contact information has been saved.',
+        badgeLabel: 'Saved',
+      });
     } catch (err) {
       setEditError(err instanceof ApiClientError ? err.message : 'Unable to update profile.');
     } finally {
@@ -117,6 +123,11 @@ export function AccountProfilePage() {
       setEmailStep('input');
       setNewEmail('');
       setStatusMessage(res.message);
+      feedbackModal.success({
+        title: 'Email Verified & Updated',
+        description: res.message,
+        badgeLabel: 'Verified',
+      });
     } catch (err) {
       setEmailError(err instanceof ApiClientError ? err.message : 'Invalid or expired OTP.');
     } finally {
@@ -129,6 +140,11 @@ export function AccountProfilePage() {
       await revokeCustomerSession(sessionId);
       await sessionsQuery.refetch();
       setStatusMessage('Session logged out.');
+      feedbackModal.success({
+        title: 'Session Revoked',
+        description: 'The selected device session has been signed out.',
+        badgeLabel: 'Logged Out',
+      });
     } catch {
       // ignore
     }

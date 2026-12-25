@@ -70,8 +70,8 @@ const ROLE_META: Record<
   },
   staff: {
     label: 'Staff / Admin',
-    ctaLabel: 'Sign In as Staff / Admin',
-    helper: 'Access the centralized CRM queue, Finance ERP ledger, and SHA-256 audit logs.',
+    ctaLabel: 'Sign In to Workspace',
+    helper: 'Sign in as Call Center, Sales, City Admin, or Super Admin to open your assigned workspace.',
     icon: UserCog,
   },
 };

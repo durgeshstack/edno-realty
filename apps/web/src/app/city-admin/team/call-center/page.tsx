@@ -3,7 +3,7 @@ import { EmployeesListPage } from '@/features/employees/components/employees-lis
 export default function CityAdminCallCenterTeamPage() {
   return (
     <EmployeesListPage
-      initialRoleFilter="call_center_executive"
+      initialRoleFilter="call_center"
       pageTitle="Call Center Team"
       pageDescription="Manage Call Center Managers and Call Center Executives in your city."
       defaultAddRole="call_center_executive"

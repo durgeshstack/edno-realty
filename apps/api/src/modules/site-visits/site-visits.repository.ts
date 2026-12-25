@@ -22,13 +22,14 @@ export class SiteVisitsRepository {
   async getCityAdminScope(userId: number): Promise<SiteVisitCityRef | null> {
     const row = await this.database('users as u')
       .join('cities as c', 'c.id', 'u.city_id')
+      .leftJoin('states as s', 's.id', 'c.state_id')
       .where('u.id', userId)
       .where('u.role_slug', 'city_admin')
       .where('u.status', 'active')
       .whereNull('u.deleted_at')
-      .where('c.is_active', true)
+      .where('c.status', 'active')
       .whereNull('c.deleted_at')
-      .select('c.id', 'c.name', 'c.state_code')
+      .select('c.id', 'c.name', 's.code as state_code')
       .first();
 
     if (!row) return null;
@@ -106,7 +107,8 @@ export class SiteVisitsRepository {
         sub
           .whereILike('sv.site_visit_code', term)
           .orWhereILike('l.lead_code', term)
-          .orWhereILike('cu.name', term)
+          .orWhereILike('cu.first_name', term)
+          .orWhereILike('cu.last_name', term)
           .orWhereILike('cu.mobile', term);
       });
     }
@@ -158,7 +160,7 @@ export class SiteVisitsRepository {
         'l.lead_code',
         'l.status as lead_status',
         'cu.id as customer_id',
-        'cu.name as customer_name',
+        this.database.raw("NULLIF(TRIM(COALESCE(cu.first_name, '') || ' ' || COALESCE(cu.last_name, '')), '') as customer_name"),
         'cu.mobile as customer_mobile',
         'sv.project_id',
         'pr.name as project_name',
@@ -210,7 +212,7 @@ export class SiteVisitsRepository {
         'pa.partner_code',
         'cu.id as customer_id',
         'cu.customer_code',
-        'cu.name as customer_name',
+        this.database.raw("NULLIF(TRIM(COALESCE(cu.first_name, '') || ' ' || COALESCE(cu.last_name, '')), '') as customer_name"),
         'cu.mobile as customer_mobile',
         'cu.email as customer_email',
         'sv.project_id',
@@ -335,7 +337,7 @@ export class SiteVisitsRepository {
         'sv.scheduled_date',
         'sv.scheduled_time',
         'sv.status',
-        'cu.name as customer_name',
+        this.database.raw("NULLIF(TRIM(COALESCE(cu.first_name, '') || ' ' || COALESCE(cu.last_name, '')), '') as customer_name"),
         'pr.name as project_name',
         'u.first_name as exec_first_name',
         'u.last_name as exec_last_name',

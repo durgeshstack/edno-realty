@@ -4,6 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ArrowLeft, Ban, Clock, DollarSign, Lock, RefreshCw, Trash2 } from 'lucide-react';
+import { showFeedbackFromNotice } from '@/components/common/feedback-modal';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -73,6 +74,7 @@ export function BuilderUnitDetailPage(): React.JSX.Element {
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
+    showFeedbackFromNotice(msg);
     setTimeout(() => setToastMsg(null), 4000);
   };
 

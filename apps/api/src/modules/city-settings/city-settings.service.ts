@@ -75,7 +75,7 @@ export async function resolveCitySettingsScope(
       'u.city_id',
       'c.name as city_name',
       'c.state_id',
-      'c.is_active',
+      'c.status as city_status',
       'c.created_at as city_created_at',
       's.name as state_name',
       's.code as state_code',
@@ -84,7 +84,7 @@ export async function resolveCitySettingsScope(
     .where('u.role_slug', 'city_admin')
     .where('u.status', 'active')
     .whereNull('u.deleted_at')
-    .where('c.is_active', true)
+    .where('c.status', 'active')
     .whereNull('c.deleted_at')
     .first();
 
@@ -100,7 +100,7 @@ export async function resolveCitySettingsScope(
       state_id: Number(row.state_id ?? 0),
       state_name: String(row.state_name ?? ''),
       state_code: String(row.state_code ?? ''),
-      is_active: Boolean(row.is_active),
+      is_active: String(row.city_status) === 'active',
       created_at: toIso(row.city_created_at),
     },
   };

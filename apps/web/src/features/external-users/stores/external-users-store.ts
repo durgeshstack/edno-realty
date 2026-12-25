@@ -103,8 +103,7 @@ export const useExternalUsersStore = create<ExternalUsersStoreState>((set, get) 
 
   loadExternalUsers: async (force = false) => {
     const state = get();
-    if (state.isLoading) return;
-    if (!force && state.hasLoaded && !state.error) return;
+    if (!force && (state.isLoading || (state.hasLoaded && !state.error))) return;
     set({ isLoading: true, error: null, isUnauthorized: false });
     try {
       const data = await externalUsersApi.list();

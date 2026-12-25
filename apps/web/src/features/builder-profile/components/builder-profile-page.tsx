@@ -13,6 +13,7 @@ import {
   Pencil,
   ShieldCheck,
 } from 'lucide-react';
+import { showFeedbackFromNotice } from '@/components/common/feedback-modal';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -63,6 +64,7 @@ export function BuilderProfilePage(): React.JSX.Element {
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
+    showFeedbackFromNotice(msg);
     setTimeout(() => setToastMsg(null), 4000);
   };
 

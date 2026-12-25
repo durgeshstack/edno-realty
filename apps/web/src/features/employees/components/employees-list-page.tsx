@@ -25,6 +25,7 @@ import type {
   EmployeeRoleSlug,
 } from '@real-estate/shared';
 import { StaticDropdown } from '@/components/common/static-dropdown';
+import { feedbackModal } from '@/components/common/feedback-modal';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -49,11 +50,24 @@ import {
 
 const ROLE_FILTER_OPTIONS: DropdownOption<string>[] = [
   { value: 'all', label: 'All Roles' },
+  { value: 'call_center', label: 'Call Center Team (All)' },
   { value: 'call_center_manager', label: 'Call Center Manager' },
   { value: 'call_center_executive', label: 'Call Center Executive' },
+  { value: 'sales', label: 'Sales Team (All)' },
   { value: 'sales_manager', label: 'Sales Manager' },
   { value: 'sales_executive', label: 'Sales Executive' },
 ];
+
+function roleMatchesFilter(roleSlug: EmployeeRoleSlug, filter: string): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'call_center') {
+    return roleSlug === 'call_center_manager' || roleSlug === 'call_center_executive';
+  }
+  if (filter === 'sales') {
+    return roleSlug === 'sales_manager' || roleSlug === 'sales_executive';
+  }
+  return roleSlug === filter;
+}
 
 const STATUS_FILTER_OPTIONS: DropdownOption<string>[] = [
   { value: 'all', label: 'All Statuses' },
@@ -118,25 +132,50 @@ export function EmployeesListPage({
     setTimeout(() => setToast(null), 4000);
   }, []);
 
-  const loadEmployees = React.useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const res = await employeesApi.list({
-        search: search.trim() || undefined,
-        role: roleFilter,
-        status: statusFilter,
-        show_deleted: showDeleted,
-        page,
-        limit: 20,
-      });
-      setData(res);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load employees');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [page, roleFilter, search, showDeleted, statusFilter]);
+  const latestReqIdRef = React.useRef(0);
+
+  const loadEmployees = React.useCallback(
+    async (overrides?: {
+      search?: string;
+      role?: string;
+      status?: string;
+      showDeleted?: boolean;
+      page?: number;
+    }) => {
+      const reqId = ++latestReqIdRef.current;
+      const nextSearch = overrides?.search !== undefined ? overrides.search : search;
+      const nextRole = overrides?.role !== undefined ? overrides.role : roleFilter;
+      const nextStatus = overrides?.status !== undefined ? overrides.status : statusFilter;
+      const nextShowDeleted =
+        overrides?.showDeleted !== undefined ? overrides.showDeleted : showDeleted;
+      const nextPage = overrides?.page !== undefined ? overrides.page : page;
+
+      setIsLoading(true);
+      setError(null);
+      try {
+        const res = await employeesApi.list({
+          search: nextSearch.trim() || undefined,
+          role: nextRole,
+          status: nextStatus,
+          show_deleted: nextShowDeleted,
+          page: nextPage,
+          limit: 20,
+        });
+        if (reqId === latestReqIdRef.current) {
+          setData(res);
+        }
+      } catch (err) {
+        if (reqId === latestReqIdRef.current) {
+          setError(err instanceof Error ? err.message : 'Failed to load employees');
+        }
+      } finally {
+        if (reqId === latestReqIdRef.current) {
+          setIsLoading(false);
+        }
+      }
+    },
+    [page, roleFilter, search, showDeleted, statusFilter],
+  );
 
   React.useEffect(() => {
     void loadEmployees();
@@ -153,7 +192,14 @@ export function EmployeesListPage({
       );
       void loadEmployees();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Status update failed');
+      const msg = err instanceof Error ? err.message : 'Status update failed';
+      showToast(msg);
+      feedbackModal.error({
+        title: 'Action Failed',
+        description: msg,
+        referenceCode: 'ERR_EMP_STATUS',
+        onPrimary: () => handleToggleStatus(emp),
+      });
     }
   };
 
@@ -161,6 +207,7 @@ export function EmployeesListPage({
     try {
       const res = await employeesApi.resendInvite(emp.id);
       showToast(`Invite resent to ${res.sent_to}`);
+      void loadEmployees();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to resend invite');
     }
@@ -170,6 +217,7 @@ export function EmployeesListPage({
     try {
       const res = await employeesApi.forceLogout(emp.id);
       showToast(`Revoked ${res.sessions_revoked} active session(s) for ${emp.first_name}`);
+      void loadEmployees();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Force logout failed');
     }
@@ -286,7 +334,7 @@ export function EmployeesListPage({
                 setShowDeleted((prev) => !prev);
                 setPage(1);
               }}
-              className="gap-1.5"
+              className="h-9 gap-1.5"
             >
               <Trash2 className="h-3.5 w-3.5" />
               <span>{showDeleted ? 'Showing Deleted' : 'Show Deleted'}</span>
@@ -298,7 +346,7 @@ export function EmployeesListPage({
             variant="ghost"
             size="sm"
             onClick={() => void loadEmployees()}
-            className="gap-1.5 self-start lg:self-auto"
+            className="h-9 gap-1.5 self-start lg:self-auto"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             <span>Refresh</span>
@@ -529,9 +577,65 @@ export function EmployeesListPage({
         city={data?.city ?? null}
         managers={data?.managers ?? []}
         defaultRole={defaultAddRole}
-        onSuccess={(msg) => {
+        onSuccess={(msg, created) => {
           showToast(msg);
-          void loadEmployees();
+          const nextRole =
+            created && !roleMatchesFilter(created.role.slug, roleFilter)
+              ? 'all'
+              : roleFilter;
+          const nextStatus =
+            created && statusFilter !== 'all' && statusFilter !== created.status
+              ? 'all'
+              : statusFilter;
+          const nextSearch = created && search.trim() ? '' : search;
+          const nextPage = 1;
+
+          if (created) {
+            setData((prev) => {
+              if (!prev) return prev;
+              const alreadyExists = prev.data.some((row) => row.id === created.id);
+              const nextRows = alreadyExists ? prev.data : [created, ...prev.data];
+              const isMgr =
+                created.role.slug === 'call_center_manager' ||
+                created.role.slug === 'sales_manager';
+              const nextManagers =
+                isMgr && !prev.managers.some((m) => m.id === created.id)
+                  ? [
+                      ...prev.managers,
+                      {
+                        id: created.id,
+                        name: `${created.first_name} ${created.last_name}`.trim(),
+                        role_slug: created.role.slug,
+                      },
+                    ]
+                  : prev.managers;
+              return {
+                ...prev,
+                data: nextRows,
+                managers: nextManagers,
+                pagination: alreadyExists
+                  ? prev.pagination
+                  : { ...prev.pagination, total: prev.pagination.total + 1 },
+              };
+            });
+          }
+
+          if (nextRole !== roleFilter) setRoleFilter(nextRole);
+          if (nextStatus !== statusFilter) setStatusFilter(nextStatus);
+          if (nextSearch !== search) setSearch(nextSearch);
+          if (nextPage !== page) setPage(nextPage);
+
+          void loadEmployees({
+            role: nextRole,
+            status: nextStatus,
+            search: nextSearch,
+            page: nextPage,
+          });
+          feedbackModal.success({
+            title: 'Employee Added',
+            description: msg,
+            badgeLabel: 'Invite Sent',
+          });
         }}
       />
 
@@ -541,8 +645,18 @@ export function EmployeesListPage({
         onOpenChange={(open) => {
           if (!open) setEditTarget(null);
         }}
-        onSuccess={(msg) => {
+        onSuccess={(msg, updated) => {
           showToast(msg);
+          if (updated) {
+            setData((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    data: prev.data.map((row) => (row.id === updated.id ? updated : row)),
+                  }
+                : prev,
+            );
+          }
           void loadEmployees();
         }}
       />

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Warning Modal — Duplicate Lead Detected</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+  </style>
+</head>
+<body class="m-0 p-0 bg-slate-100 antialiased">
+  <!-- Subtle Dimmed Backdrop -->
+  <div class="w-full h-screen min-h-[440px] flex items-center justify-center p-6 bg-slate-900/40 backdrop-blur-[2px]">
+    <!-- Warning Confirmation Modal -->
+    <div
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="warning-modal-title"
+      aria-describedby="warning-modal-desc"
+      class="w-full max-w-[460px] bg-white rounded-[12px] border border-slate-200/90 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.24)] p-6 flex flex-col gap-5"
+    >
+      <!-- Amber Triangle Warning Icon + Title & Body Copy -->
+      <div class="flex items-start gap-4">
+        <div class="w-10 h-10 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5 text-[#D97706]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+            <line x1="12" y1="9" x2="12" y2="13"></line>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+        </div>
+
+        <div class="flex flex-col gap-1.5 min-w-0">
+          <h2 id="warning-modal-title" class="text-[18px] leading-6 font-bold text-slate-900 tracking-tight">
+            Duplicate Lead Detected
+          </h2>
+          <p id="warning-modal-desc" class="text-[14px] leading-5 text-slate-600">
+            A matching record for this mobile number and project already exists. Proceeding will flag this entry for manager review.
+          </p>
+        </div>
+      </div>
+
+      <!-- Confirmation Checkbox -->
+      <label class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-amber-50/60 border border-amber-200/80 cursor-pointer select-none">
+        <input
+          id="confirm-distinct-checkbox"
+          type="checkbox"
+          class="w-4 h-4 rounded border-slate-300 text-[#D97706] focus:ring-[#D97706]"
+        />
+        <span class="text-[13px] font-medium text-slate-800">
+          I confirm this is a distinct inquiry
+        </span>
+      </label>
+
+      <!-- Footer Buttons -->
+      <div class="flex items-center justify-end gap-2.5 pt-1 border-t border-slate-100">
+        <button
+          type="button"
+          class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-[14px] font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-300"
+        >
+          Cancel
+        </button>
+        <button
+          id="submit-review-btn"
+          type="button"
+          class="px-4 py-2 rounded-lg bg-[#D97706] text-[14px] font-semibold text-white hover:bg-amber-700 transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-[#D97706] focus:ring-offset-1"
+        >
+          Submit for Review
+        </button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

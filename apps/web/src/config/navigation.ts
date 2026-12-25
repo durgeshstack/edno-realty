@@ -66,6 +66,14 @@ export function getRoleDashboardPath(role?: string | null): string {
       return '/super-admin/dashboard';
     case 'city_admin':
       return '/city-admin/dashboard';
+    case 'call_center_executive':
+      return '/crm/call-center';
+    case 'call_center_manager':
+      return '/crm/call-center-manager';
+    case 'sales_executive':
+      return '/crm/sales';
+    case 'sales_manager':
+      return '/crm/sales-manager';
     case 'partner':
       return '/partner/dashboard';
     case 'builder':
@@ -115,12 +123,8 @@ export function getCityAdminSidebarConfig(cityName = 'Jaipur'): SidebarConfig {
           {
             id: 'employees',
             label: 'Employees',
-            href: '/city-admin/team/call-center',
+            href: '/city-admin/employees',
             icon: Users,
-            children: [
-              { id: 'call-center', label: 'Call Center Team', href: '/city-admin/team/call-center' },
-              { id: 'sales-team', label: 'Sales Team', href: '/city-admin/team/sales' },
-            ],
           },
         ],
       },

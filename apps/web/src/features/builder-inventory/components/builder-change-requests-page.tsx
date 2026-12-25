@@ -6,6 +6,7 @@ import { ArrowLeft, Ban, Search } from 'lucide-react';
 import type { DropdownOption } from '@real-estate/shared';
 import { DateRangePicker } from '@/components/common/date-range-picker';
 import { StaticDropdown } from '@/components/common/static-dropdown';
+import { showFeedbackFromNotice } from '@/components/common/feedback-modal';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -120,6 +121,7 @@ export function BuilderChangeRequestsPage(): React.JSX.Element {
     try {
       const res = await builderInventoryApi.cancelChangeRequest(id);
       setToastMsg(res.message);
+      showFeedbackFromNotice(res.message);
       setTimeout(() => setToastMsg(null), 4000);
       await loadAll();
     } catch (err) {

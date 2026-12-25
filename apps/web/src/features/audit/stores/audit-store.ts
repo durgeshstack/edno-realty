@@ -40,7 +40,7 @@ export const useAuditStore = create<AuditStoreState>((set, get) => ({
 
   loadAudit: async (force = false) => {
     const s = get();
-    if (s.isLoading || (!force && s.hasLoaded && !s.error)) return;
+    if (!force && (s.isLoading || (s.hasLoaded && !s.error))) return;
     set({ isLoading: true, error: null, isUnauthorized: false });
     try {
       const data = await auditApi.list();

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Error Modal — Action Failed</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+    .font-mono-ref { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; }
+  </style>
+</head>
+<body class="m-0 p-0 bg-slate-100 antialiased">
+  <!-- Subtle Dark Backdrop Blur -->
+  <div class="w-full h-screen min-h-[440px] flex items-center justify-center p-6 bg-slate-900/45 backdrop-blur-sm">
+    <!-- Error Modal Dialog -->
+    <div
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="error-modal-title"
+      aria-describedby="error-modal-desc"
+      class="w-full max-w-[440px] bg-white rounded-[12px] border border-slate-200/80 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.28)] p-6 flex flex-col gap-5"
+    >
+      <!-- Top-Left Circular Alert Icon + Title & Message -->
+      <div class="flex items-start gap-4">
+        <div class="w-10 h-10 rounded-full bg-[#DC2626] flex items-center justify-center shrink-0 shadow-sm ring-4 ring-red-50">
+          <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+        </div>
+
+        <div class="flex flex-col gap-1.5 min-w-0">
+          <h2 id="error-modal-title" class="text-[18px] leading-6 font-bold text-slate-900 tracking-tight">
+            Action Failed
+          </h2>
+          <p id="error-modal-desc" class="text-[14px] leading-5 text-slate-500">
+            We couldn't save your changes due to a network timeout. Your draft is safe.
+          </p>
+        </div>
+      </div>
+
+      <!-- Subtle Light-Red Info Strip -->
+      <div class="flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-red-50/90 border border-red-200/80">
+        <span class="text-[12px] font-medium text-red-800">Error Reference ID</span>
+        <code class="font-mono-ref text-[12px] font-medium text-[#DC2626] tracking-wide">ERR_TIMEOUT_408</code>
+      </div>
+
+      <!-- Bottom-Right Actions -->
+      <div class="flex items-center justify-end gap-2.5 pt-1">
+        <button
+          type="button"
+          class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-[14px] font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-300"
+        >
+          Close
+        </button>
+        <button
+          type="button"
+          class="px-4 py-2 rounded-lg bg-[#DC2626] text-[14px] font-semibold text-white hover:bg-red-700 transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-1"
+        >
+          Retry
+        </button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

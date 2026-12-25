@@ -4,6 +4,7 @@ import * as React from 'react';
 import { ThemeProvider } from 'next-themes';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { GlobalFeedbackModal } from '@/components/common/feedback-modal';
 import { configureApiClient, getApiBaseUrl } from '@/lib/api-client';
 import { useAuthStore } from '@/stores/auth-store';
 
@@ -54,7 +55,10 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <QueryClientProvider client={queryClient}>
-        <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
+        <TooltipProvider delayDuration={200}>
+          {children}
+          <GlobalFeedbackModal />
+        </TooltipProvider>
       </QueryClientProvider>
     </ThemeProvider>
   );

@@ -148,7 +148,11 @@ export class EmployeesRepository {
       if (!query.show_deleted) {
         qb.whereNull('u.deleted_at');
       }
-      if (query.role !== 'all') {
+      if (query.role === 'call_center') {
+        qb.whereIn('u.role_slug', ['call_center_manager', 'call_center_executive']);
+      } else if (query.role === 'sales') {
+        qb.whereIn('u.role_slug', ['sales_manager', 'sales_executive']);
+      } else if (query.role !== 'all') {
         qb.andWhere('u.role_slug', query.role);
       }
       if (query.status !== 'all') {

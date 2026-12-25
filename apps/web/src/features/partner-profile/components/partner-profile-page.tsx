@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { Check, Copy, Download, Edit2, Lock, Upload } from 'lucide-react';
+import { showFeedbackFromNotice } from '@/components/common/feedback-modal';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -84,6 +85,7 @@ export function PartnerProfilePage(): React.JSX.Element {
 
   const notify = (msg: string) => {
     setToastMsg(msg);
+    showFeedbackFromNotice(msg);
     setTimeout(() => setToastMsg(null), 5000);
   };
 

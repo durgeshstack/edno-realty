@@ -25,13 +25,14 @@ export class LeadsRepository {
   async getCityAdminScope(userId: number): Promise<LeadCityRef | null> {
     const row = await this.database('users as u')
       .join('cities as c', 'c.id', 'u.city_id')
+      .leftJoin('states as s', 's.id', 'c.state_id')
       .where('u.id', userId)
       .where('u.role_slug', 'city_admin')
       .where('u.status', 'active')
       .whereNull('u.deleted_at')
-      .where('c.is_active', true)
+      .where('c.status', 'active')
       .whereNull('c.deleted_at')
-      .select('c.id', 'c.name', 'c.state_code')
+      .select('c.id', 'c.name', 's.code as state_code')
       .first();
 
     if (!row) return null;
@@ -158,7 +159,8 @@ export class LeadsRepository {
       qb.where((sub) => {
         sub
           .whereILike('l.lead_code', term)
-          .orWhereILike('cu.name', term)
+          .orWhereILike('cu.first_name', term)
+          .orWhereILike('cu.last_name', term)
           .orWhereILike('cu.mobile', term);
       });
     }
@@ -205,7 +207,7 @@ export class LeadsRepository {
         'l.lead_code',
         'l.customer_id',
         'cu.customer_code',
-        'cu.name as customer_name',
+        this.database.raw("NULLIF(TRIM(COALESCE(cu.first_name, '') || ' ' || COALESCE(cu.last_name, '')), '') as customer_name"),
         'cu.mobile as customer_mobile',
         'cu.email as customer_email',
         'l.project_id',
@@ -263,7 +265,7 @@ export class LeadsRepository {
         'l.lead_code',
         'l.customer_id',
         'cu.customer_code',
-        'cu.name as customer_name',
+        this.database.raw("NULLIF(TRIM(COALESCE(cu.first_name, '') || ' ' || COALESCE(cu.last_name, '')), '') as customer_name"),
         'cu.mobile as customer_mobile',
         'cu.email as customer_email',
         'l.project_id',
@@ -684,7 +686,7 @@ export class LeadsRepository {
         'l.lead_code',
         'l.duplicate_status',
         'l.created_at as flagged_at',
-        'cu.name as customer_name',
+        this.database.raw("NULLIF(TRIM(COALESCE(cu.first_name, '') || ' ' || COALESCE(cu.last_name, '')), '') as customer_name"),
         'cu.mobile as customer_mobile',
         'pr.id as project_id',
         'pr.name as project_name',

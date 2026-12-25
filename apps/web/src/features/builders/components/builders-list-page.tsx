@@ -21,6 +21,7 @@ import type { DropdownOption, SortDirection } from '@real-estate/shared';
 import { SearchInput } from '@/components/common/search-input';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { DataTable, type DataTableColumn } from '@/components/data-table/data-table';
+import { showFeedbackFromNotice } from '@/components/common/feedback-modal';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -133,6 +134,7 @@ export function BuildersListPage() {
 
   const showNotice = React.useCallback((message: string, type: 'success' | 'error' = 'success') => {
     setNotice({ type, message });
+    showFeedbackFromNotice(message, type);
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => setNotice(null), 3400);
   }, []);

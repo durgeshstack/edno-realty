@@ -12,6 +12,7 @@ import {
   Monitor,
   UserCheck,
 } from 'lucide-react';
+import { showFeedbackFromNotice } from '@/components/common/feedback-modal';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -45,6 +46,7 @@ export function ExternalUserDetailPage({ userId }: ExternalUserDetailPageProps) 
 
   const showNotice = React.useCallback((msg: string) => {
     setNotice(msg);
+    showFeedbackFromNotice(msg);
     setTimeout(() => setNotice(null), 3200);
   }, []);
 

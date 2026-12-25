@@ -14,6 +14,7 @@ import { SearchInput } from '@/components/common/search-input';
 import { DateRangePicker } from '@/components/common/date-range-picker';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { DataTable, type DataTableColumn } from '@/components/data-table/data-table';
+import { showFeedbackFromNotice } from '@/components/common/feedback-modal';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -102,6 +103,7 @@ export function InventoryPendingQueuePage({
 
   const showNotice = React.useCallback((type: 'ok' | 'error', text: string) => {
     setNotice({ type, text });
+    showFeedbackFromNotice(text, type);
     setTimeout(() => setNotice(null), 4000);
   }, []);
 

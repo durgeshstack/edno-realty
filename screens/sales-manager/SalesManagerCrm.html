@@ -1,0 +1,465 @@
+<!DOCTYPE html><html lang="en" class="scroll-smooth"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edno Realty — Sales Manager CRM (Jaipur)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="623128fc3b7b5224===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#111315',
+        'on-primary': '#F8F7F4',
+        'secondary': '#5F6672',
+        'on-secondary': '#FFFFFF',
+        'champagne-gold': '#B8925A',
+        'champagne-bronze': '#785926',
+        'on-champagne-gold': '#111315',
+        'champagne-tint': '#FFEEDB',
+        'on-champagne-tint': '#442B00',
+        'emerald-verified': '#1A6B4F',
+        'on-emerald-verified': '#FFFFFF',
+        'emerald-tint': '#E6F4EE',
+        'on-emerald-tint': '#003827',
+        'surface': '#F8F7F4',
+        'on-surface': '#111315',
+        'surface-container-low': '#F2F1EE',
+        'on-surface-container-low': '#111315',
+        'surface-container': '#FFFFFF',
+        'on-surface-container': '#111315',
+        'surface-container-high': '#E3E2DF',
+        'on-surface-container-high': '#111315',
+        'on-surface-muted': '#5F6672',
+        'outline': '#C7C6C4',
+        'outline-variant': '#E3E2DF',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Yrsa"', 'sans-serif'],
+        'headline': ['"Yrsa"', 'sans-serif'],
+        'title': ['"Lato"', 'sans-serif'],
+        'body': ['"Lato"', 'sans-serif'],
+        'label': ['"Lato"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '62px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['28px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'card-media-zoom': '500ms',
+        'surface-enter': '280ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'card-media-zoom': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'card-media-zoom': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Yrsa:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-champagne-tint selection:text-on-champagne-tint">
+  <div class="min-h-screen flex bg-surface">
+
+    <!-- Left Sidebar -->
+    <aside aria-label="Sales Manager Navigation" class="min-h-screen w-56 shrink-0 bg-primary text-on-primary border-r border-on-primary/10 flex flex-col justify-between">
+      <div class="flex flex-col">
+        <div class="h-16 px-gutter-md flex items-center border-b border-on-primary/10">
+          <a href="../jaipur-discovery-portal/JaipurDiscoveryPortal.html" class="flex items-center gap-2.5 overflow-hidden">
+            <svg class="w-7 h-7 text-on-primary shrink-0" viewBox="0 0 320 320" fill="none" aria-hidden="true">
+              <path fill="currentColor" d="M12 0H308L224 84H96Z M12 320H308L224 236H96Z M0 12V308L84 224V96Z M320 12V308L236 224V96Z"></path>
+              <rect x="108" y="108" width="104" height="104" fill="#B8925A"></rect>
+            </svg>
+            <div class="flex items-center gap-2 whitespace-nowrap">
+              <span class="font-body font-black text-[17px] leading-none tracking-widest text-on-primary uppercase">EDNO</span>
+              <span class="font-body text-label-sm text-champagne-gold uppercase tracking-wider" data-design-text-token="label-sm">Sales Mgr</span>
+            </div>
+          </a>
+        </div>
+
+        <nav aria-label="Sales Manager Sections" class="p-gutter-sm flex flex-col gap-1">
+          <a href="#team-oversight" class="w-full flex items-center gap-3 px-3 py-2.5 rounded bg-on-primary/10 text-on-primary border border-champagne-gold/40">
+            <span class="material-symbols-outlined text-[18px] text-champagne-gold shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">leaderboard</span>
+            <span class="font-body text-label-lg" data-design-text-token="label-lg">Team Oversight</span>
+          </a>
+          
+          <a href="#conversion-tracking" class="w-full flex items-center gap-3 px-3 py-2.5 rounded text-on-primary/75 hover:text-on-primary hover:bg-on-primary/5 transition-colors">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">pie_chart</span>
+            <span class="font-body text-label-lg" data-design-text-token="label-lg">Conversion Tracking</span>
+          </a>
+          <a href="#clawback-watch" class="w-full flex items-center gap-3 px-3 py-2.5 rounded text-on-primary/75 hover:text-on-primary hover:bg-on-primary/5 transition-colors">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">warning</span>
+            <span class="font-body text-label-lg" data-design-text-token="label-lg">Clawback Watch</span>
+          </a>
+          <a href="../reports-audit-logs/ReportsAuditLogs.html" class="w-full flex items-center gap-3 px-3 py-2.5 rounded text-on-primary/75 hover:text-on-primary hover:bg-on-primary/5 transition-colors">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">verified_user</span>
+            <span class="font-body text-label-lg" data-design-text-token="label-lg">Immutable Audit</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-gutter-md border-t border-on-primary/10 flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-champagne-gold text-on-champagne-gold flex items-center justify-center font-body text-label-lg shrink-0">VS</div>
+        <div class="overflow-hidden">
+          <p class="font-body text-label-lg text-on-primary truncate" data-design-text-token="label-lg">Vikramaditya Sen</p>
+          <p class="font-body text-label-sm text-on-primary/60 truncate" data-design-text-token="label-sm">Sales Manager • Jaipur</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <header class="sticky top-0 z-30 bg-surface/95 backdrop-blur-md border-b border-outline-variant px-gutter-lg py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex flex-col gap-0.5">
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-champagne-tint text-on-champagne-tint font-body text-label-sm">Jaipur Sales Operations</span>
+            <span class="font-mono text-mono-sm text-emerald-verified">DUAL-VERIFICATION &amp; REVENUE PIPELINE</span>
+          </div>
+          <h1 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Sales Manager Dashboard &amp; Reports</h1>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <a href="../reports-audit-logs/ReportsAuditLogs.html" class="px-3 py-2 rounded border border-outline-variant bg-surface-container font-body text-label-sm text-on-surface hover:border-champagne-gold">Immutable Audit Log →</a>
+          <button type="button" class="px-3 py-2 rounded border border-outline-variant bg-surface-container font-body text-label-sm text-on-surface hover:border-champagne-gold">Export CSV</button>
+          <button type="button" class="px-3 py-2 rounded bg-primary text-on-primary font-body text-label-sm hover:bg-on-surface-muted">Export PDF</button>
+        </div>
+      </header>
+
+      <main class="flex-1 p-gutter-lg flex flex-col gap-gutter-xl">
+
+        <!-- Top Filter Bar -->
+        <section aria-label="Sales Report Filters" class="bg-surface-container border border-outline-variant rounded-md p-gutter-md grid grid-cols-2 md:grid-cols-5 gap-gutter-sm">
+          <select aria-label="Date range" class="rounded border-outline-variant bg-surface font-body text-label-sm py-1.5 px-2.5"><option>Last 30 Days</option><option>Q4 2026</option></select>
+          <select aria-label="Project filter" class="rounded border-outline-variant bg-surface font-body text-label-sm py-1.5 px-2.5"><option>All Jaipur Projects</option><option>Amber Residency</option><option>Aravalli Luxury Villas</option></select>
+          <select aria-label="Builder filter" class="rounded border-outline-variant bg-surface font-body text-label-sm py-1.5 px-2.5"><option>All Builders</option><option>Ashadeep Buildcon</option><option>Suryansh Estates</option></select>
+          <select aria-label="Lead source filter" class="rounded border-outline-variant bg-surface font-body text-label-sm py-1.5 px-2.5"><option>All Sources</option><option>Partner Attributed</option><option>Company Direct</option></select>
+          <select aria-label="Executive filter" class="rounded border-outline-variant bg-surface font-body text-label-sm py-1.5 px-2.5"><option>All Executives</option><option>Riya Sharma</option><option>Karan Rathore</option></select>
+        </section>
+
+        <!-- 4-Card KPI Summary -->
+        <section id="sales-kpis" aria-label="Sales KPIs" class="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+          <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-1">
+            <span class="font-body text-label-sm text-on-surface-muted uppercase">Assigned Leads</span>
+            <div class="flex items-baseline justify-between">
+              <span class="font-headline text-headline-md text-on-surface tabular-nums">148</span>
+              <span class="font-mono text-mono-sm text-on-surface-muted">3 Execs</span>
+            </div>
+          </div>
+          <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-1">
+            <span class="font-body text-label-sm text-on-surface-muted uppercase">Visits Completed</span>
+            <div class="flex items-baseline justify-between">
+              <span class="font-headline text-headline-md text-on-surface tabular-nums">64</span>
+              <span class="font-mono text-mono-sm text-emerald-verified">43.2% of Leads</span>
+            </div>
+          </div>
+          <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-1">
+            <span class="font-body text-label-sm text-on-surface-muted uppercase">Visit-to-Booking</span>
+            <div class="flex items-baseline justify-between">
+              <span class="font-headline text-headline-md text-emerald-verified tabular-nums">21.9%</span>
+              <span class="font-mono text-mono-sm text-emerald-verified">14 Closed</span>
+            </div>
+          </div>
+          <div class="bg-surface-container border border-champagne-gold rounded-md p-gutter-md flex flex-col justify-between gap-1">
+            <span class="font-body text-label-sm text-champagne-bronze uppercase">Pending Dual Verify</span>
+            <div class="flex items-baseline justify-between">
+              <span class="font-headline text-headline-md text-champagne-bronze tabular-nums">3</span>
+              <span class="font-mono text-mono-sm text-champagne-bronze">₹68.4 L Pipeline</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Pillar 1: Sales Team Oversight -->
+        <section id="team-oversight" aria-label="Sales Team Oversight" class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="font-body text-label-sm text-champagne-bronze uppercase">Sales Team Oversight</span>
+              <h2 class="font-headline text-headline-md text-on-surface">Executive Performance &amp; SLA Matrix</h2>
+            </div>
+            <button id="open-audit-drawer-btn" type="button" class="px-3.5 py-2 rounded bg-primary text-on-primary font-body text-label-sm hover:bg-on-surface-muted transition-colors">
+              Review Exceptions &amp; Approvals (3)
+            </button>
+          </div>
+
+          <div class="overflow-x-auto border border-outline-variant rounded-md">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-surface-container-low border-b border-outline-variant">
+                  <th class="px-3 py-2.5 font-body text-label-sm text-on-surface-muted uppercase">Sales Executive</th>
+                  <th class="px-3 py-2.5 font-body text-label-sm text-on-surface-muted uppercase">Assigned Leads</th>
+                  <th class="px-3 py-2.5 font-body text-label-sm text-on-surface-muted uppercase">Visits Completed</th>
+                  <th class="px-3 py-2.5 font-body text-label-sm text-on-surface-muted uppercase">Visit-to-Booking</th>
+                  <th class="px-3 py-2.5 font-body text-label-sm text-on-surface-muted uppercase">Overdue Follow-Ups</th>
+                  <th class="px-3 py-2.5 font-body text-label-sm text-on-surface-muted uppercase">SLA Adherence</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-outline-variant tabular-nums">
+                <tr>
+                  <td class="px-3 py-3 font-body text-label-lg text-on-surface">Riya Sharma</td>
+                  <td class="px-3 py-3 font-body text-body-md text-on-surface">42 Leads</td>
+                  <td class="px-3 py-3 font-body text-body-md text-on-surface">23</td>
+                  <td class="px-3 py-3 font-body text-body-md text-emerald-verified">26.4% (6)</td>
+                  <td class="px-3 py-3 font-body text-body-md text-on-surface">1</td>
+                  <td class="px-3 py-3 font-mono text-mono-sm text-emerald-verified">97.8%</td>
+                </tr>
+                <tr>
+                  <td class="px-3 py-3 font-body text-label-lg text-on-surface">Karan Rathore</td>
+                  <td class="px-3 py-3 font-body text-body-md text-on-surface">38 Leads</td>
+                  <td class="px-3 py-3 font-body text-body-md text-on-surface">19</td>
+                  <td class="px-3 py-3 font-body text-body-md text-on-surface">21.0% (4)</td>
+                  <td class="px-3 py-3 font-body text-body-md text-champagne-bronze">3</td>
+                  <td class="px-3 py-3 font-mono text-mono-sm text-on-surface">92.4%</td>
+                </tr>
+                <tr>
+                  <td class="px-3 py-3 font-body text-label-lg text-on-surface">Devika Singh</td>
+                  <td class="px-3 py-3 font-body text-body-md text-on-surface">31 Leads</td>
+                  <td class="px-3 py-3 font-body text-body-md text-on-surface">22</td>
+                  <td class="px-3 py-3 font-body text-body-md text-emerald-verified">19.5% (4)</td>
+                  <td class="px-3 py-3 font-body text-body-md text-on-surface">0</td>
+                  <td class="px-3 py-3 font-mono text-mono-sm text-emerald-verified">99.1%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Pillar 2: Assigned Leads Oversight -->
+        <section id="assigned-leads" aria-label="Assigned Leads Oversight" class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="font-body text-label-sm text-champagne-bronze uppercase">Active Jaipur Pipeline</span>
+              <h2 class="font-headline text-headline-md text-on-surface">Assigned Leads</h2>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded bg-surface-container-low border border-outline-variant font-mono text-mono-sm text-on-surface-muted">90d Partner Lock Enforced</span>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto border border-outline-variant rounded-md">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-surface-container-low border-b border-outline-variant">
+                  <th class="px-3 py-2.5 font-body text-label-sm text-on-surface-muted uppercase">Lead &amp; Customer</th>
+                  <th class="px-3 py-2.5 font-body text-label-sm text-on-surface-muted uppercase">Project &amp; Lock</th>
+                  <th class="px-3 py-2.5 font-body text-label-sm text-on-surface-muted uppercase">Assigned Executive</th>
+                  <th class="px-3 py-2.5 font-body text-label-sm text-on-surface-muted uppercase">16-Stage Status</th>
+                  <th class="px-3 py-2.5 font-body text-label-sm text-on-surface-muted uppercase">Next Follow-Up</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-outline-variant">
+                <tr>
+                  <td class="px-3 py-3">
+                    <span class="font-mono text-mono-sm text-champagne-bronze tabular-nums block">LD-JPR-9042</span>
+                    <span class="font-body text-label-lg text-on-surface">Ananya Malhotra</span>
+                  </td>
+                  <td class="px-3 py-3">
+                    <span class="font-body text-body-md text-on-surface block">Amber Residency</span>
+                    <span class="font-mono text-mono-sm text-on-surface-muted">PR-JPR-0418 (84d)</span>
+                  </td>
+                  <td class="px-3 py-3 font-body text-label-lg text-on-surface">Riya Sharma</td>
+                  <td class="px-3 py-3"><span class="px-2 py-0.5 rounded-full bg-emerald-tint text-on-emerald-tint font-body text-label-sm">Site Visit Scheduled</span></td>
+                  <td class="px-3 py-3 font-mono text-mono-sm text-champagne-bronze tabular-nums">Today, 10:30 AM</td>
+                </tr>
+                <tr>
+                  <td class="px-3 py-3">
+                    <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums block">LD-JPR-8994</span>
+                    <span class="font-body text-label-lg text-on-surface">Vikram Singhania</span>
+                  </td>
+                  <td class="px-3 py-3">
+                    <span class="font-body text-body-md text-on-surface block">Aravalli Luxury Villas</span>
+                    <span class="font-mono text-mono-sm text-on-surface-muted">PR-JPR-0192 (62d)</span>
+                  </td>
+                  <td class="px-3 py-3 font-body text-label-lg text-on-surface">Karan Rathore</td>
+                  <td class="px-3 py-3"><span class="px-2 py-0.5 rounded-full bg-champagne-tint text-on-champagne-tint font-body text-label-sm">Negotiation</span></td>
+                  <td class="px-3 py-3 font-mono text-mono-sm text-on-surface-muted tabular-nums">Today, 05:00 PM</td>
+                </tr>
+                <tr>
+                  <td class="px-3 py-3">
+                    <span class="font-mono text-mono-sm text-emerald-verified tabular-nums block">LD-JPR-8940</span>
+                    <span class="font-body text-label-lg text-on-surface">Kavita Agarwal</span>
+                  </td>
+                  <td class="px-3 py-3">
+                    <span class="font-body text-body-md text-on-surface block">Amber Residency • A-804</span>
+                    <span class="font-mono text-mono-sm text-on-surface-muted">PR-JPR-0418 (71d)</span>
+                  </td>
+                  <td class="px-3 py-3 font-body text-label-lg text-on-surface">Riya Sharma</td>
+                  <td class="px-3 py-3"><span class="px-2 py-0.5 rounded-full bg-emerald-tint text-on-emerald-tint font-body text-label-sm">Builder Confirmed</span></td>
+                  <td class="px-3 py-3 font-mono text-mono-sm text-emerald-verified tabular-nums">CRM Verify Pending</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Pillar 3: Conversion Tracking & Clawback Watch -->
+        <section id="conversion-tracking" aria-label="Conversion Tracking and Clawback Watch" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+          <div class="lg:col-span-6 bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <div>
+              <span class="font-body text-label-sm text-champagne-bronze uppercase">Funnel &amp; Project Breakdown</span>
+              <h2 class="font-headline text-headline-md text-on-surface">Conversion Tracking</h2>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 p-3 rounded bg-surface-container-low border border-outline-variant text-center">
+              <div>
+                <span class="font-mono text-mono-sm text-on-surface-muted block">ASSIGNED</span>
+                <span class="font-headline text-headline-md text-on-surface tabular-nums">148</span>
+              </div>
+              <div>
+                <span class="font-mono text-mono-sm text-on-surface-muted block">VISITED (43%)</span>
+                <span class="font-headline text-headline-md text-champagne-bronze tabular-nums">64</span>
+              </div>
+              <div>
+                <span class="font-mono text-mono-sm text-on-surface-muted block">BOOKED (22%)</span>
+                <span class="font-headline text-headline-md text-emerald-verified tabular-nums">14</span>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-3">
+              <div class="flex flex-col gap-1">
+                <div class="flex justify-between font-body text-label-sm"><span>Amber Residency (Ashadeep)</span><span class="tabular-nums">7 Bookings • 5 Partner</span></div>
+                <div class="h-2 rounded-full bg-surface-container-low overflow-hidden"><div class="h-full bg-emerald-verified w-[58%]"></div></div>
+              </div>
+              <div class="flex flex-col gap-1">
+                <div class="flex justify-between font-body text-label-sm"><span>Aravalli Luxury Villas (Suryansh)</span><span class="tabular-nums">4 Bookings • 3 Partner</span></div>
+                <div class="h-2 rounded-full bg-surface-container-low overflow-hidden"><div class="h-full bg-champagne-gold w-[38%]"></div></div>
+              </div>
+              <div class="flex flex-col gap-1">
+                <div class="flex justify-between font-body text-label-sm"><span>Sitapura Commerce Park (Vardhman)</span><span class="tabular-nums">3 Bookings • 1 Partner</span></div>
+                <div class="h-2 rounded-full bg-surface-container-low overflow-hidden"><div class="h-full bg-primary w-[28%]"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="clawback-watch" class="lg:col-span-6 bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between">
+              <div>
+                <span class="font-body text-label-sm text-champagne-bronze uppercase">Post-Booking Risk</span>
+                <h2 class="font-headline text-headline-md text-on-surface">Cancellation / Clawback Watch</h2>
+              </div>
+              <span class="font-mono text-mono-sm text-champagne-bronze">BR-17 / BR-18 GUARD</span>
+            </div>
+            <div class="divide-y divide-outline-variant border border-outline-variant rounded-md">
+              <div class="p-3 flex items-center justify-between gap-2">
+                <div>
+                  <p class="font-body text-label-lg text-on-surface">Unit B-402 • Jagatpura Greens</p>
+                  <p class="font-body text-label-sm text-on-surface-muted">Partner PR-JPR-0214 • Allotment Cancelled</p>
+                </div>
+                <span class="font-mono text-mono-sm text-champagne-bronze tabular-nums">-₹1,45,000 Clawback</span>
+              </div>
+              <div class="p-3 flex items-center justify-between gap-2">
+                <div>
+                  <p class="font-body text-label-lg text-on-surface">Unit A-1102 • Amber Residency</p>
+                  <p class="font-body text-label-sm text-on-surface-muted">Partner PR-JPR-0418 • Builder Payment Awaited</p>
+                </div>
+                <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums">Payout Locked</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Approval / Audit Drawer for Lead Transfers & Booking Verification Exceptions -->
+  <div id="mgr-audit-drawer" hidden class="fixed inset-0 z-50 flex justify-end bg-primary/50">
+    <div class="w-full max-w-md bg-surface-container border-l border-outline-variant min-h-screen p-gutter-lg flex flex-col gap-gutter-md overflow-y-auto">
+      <div class="flex items-center justify-between pb-2 border-b border-outline-variant">
+        <div>
+          <span class="font-body text-label-sm text-champagne-bronze uppercase">Manager Approval Queue</span>
+          <h2 class="font-headline text-headline-md text-on-surface">Exceptions &amp; Transfers</h2>
+        </div>
+        <button id="close-audit-drawer" type="button" class="text-on-surface-muted hover:text-on-surface" aria-label="Close drawer">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <div class="p-3.5 rounded bg-surface-container-low border border-outline-variant flex flex-col gap-2">
+        <div class="flex items-center justify-between">
+          <span class="font-mono text-mono-sm text-champagne-bronze">EXC-BK-409</span>
+          <span class="px-2 py-0.5 rounded bg-champagne-tint text-on-champagne-tint font-body text-label-sm">Dual Verify Exception</span>
+        </div>
+        <p class="font-body text-label-lg text-on-surface">Kavita Agarwal • Amber Residency A-804</p>
+        <p class="font-body text-label-sm text-on-surface-muted">Builder confirmed offline allotment; CRM document hash mismatch flagged for manager sign-off.</p>
+        <button type="button" class="approve-exc-btn w-full py-2 rounded bg-primary text-on-primary font-body text-label-sm hover:bg-on-surface-muted">Approve &amp; Log to Audit Trail</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const drawer = document.getElementById("mgr-audit-drawer");
+      document.getElementById("open-audit-drawer-btn").addEventListener("click", function () { drawer.hidden = false; });
+      document.getElementById("close-audit-drawer").addEventListener("click", function () { drawer.hidden = true; });
+      document.querySelectorAll(".approve-exc-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          btn.textContent = "Approved & Logged ✓";
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

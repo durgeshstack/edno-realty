@@ -327,7 +327,7 @@ export const useFinanceStore = create<FinanceStoreState>((set, get) => ({
 
   loadFinanceState: async (force = false) => {
     const s = get();
-    if (s.isLoading || (!force && s.hasLoaded && !s.error)) return;
+    if (!force && (s.isLoading || (s.hasLoaded && !s.error))) return;
     set({ isLoading: true, error: null, isUnauthorized: false });
     try {
       const data = await financeApi.getState();
