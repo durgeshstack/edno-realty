@@ -22,6 +22,7 @@ import {
 import type { DropdownOption } from '@real-estate/shared';
 import { DateRangePicker } from '@/components/common/date-range-picker';
 import { StaticDropdown } from '@/components/common/static-dropdown';
+import { showFeedbackFromNotice } from '@/components/common/feedback-modal';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -172,6 +173,7 @@ export function PartnerDashboardPage(): React.JSX.Element {
 
   const showToast = React.useCallback((msg: string) => {
     setToast(msg);
+    showFeedbackFromNotice(msg);
     setTimeout(() => setToast((curr) => (curr === msg ? null : curr)), 2000);
   }, []);
 

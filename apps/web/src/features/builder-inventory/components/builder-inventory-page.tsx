@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Clock, ListChecks, Package, Plus, Search } from 'lucide-react';
 import type { DropdownOption } from '@real-estate/shared';
 import { StaticDropdown } from '@/components/common/static-dropdown';
+import { showFeedbackFromNotice } from '@/components/common/feedback-modal';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -94,6 +95,7 @@ export function BuilderInventoryPage(): React.JSX.Element {
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
+    showFeedbackFromNotice(msg);
     setTimeout(() => setToastMsg(null), 4000);
   };
 

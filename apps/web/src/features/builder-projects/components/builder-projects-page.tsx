@@ -20,6 +20,7 @@ import {
   type MapLocationValue,
 } from '@/components/common/map-location-picker';
 import { StaticDropdown } from '@/components/common/static-dropdown';
+import { showFeedbackFromNotice } from '@/components/common/feedback-modal';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -227,7 +228,9 @@ export function BuilderProjectsPage(): React.JSX.Element {
     setDeleting(true);
     try {
       await builderProjectsApi.remove(deleteTarget.id);
-      setToastMsg(`Deleted project ${deleteTarget.project_code}`);
+      const msg = `Deleted project ${deleteTarget.project_code}`;
+      setToastMsg(msg);
+      showFeedbackFromNotice(msg, 'success');
       setDeleteTarget(null);
       setTimeout(() => setToastMsg(null), 4000);
       await loadAll();

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Success Modal — Lead Assigned</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+  </style>
+</head>
+<body class="m-0 p-0 bg-slate-100 antialiased">
+  <!-- Subtle Dimmed Backdrop -->
+  <div class="w-full h-screen min-h-[440px] flex items-center justify-center p-6 bg-slate-900/40 backdrop-blur-[2px]">
+    <!-- Success Confirmation Modal -->
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="success-modal-title"
+      aria-describedby="success-modal-desc"
+      class="w-full max-w-[440px] bg-white rounded-[12px] border border-slate-200/80 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.24)] p-7 flex flex-col gap-5"
+    >
+      <!-- Check-Circle Badge + Title & Subtitle -->
+      <div class="flex items-start gap-4">
+        <div class="w-11 h-11 rounded-full bg-emerald-50 border border-emerald-200/80 flex items-center justify-center shrink-0">
+          <div class="w-8 h-8 rounded-full bg-[#16A34A] flex items-center justify-center text-white shadow-sm">
+            <svg class="w-4.5 h-4.5 w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-1.5 min-w-0">
+          <h2 id="success-modal-title" class="text-[18px] leading-6 font-bold text-slate-900 tracking-tight">
+            Lead Assigned
+          </h2>
+          <p id="success-modal-desc" class="text-[14px] leading-5 text-slate-500">
+            The lead has been routed to the call center queue and the audit log was updated.
+          </p>
+        </div>
+      </div>
+
+      <!-- Compact Metadata Row -->
+      <div class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
+        <div class="flex items-center gap-2 text-[12px] text-slate-600 tabular-nums">
+          <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+          <span>Dec 25, 2026 &bull; 15:45 UTC</span>
+        </div>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[12px] font-medium text-[#15803D]">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#16A34A]"></span>
+          <span>Routed &amp; Logged</span>
+        </span>
+      </div>
+
+      <!-- Footer: View Details Link + Primary Done Button -->
+      <div class="flex items-center justify-between pt-1">
+        <a
+          href="#details"
+          class="text-[13px] font-medium text-slate-600 hover:text-slate-900 underline underline-offset-4 decoration-slate-300 hover:decoration-slate-500 transition-colors"
+        >
+          View Details
+        </a>
+        <button
+          type="button"
+          class="px-5 py-2.5 rounded-lg bg-[#16A34A] text-[14px] font-semibold text-white hover:bg-green-700 transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-[#16A34A] focus:ring-offset-1"
+        >
+          Done
+        </button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

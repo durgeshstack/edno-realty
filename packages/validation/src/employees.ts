@@ -5,7 +5,10 @@ export const employeeRoleSchema = z.enum(CITY_ADMIN_EMPLOYEE_ROLES);
 
 export const employeeListQuerySchema = z.object({
   search: z.string().trim().max(120).optional(),
-  role: z.enum([...CITY_ADMIN_EMPLOYEE_ROLES, 'all']).optional().default('all'),
+  role: z
+    .enum([...CITY_ADMIN_EMPLOYEE_ROLES, 'call_center', 'sales', 'all'])
+    .optional()
+    .default('all'),
   status: z
     .enum(['active', 'inactive', 'suspended', 'pending_setup', 'all'])
     .optional()

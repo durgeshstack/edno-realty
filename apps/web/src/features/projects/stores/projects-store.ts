@@ -95,8 +95,7 @@ export const useProjectsStore = create<ProjectsStoreState>((set, get) => ({
 
   loadProjects: async (force = false) => {
     const state = get();
-    if (state.isLoading) return;
-    if (!force && state.hasLoaded && !state.error) return;
+    if (!force && (state.isLoading || (state.hasLoaded && !state.error))) return;
     set({ isLoading: true, error: null, isUnauthorized: false });
     try {
       const data = await projectsApi.list();

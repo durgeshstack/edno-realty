@@ -24,6 +24,7 @@ import {
 } from '@real-estate/shared';
 import { DateRangePicker } from '@/components/common/date-range-picker';
 import { StaticDropdown } from '@/components/common/static-dropdown';
+import { showFeedbackFromNotice } from '@/components/common/feedback-modal';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -81,6 +82,7 @@ export function SiteVisitsListPage({ initialDate }: { initialDate?: string }) {
 
   const showToast = React.useCallback((message: string) => {
     setToast(message);
+    showFeedbackFromNotice(message);
     setTimeout(() => setToast(null), 4000);
   }, []);
 

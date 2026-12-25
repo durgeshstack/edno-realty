@@ -3,6 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { ArrowRight, Check, Copy, Download, Shield, ShieldCheck } from 'lucide-react';
+import { showFeedbackFromNotice } from '@/components/common/feedback-modal';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -81,6 +82,7 @@ export function BuilderSecurityPage(): React.JSX.Element {
 
   const notify = (msg: string) => {
     setToastMsg(msg);
+    showFeedbackFromNotice(msg);
     setTimeout(() => setToastMsg(null), 5000);
   };
 

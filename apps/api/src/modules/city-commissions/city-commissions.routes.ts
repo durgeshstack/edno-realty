@@ -75,13 +75,14 @@ async function resolveCityScope(request: FastifyRequest): Promise<{
   }
   const row = await db('users as u')
     .join('cities as c', 'c.id', 'u.city_id')
+    .leftJoin('states as s', 's.id', 'c.state_id')
     .where('u.id', actorId)
     .where('u.role_slug', 'city_admin')
     .where('u.status', 'active')
     .whereNull('u.deleted_at')
-    .where('c.is_active', true)
+    .where('c.status', 'active')
     .whereNull('c.deleted_at')
-    .select('c.id', 'c.name', 'c.state_code')
+    .select('c.id', 'c.name', 's.code as state_code')
     .first();
 
   if (!row) {

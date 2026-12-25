@@ -42,9 +42,18 @@ const CardDescription = React.forwardRef<
 CardDescription.displayName = 'CardDescription';
 
 const CardContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
-  ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn('p-5 pt-0 md:p-6 md:pt-0', className)} {...props} />
-  ),
+  ({ className, ...props }, ref) => {
+    const cls = typeof className === 'string' ? className : '';
+    const hasFullPadding = /(?:^|\s)p-(?:\d+|\[)/.test(cls);
+    const hasTopOrVerticalPadding = /(?:^|\s)(?:pt|py)-(?:\d+|\[)/.test(cls);
+    const basePadding = hasFullPadding
+      ? undefined
+      : hasTopOrVerticalPadding
+        ? 'px-5 pb-5 md:px-6 md:pb-6'
+        : 'p-5 pt-0 md:p-6 md:pt-0';
+
+    return <div ref={ref} className={cn(basePadding, className)} {...props} />;
+  },
 );
 CardContent.displayName = 'CardContent';
 

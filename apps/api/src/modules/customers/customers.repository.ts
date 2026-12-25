@@ -26,13 +26,14 @@ export class CustomersRepository {
   async getCityAdminScope(userId: number): Promise<CustomerCityRef | null> {
     const row = await this.database('users as u')
       .join('cities as c', 'c.id', 'u.city_id')
+      .leftJoin('states as s', 's.id', 'c.state_id')
       .where('u.id', userId)
       .where('u.role_slug', 'city_admin')
       .where('u.status', 'active')
       .whereNull('u.deleted_at')
-      .where('c.is_active', true)
+      .where('c.status', 'active')
       .whereNull('c.deleted_at')
-      .select('c.id', 'c.name', 'c.state_code')
+      .select('c.id', 'c.name', 's.code as state_code')
       .first();
 
     if (!row) return null;
@@ -111,7 +112,8 @@ export class CustomersRepository {
 
     const dataQuery = this.database('customers as cu')
       .leftJoin('partners as pa', 'pa.id', 'cu.source_partner_id')
-      .leftJoin('cities as ci', 'ci.id', 'cu.city_id');
+      .leftJoin('cities as ci', 'ci.id', 'cu.city_id')
+      .leftJoin('states as st', 'st.id', 'ci.state_id');
 
     this.applyListFilters(dataQuery, cityId, query);
 
@@ -138,7 +140,7 @@ export class CustomersRepository {
         'cu.mobile_verified',
         'cu.city_id',
         'ci.name as city_name',
-        'ci.state_code',
+        'st.code as state_code',
         'cu.address',
         'cu.source',
         'cu.source_partner_id',
@@ -172,6 +174,7 @@ export class CustomersRepository {
     const row = await this.database('customers as cu')
       .leftJoin('partners as pa', 'pa.id', 'cu.source_partner_id')
       .leftJoin('cities as ci', 'ci.id', 'cu.city_id')
+      .leftJoin('states as st', 'st.id', 'ci.state_id')
       .where('cu.id', customerId)
       .where('cu.city_id', cityId)
       .whereNull('cu.deleted_at')
@@ -186,7 +189,7 @@ export class CustomersRepository {
         'cu.mobile_verified',
         'cu.city_id',
         'ci.name as city_name',
-        'ci.state_code',
+        'st.code as state_code',
         'cu.address',
         'cu.source',
         'cu.source_partner_id',

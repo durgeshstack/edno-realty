@@ -19,6 +19,7 @@ import type { DropdownOption } from '@real-estate/shared';
 import { SearchInput } from '@/components/common/search-input';
 import { LoadingState } from '@/components/common/states';
 import { StaticDropdown } from '@/components/common/static-dropdown';
+import { showFeedbackFromNotice } from '@/components/common/feedback-modal';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -86,6 +87,7 @@ export function RolesListPage() {
 
   const showNotice = React.useCallback((message: string, type: 'success' | 'error' = 'success') => {
     setNotice({ type, message });
+    showFeedbackFromNotice(message, type);
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => setNotice(null), 3200);
   }, []);

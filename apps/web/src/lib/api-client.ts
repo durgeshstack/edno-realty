@@ -121,6 +121,7 @@ export async function apiRequest<TResponse>(
 
   try {
     const response = await fetch(buildUrl(path, params), {
+      cache: 'no-store',
       ...rest,
       headers: finalHeaders,
       credentials: 'include',

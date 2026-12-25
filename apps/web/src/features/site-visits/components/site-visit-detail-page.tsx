@@ -12,6 +12,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { SiteVisitDetailRecord } from '@real-estate/shared';
+import { showFeedbackFromNotice } from '@/components/common/feedback-modal';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -39,6 +40,7 @@ export function SiteVisitDetailPage({ siteVisitId }: { siteVisitId: number }) {
 
   const showToast = React.useCallback((message: string) => {
     setToast(message);
+    showFeedbackFromNotice(message);
     setTimeout(() => setToast(null), 4000);
   }, []);
 

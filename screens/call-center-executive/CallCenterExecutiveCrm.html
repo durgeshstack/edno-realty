@@ -1,0 +1,626 @@
+<!DOCTYPE html><html lang="en" class="scroll-smooth"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edno Realty — Call Center Executive CRM (Jaipur)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="623128fc3b7b5224===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#111315',
+        'on-primary': '#F8F7F4',
+        'secondary': '#5F6672',
+        'on-secondary': '#FFFFFF',
+        'champagne-gold': '#B8925A',
+        'champagne-bronze': '#785926',
+        'on-champagne-gold': '#111315',
+        'champagne-tint': '#FFEEDB',
+        'on-champagne-tint': '#442B00',
+        'emerald-verified': '#1A6B4F',
+        'on-emerald-verified': '#FFFFFF',
+        'emerald-tint': '#E6F4EE',
+        'on-emerald-tint': '#003827',
+        'surface': '#F8F7F4',
+        'on-surface': '#111315',
+        'surface-container-low': '#F2F1EE',
+        'on-surface-container-low': '#111315',
+        'surface-container': '#FFFFFF',
+        'on-surface-container': '#111315',
+        'surface-container-high': '#E3E2DF',
+        'on-surface-container-high': '#111315',
+        'on-surface-muted': '#5F6672',
+        'outline': '#C7C6C4',
+        'outline-variant': '#E3E2DF',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Yrsa"', 'sans-serif'],
+        'headline': ['"Yrsa"', 'sans-serif'],
+        'title': ['"Lato"', 'sans-serif'],
+        'body': ['"Lato"', 'sans-serif'],
+        'label': ['"Lato"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '62px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['28px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'card-media-zoom': '500ms',
+        'surface-enter': '280ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'card-media-zoom': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'card-media-zoom': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Yrsa:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-champagne-tint selection:text-on-champagne-tint">
+  <div class="min-h-screen flex bg-surface">
+
+    <!-- Left Collapsible Sidebar -->
+    <aside id="cc-exec-sidebar" aria-label="Call Center Executive Navigation" class="min-h-screen w-56 shrink-0 bg-primary text-on-primary border-r border-on-primary/10 flex flex-col justify-between">
+      <div class="flex flex-col">
+        <div class="h-16 px-gutter-md flex items-center justify-between border-b border-on-primary/10">
+          <a href="../jaipur-discovery-portal/JaipurDiscoveryPortal.html" class="flex items-center gap-2.5 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-champagne-gold rounded-sm">
+            <svg class="w-7 h-7 text-on-primary shrink-0" viewBox="0 0 320 320" fill="none" aria-hidden="true">
+              <path fill="currentColor" d="M12 0H308L224 84H96Z M12 320H308L224 236H96Z M0 12V308L84 224V96Z M320 12V308L236 224V96Z"></path>
+              <rect x="108" y="108" width="104" height="104" fill="#B8925A"></rect>
+            </svg>
+            <div class="flex items-center gap-2 whitespace-nowrap">
+              <span class="font-body font-black text-[17px] leading-none tracking-widest text-on-primary uppercase">EDNO</span>
+              <span class="font-body text-label-sm text-champagne-gold uppercase tracking-wider" data-design-text-token="label-sm">CC Desk</span>
+            </div>
+          </a>
+        </div>
+
+        <nav aria-label="Call Center Executive Sections" class="p-gutter-sm flex flex-col gap-1">
+          <button type="button" data-cc-tab="calling" class="cc-nav-btn w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded bg-on-primary/10 text-on-primary border border-champagne-gold/40 text-left">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[18px] text-champagne-gold shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">call</span>
+              <span class="font-body text-label-lg whitespace-nowrap" data-design-text-token="label-lg">First-Line Calling</span>
+            </span>
+            
+          </button>
+
+          <button type="button" data-cc-tab="followups" class="cc-nav-btn w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded text-on-primary/75 hover:text-on-primary hover:bg-on-primary/5 text-left transition-colors">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">phone_callback</span>
+              <span class="font-body text-label-lg whitespace-nowrap" data-design-text-token="label-lg">Follow-Ups</span>
+            </span>
+            
+          </button>
+
+          <button type="button" data-cc-tab="qualification" class="cc-nav-btn w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded text-on-primary/75 hover:text-on-primary hover:bg-on-primary/5 text-left transition-colors">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">verified</span>
+              <span class="font-body text-label-lg whitespace-nowrap" data-design-text-token="label-lg">Sales Handoff</span>
+            </span>
+            
+          </button>
+
+          <button type="button" data-cc-tab="duplicates" class="cc-nav-btn w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded text-on-primary/75 hover:text-on-primary hover:bg-on-primary/5 text-left transition-colors">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">content_copy</span>
+              <span class="font-body text-label-lg whitespace-nowrap" data-design-text-token="label-lg">Duplicate Alerts</span>
+            </span>
+            
+          </button>
+
+          <button type="button" data-cc-tab="templates" class="cc-nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded text-on-primary/75 hover:text-on-primary hover:bg-on-primary/5 text-left transition-colors">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">quickreply</span>
+            <span class="font-body text-label-lg whitespace-nowrap" data-design-text-token="label-lg">Templates</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Executive Identity Footer -->
+      <div class="p-gutter-md border-t border-on-primary/10 flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-champagne-gold text-on-champagne-gold flex items-center justify-center font-body text-label-lg shrink-0">NV</div>
+        <div class="overflow-hidden">
+          <p class="font-body text-label-lg text-on-primary truncate" data-design-text-token="label-lg">Neha Verma</p>
+          <p class="font-body text-label-sm text-on-primary/60 truncate" data-design-text-token="label-sm">CC Executive • Jaipur</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Area -->
+    <div class="flex-1 min-w-0 flex flex-col">
+
+      <!-- Top Header Bar -->
+      <header class="sticky top-0 z-30 bg-surface/95 backdrop-blur-md border-b border-outline-variant px-gutter-lg py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex flex-col gap-0.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-champagne-tint text-on-champagne-tint font-body text-label-sm" data-design-text-token="label-sm">Jaipur Operations</span>
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-tint text-on-emerald-tint font-body text-label-sm" data-design-text-token="label-sm">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-verified"></span>
+              <span>Cloud Dialer Ready</span>
+            </span>
+            <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums">SLA TARGET: 15 MIN</span>
+          </div>
+          <h1 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Call Center Executive Workspace</h1>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <span class="px-3 py-1.5 rounded border border-outline-variant bg-surface-container font-body text-label-sm text-on-surface-muted">
+            Priority: <span class="text-on-surface font-bold">Partner &gt; Company &gt; Marketing &gt; Portal &gt; Walk-in</span>
+          </span>
+        </div>
+      </header>
+
+      <!-- Workspace Grid: Main Queue Table (7 cols) + Call & Follow-Up Panel (5 cols) -->
+      <main class="flex-1 p-gutter-lg grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg items-start">
+
+        <!-- Left: Lead Queue Table -->
+        <section aria-label="Call Center Lead Queue" class="xl:col-span-7 bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+            <div>
+              <span class="font-body text-label-sm text-champagne-bronze uppercase" data-design-text-token="label-sm">First-Response Queue</span>
+              <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Assigned Leads (14)</h2>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="queue-source-filter" aria-label="Filter by source priority" class="rounded border-outline-variant bg-surface text-on-surface font-body text-label-sm py-1.5 px-2.5 focus:border-champagne-gold focus:ring-champagne-gold">
+                <option value="all">All Sources</option>
+                <option value="Partner">1. Partner</option>
+                <option value="Company">2. Company</option>
+                <option value="Marketing">3. Marketing</option>
+                <option value="Portal">4. Portal</option>
+                <option value="Walk-in">5. Walk-in</option>
+              </select>
+              <button id="toggle-dup-only" type="button" class="px-2.5 py-1.5 rounded border border-outline-variant bg-surface font-body text-label-sm text-on-surface-muted hover:text-on-surface hover:border-champagne-gold">
+                Duplicates Only (2)
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto border border-outline-variant rounded-md">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-surface-container-low border-b border-outline-variant">
+                  <th class="px-3 py-2.5 font-body text-label-sm text-on-surface-muted uppercase">Lead &amp; Customer</th>
+                  <th class="px-3 py-2.5 font-body text-label-sm text-on-surface-muted uppercase">Source &amp; Lock</th>
+                  <th class="px-3 py-2.5 font-body text-label-sm text-on-surface-muted uppercase">SLA</th>
+                  <th class="px-3 py-2.5 font-body text-label-sm text-on-surface-muted uppercase">16-Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-outline-variant">
+                <!-- Row 1: Partner Priority + 90d Lock -->
+                <tr class="queue-row bg-champagne-tint/20 cursor-pointer hover:bg-champagne-tint/35 transition-colors" data-lead-id="LD-JPR-9042" data-lead-name="Ananya Malhotra" data-lead-phone="+91 98290 •••10" data-lead-project="Amber Residency • Jaipur" data-lead-source="Partner (PR-JPR-0418)" data-lead-lock="84d Lock Remaining" data-source-type="Partner" data-dup="false">
+                  <td class="px-3 py-3">
+                    <div class="flex flex-col gap-0.5">
+                      <span class="font-mono text-mono-sm text-champagne-bronze tabular-nums">LD-JPR-9042</span>
+                      <span class="font-body text-label-lg text-on-surface">Ananya Malhotra</span>
+                      <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums">+91 98290 •••10</span>
+                      <span class="font-body text-label-sm text-on-surface-muted">Amber Residency • Jaipur</span>
+                    </div>
+                  </td>
+                  <td class="px-3 py-3">
+                    <div class="flex flex-col gap-1 items-start">
+                      <span class="px-2 py-0.5 rounded-sm bg-emerald-tint text-on-emerald-tint font-body text-label-sm">P1: Partner</span>
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-surface-container-low border border-outline-variant font-mono text-mono-sm text-on-surface tabular-nums">
+                        <span class="material-symbols-outlined text-[12px] text-champagne-bronze" aria-hidden="true">lock</span>
+                        <span>84d • PR-JPR-0418</span>
+                      </span>
+                    </div>
+                  </td>
+                  <td class="px-3 py-3">
+                    <span class="px-2 py-1 rounded bg-champagne-tint text-on-champagne-tint font-mono text-mono-sm tabular-nums">06:42</span>
+                  </td>
+                  <td class="px-3 py-3">
+                    <select aria-label="Lead status for LD-JPR-9042" class="status-select w-40 rounded border-outline-variant bg-surface text-on-surface font-body text-label-sm py-1 px-2 focus:border-champagne-gold focus:ring-champagne-gold">
+                      <option>New</option>
+                      <option>Assigned</option>
+                      <option>Attempted 1</option>
+                      <option>Attempted 2</option>
+                      <option selected>Contacted</option>
+                      <option>Callback Scheduled</option>
+                      <option>Qualified</option>
+                      <option>Site Visit Scheduled</option>
+                      <option>Site Visit Completed</option>
+                      <option>In Discussion</option>
+                      <option>Negotiation</option>
+                      <option>Booking Initiated</option>
+                      <option>Builder Confirmed</option>
+                      <option>CRM Verified</option>
+                      <option>Booked / Closed</option>
+                      <option>Lost / Unqualified</option>
+                    </select>
+                  </td>
+                </tr>
+
+                <!-- Row 2: Duplicate Flag (Mobile + Project) -->
+                <tr class="queue-row cursor-pointer hover:bg-surface-container-low transition-colors" data-lead-id="LD-JPR-9049" data-lead-name="Vikram Singhania" data-lead-phone="+91 98281 •••42" data-lead-project="Aravalli Luxury Villas • Jaipur" data-lead-source="Portal (Direct)" data-lead-lock="Partner Lock Preserved (PR-JPR-0192)" data-source-type="Portal" data-dup="true">
+                  <td class="px-3 py-3">
+                    <div class="flex flex-col gap-0.5">
+                      <div class="flex items-center gap-1.5">
+                        <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums">LD-JPR-9049</span>
+                        <span class="px-1.5 py-0.5 rounded-sm bg-champagne-tint text-on-champagne-tint font-body text-label-sm">Duplicate (Mobile+Project)</span>
+                      </div>
+                      <span class="font-body text-label-lg text-on-surface">Vikram Singhania</span>
+                      <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums">+91 98281 •••42</span>
+                      <span class="font-body text-label-sm text-on-surface-muted">Aravalli Luxury Villas • Jaipur</span>
+                    </div>
+                  </td>
+                  <td class="px-3 py-3">
+                    <div class="flex flex-col gap-1 items-start">
+                      <span class="px-2 py-0.5 rounded-sm bg-surface-container-low border border-outline-variant font-body text-label-sm text-on-surface-muted">P4: Portal</span>
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-surface-container-low border border-outline-variant font-mono text-mono-sm text-champagne-bronze tabular-nums">
+                        <span class="material-symbols-outlined text-[12px]" aria-hidden="true">lock</span>
+                        <span>Merged to Partner</span>
+                      </span>
+                    </div>
+                  </td>
+                  <td class="px-3 py-3">
+                    <span class="px-2 py-1 rounded bg-surface-container-low border border-outline-variant font-mono text-mono-sm text-on-surface tabular-nums">11:18</span>
+                  </td>
+                  <td class="px-3 py-3">
+                    <select aria-label="Lead status for LD-JPR-9049" class="status-select w-40 rounded border-outline-variant bg-surface text-on-surface font-body text-label-sm py-1 px-2 focus:border-champagne-gold focus:ring-champagne-gold">
+                      <option>New</option>
+                      <option selected>Assigned</option>
+                      <option>Attempted 1</option>
+                      <option>Attempted 2</option>
+                      <option>Contacted</option>
+                      <option>Callback Scheduled</option>
+                      <option>Qualified</option>
+                      <option>Site Visit Scheduled</option>
+                      <option>Site Visit Completed</option>
+                      <option>In Discussion</option>
+                      <option>Negotiation</option>
+                      <option>Booking Initiated</option>
+                      <option>Builder Confirmed</option>
+                      <option>CRM Verified</option>
+                      <option>Booked / Closed</option>
+                      <option>Lost / Unqualified</option>
+                    </select>
+                  </td>
+                </tr>
+
+                <!-- Row 3: Marketing Priority -->
+                <tr class="queue-row cursor-pointer hover:bg-surface-container-low transition-colors" data-lead-id="LD-JPR-9053" data-lead-name="Meera Rathore" data-lead-phone="+91 97845 •••08" data-lead-project="Jagatpura Greens • Jaipur" data-lead-source="Marketing (Meta Lead)" data-lead-lock="No Partner Lock" data-source-type="Marketing" data-dup="false">
+                  <td class="px-3 py-3">
+                    <div class="flex flex-col gap-0.5">
+                      <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums">LD-JPR-9053</span>
+                      <span class="font-body text-label-lg text-on-surface">Meera Rathore</span>
+                      <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums">+91 97845 •••08</span>
+                      <span class="font-body text-label-sm text-on-surface-muted">Jagatpura Greens • Jaipur</span>
+                    </div>
+                  </td>
+                  <td class="px-3 py-3">
+                    <div class="flex flex-col gap-1 items-start">
+                      <span class="px-2 py-0.5 rounded-sm bg-surface-container-low border border-outline-variant font-body text-label-sm text-on-surface">P3: Marketing</span>
+                      <span class="font-mono text-mono-sm text-on-surface-muted">Direct Company</span>
+                    </div>
+                  </td>
+                  <td class="px-3 py-3">
+                    <span class="px-2 py-1 rounded bg-emerald-tint text-on-emerald-tint font-mono text-mono-sm tabular-nums">14:05</span>
+                  </td>
+                  <td class="px-3 py-3">
+                    <select aria-label="Lead status for LD-JPR-9053" class="status-select w-40 rounded border-outline-variant bg-surface text-on-surface font-body text-label-sm py-1 px-2 focus:border-champagne-gold focus:ring-champagne-gold">
+                      <option selected>New</option>
+                      <option>Assigned</option>
+                      <option>Attempted 1</option>
+                      <option>Attempted 2</option>
+                      <option>Contacted</option>
+                      <option>Callback Scheduled</option>
+                      <option>Qualified</option>
+                      <option>Site Visit Scheduled</option>
+                      <option>Site Visit Completed</option>
+                      <option>In Discussion</option>
+                      <option>Negotiation</option>
+                      <option>Booking Initiated</option>
+                      <option>Builder Confirmed</option>
+                      <option>CRM Verified</option>
+                      <option>Booked / Closed</option>
+                      <option>Lost / Unqualified</option>
+                    </select>
+                  </td>
+                </tr>
+
+                <!-- Row 4: Company Priority + Duplicate -->
+                <tr class="queue-row cursor-pointer hover:bg-surface-container-low transition-colors" data-lead-id="LD-JPR-9057" data-lead-name="Siddharth Jain" data-lead-phone="+91 99280 •••91" data-lead-project="Sitapura Commerce Park • Jaipur" data-lead-source="Company Desk" data-lead-lock="No Partner Lock" data-source-type="Company" data-dup="true">
+                  <td class="px-3 py-3">
+                    <div class="flex flex-col gap-0.5">
+                      <div class="flex items-center gap-1.5">
+                        <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums">LD-JPR-9057</span>
+                        <span class="px-1.5 py-0.5 rounded-sm bg-champagne-tint text-on-champagne-tint font-body text-label-sm">Duplicate (Mobile+Project)</span>
+                      </div>
+                      <span class="font-body text-label-lg text-on-surface">Siddharth Jain</span>
+                      <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums">+91 99280 •••91</span>
+                      <span class="font-body text-label-sm text-on-surface-muted">Sitapura Commerce Park • Jaipur</span>
+                    </div>
+                  </td>
+                  <td class="px-3 py-3">
+                    <div class="flex flex-col gap-1 items-start">
+                      <span class="px-2 py-0.5 rounded-sm bg-champagne-tint text-on-champagne-tint font-body text-label-sm">P2: Company</span>
+                      <span class="font-mono text-mono-sm text-on-surface-muted">Email OTP ✓</span>
+                    </div>
+                  </td>
+                  <td class="px-3 py-3">
+                    <span class="px-2 py-1 rounded bg-surface-container-low border border-outline-variant font-mono text-mono-sm text-on-surface tabular-nums">03:19</span>
+                  </td>
+                  <td class="px-3 py-3">
+                    <select aria-label="Lead status for LD-JPR-9057" class="status-select w-40 rounded border-outline-variant bg-surface text-on-surface font-body text-label-sm py-1 px-2 focus:border-champagne-gold focus:ring-champagne-gold">
+                      <option>New</option>
+                      <option>Assigned</option>
+                      <option>Attempted 1</option>
+                      <option>Attempted 2</option>
+                      <option>Contacted</option>
+                      <option selected>Callback Scheduled</option>
+                      <option>Qualified</option>
+                      <option>Site Visit Scheduled</option>
+                      <option>Site Visit Completed</option>
+                      <option>In Discussion</option>
+                      <option>Negotiation</option>
+                      <option>Booking Initiated</option>
+                      <option>Builder Confirmed</option>
+                      <option>CRM Verified</option>
+                      <option>Booked / Closed</option>
+                      <option>Lost / Unqualified</option>
+                    </select>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Right: Cloud-Calling Dialer, Templates & Sales Handoff Panel -->
+        <aside aria-label="Active Dialer and Follow-Up Panel" class="xl:col-span-5 flex flex-col gap-gutter-md">
+
+          <!-- Active Lead & Cloud Dialer Card -->
+          <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="flex items-start justify-between gap-2 pb-gutter-sm border-b border-outline-variant">
+              <div class="flex flex-col gap-0.5">
+                <span id="dialer-lead-id" class="font-mono text-mono-sm text-champagne-bronze tabular-nums">LD-JPR-9042</span>
+                <h2 id="dialer-lead-name" class="font-headline text-headline-md text-on-surface">Ananya Malhotra</h2>
+                <p id="dialer-lead-meta" class="font-body text-body-md text-on-surface-muted text-balance">+91 98290 •••10 • Amber Residency • Jaipur</p>
+              </div>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-tint text-on-emerald-tint font-mono text-mono-sm tabular-nums">
+                <span class="w-2 h-2 rounded-full bg-emerald-verified"></span>
+                <span id="rec-badge">REC • 01:42</span>
+              </span>
+            </div>
+
+            <!-- Read-only Attribution Protection Banner -->
+            <div class="px-3 py-2 rounded bg-surface-container-low border border-outline-variant flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-1.5 font-body text-label-sm text-on-surface">
+                <span class="material-symbols-outlined text-[15px] text-champagne-bronze" aria-hidden="true">lock</span>
+                <span id="dialer-lock-info">Partner Attribution Protected (84d Lock)</span>
+              </span>
+              <span class="font-mono text-mono-sm text-on-surface-muted">READ-ONLY</span>
+            </div>
+
+            <!-- Cloud-Calling Dialer Controls -->
+            <div class="grid grid-cols-3 gap-2">
+              <button id="dial-call-btn" type="button" class="py-2.5 px-3 rounded bg-primary text-on-primary font-body text-label-lg flex items-center justify-center gap-1.5 hover:bg-on-surface-muted transition-colors">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">call</span>
+                <span id="dial-call-label">Active Call</span>
+              </button>
+              <button id="dial-mute-btn" type="button" class="py-2.5 px-3 rounded border border-outline-variant bg-surface text-on-surface font-body text-label-sm flex items-center justify-center gap-1.5 hover:border-champagne-gold transition-colors">
+                <span class="material-symbols-outlined text-[17px]" aria-hidden="true">mic_off</span>
+                <span>Mute</span>
+              </button>
+              <button id="dial-hold-btn" type="button" class="py-2.5 px-3 rounded border border-outline-variant bg-surface text-on-surface font-body text-label-sm flex items-center justify-center gap-1.5 hover:border-champagne-gold transition-colors">
+                <span class="material-symbols-outlined text-[17px]" aria-hidden="true">pause</span>
+                <span>Hold</span>
+              </button>
+            </div>
+
+            <!-- Disposition Tags -->
+            <div class="flex flex-col gap-1.5">
+              <span class="font-body text-label-sm text-on-surface-muted uppercase">Call Disposition</span>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" class="disp-tag px-2.5 py-1 rounded border border-champagne-gold bg-champagne-tint/40 text-on-surface font-body text-label-sm">Interested</button>
+                <button type="button" class="disp-tag px-2.5 py-1 rounded border border-outline-variant bg-surface text-on-surface-muted hover:text-on-surface font-body text-label-sm">Call Back</button>
+                <button type="button" class="disp-tag px-2.5 py-1 rounded border border-outline-variant bg-surface text-on-surface-muted hover:text-on-surface font-body text-label-sm">Not Reachable</button>
+                <button type="button" class="disp-tag px-2.5 py-1 rounded border border-outline-variant bg-surface text-on-surface-muted hover:text-on-surface font-body text-label-sm">Duplicate</button>
+                <button type="button" class="disp-tag px-2.5 py-1 rounded border border-outline-variant bg-surface text-on-surface-muted hover:text-on-surface font-body text-label-sm">Qualified</button>
+              </div>
+            </div>
+
+            <!-- Quick Templates with Consent Indicators -->
+            <div class="pt-gutter-sm border-t border-outline-variant flex flex-col gap-2">
+              <div class="flex items-center justify-between">
+                <span class="font-body text-label-sm text-on-surface-muted uppercase">Quick Templates</span>
+                <div class="flex items-center gap-2 font-mono text-mono-sm text-emerald-verified">
+                  <span>WA ✓</span>
+                  <span>SMS ✓</span>
+                  <span>Email ✓</span>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" class="tpl-btn py-2 px-2 rounded border border-outline-variant bg-surface-container-low font-body text-label-sm text-on-surface hover:border-champagne-gold">WhatsApp Brochure</button>
+                <button type="button" class="tpl-btn py-2 px-2 rounded border border-outline-variant bg-surface-container-low font-body text-label-sm text-on-surface hover:border-champagne-gold">SMS Visit Slot</button>
+                <button type="button" class="tpl-btn py-2 px-2 rounded border border-outline-variant bg-surface-container-low font-body text-label-sm text-on-surface hover:border-champagne-gold">Email Cost Sheet</button>
+              </div>
+              <p id="tpl-toast" hidden class="font-body text-label-sm text-emerald-verified">Template dispatched with consent audit log.</p>
+            </div>
+
+            <!-- Callback Scheduler -->
+            <div class="pt-gutter-sm border-t border-outline-variant flex flex-col gap-2">
+              <span class="font-body text-label-sm text-on-surface-muted uppercase">Schedule Callback</span>
+              <div class="grid grid-cols-2 gap-2">
+                <input type="date" value="2026-12-26" aria-label="Callback date" class="rounded border-outline-variant bg-surface text-on-surface font-body text-label-sm py-1.5 px-2.5 tabular-nums focus:border-champagne-gold focus:ring-champagne-gold">
+                <input type="time" value="16:00" aria-label="Callback time" class="rounded border-outline-variant bg-surface text-on-surface font-body text-label-sm py-1.5 px-2.5 tabular-nums focus:border-champagne-gold focus:ring-champagne-gold">
+              </div>
+            </div>
+
+            <!-- Qualification & Handoff to Sales -->
+            <div class="pt-gutter-sm border-t border-outline-variant flex flex-col gap-2.5">
+              <div class="flex items-center justify-between">
+                <span class="font-body text-label-sm text-champagne-bronze uppercase">Qualification &amp; Handoff to Sales</span>
+                <span class="font-mono text-mono-sm text-on-surface-muted">3 / 3 READY</span>
+              </div>
+
+              <div class="grid grid-cols-1 gap-1.5">
+                <label class="flex items-center gap-2 p-2 rounded bg-surface-container-low border border-outline-variant cursor-pointer">
+                  <input type="checkbox" checked class="rounded border-outline-variant text-emerald-verified focus:ring-champagne-gold">
+                  <span class="font-body text-label-sm text-on-surface">Budget &amp; Purchase Timeline Verified</span>
+                </label>
+                <label class="flex items-center gap-2 p-2 rounded bg-surface-container-low border border-outline-variant cursor-pointer">
+                  <input type="checkbox" checked class="rounded border-outline-variant text-emerald-verified focus:ring-champagne-gold">
+                  <span class="font-body text-label-sm text-on-surface">Project &amp; Unit Configuration Confirmed</span>
+                </label>
+                <label class="flex items-center gap-2 p-2 rounded bg-surface-container-low border border-outline-variant cursor-pointer">
+                  <input type="checkbox" checked class="rounded border-outline-variant text-emerald-verified focus:ring-champagne-gold">
+                  <span class="font-body text-label-sm text-on-surface">Site Visit / Sales Discussion Intent</span>
+                </label>
+              </div>
+
+              <div class="flex flex-col gap-1">
+                <label for="handoff-sales-exec" class="font-body text-label-sm text-on-surface-muted uppercase">Assign Sales Executive (Jaipur)</label>
+                <select id="handoff-sales-exec" class="rounded border-outline-variant bg-surface text-on-surface font-body text-label-sm py-1.5 px-2.5 focus:border-champagne-gold focus:ring-champagne-gold">
+                  <option selected>Riya Sharma (Amber Residency Specialist)</option>
+                  <option>Karan Rathore (Aravalli Villas)</option>
+                  <option>Devika Singh (Jagatpura &amp; Sitapura)</option>
+                </select>
+              </div>
+
+              <button id="handoff-sales-btn" type="button" class="w-full py-2.5 px-4 rounded bg-primary text-on-primary font-body text-label-lg flex items-center justify-center gap-2 hover:bg-on-surface-muted transition-colors">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">send</span>
+                <span>Qualify &amp; Hand Off to Sales</span>
+              </button>
+              <div id="handoff-toast" hidden class="p-2.5 rounded bg-emerald-tint text-on-emerald-tint font-body text-label-sm">
+                Lead qualified &amp; handed off to Sales Executive (Riya Sharma). Attribution lock preserved.
+              </div>
+            </div>
+          </div>
+
+        </aside>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // Queue row selection -> populate dialer
+      document.querySelectorAll(".queue-row").forEach(function (row) {
+        row.addEventListener("click", function (e) {
+          if (e.target.tagName === "SELECT" || e.target.tagName === "OPTION") return;
+          document.querySelectorAll(".queue-row").forEach(function (r) {
+            r.classList.remove("bg-champagne-tint/20");
+          });
+          row.classList.add("bg-champagne-tint/20");
+          document.getElementById("dialer-lead-id").textContent = row.getAttribute("data-lead-id");
+          document.getElementById("dialer-lead-name").textContent = row.getAttribute("data-lead-name");
+          document.getElementById("dialer-lead-meta").textContent = row.getAttribute("data-lead-phone") + " • " + row.getAttribute("data-lead-project");
+          document.getElementById("dialer-lock-info").textContent = row.getAttribute("data-lead-lock");
+        });
+      });
+
+      // Filters
+      const srcFilter = document.getElementById("queue-source-filter");
+      const dupBtn = document.getElementById("toggle-dup-only");
+      let dupOnly = false;
+      function applyFilters() {
+        const val = srcFilter ? srcFilter.value : "all";
+        document.querySelectorAll(".queue-row").forEach(function (row) {
+          const matchSrc = val === "all" || row.getAttribute("data-source-type") === val;
+          const matchDup = !dupOnly || row.getAttribute("data-dup") === "true";
+          row.hidden = !(matchSrc && matchDup);
+        });
+      }
+      if (srcFilter) srcFilter.addEventListener("change", applyFilters);
+      if (dupBtn) {
+        dupBtn.addEventListener("click", function () {
+          dupOnly = !dupOnly;
+          dupBtn.classList.toggle("border-champagne-gold", dupOnly);
+          dupBtn.classList.toggle("text-on-surface", dupOnly);
+          applyFilters();
+        });
+      }
+
+      // Disposition tags
+      document.querySelectorAll(".disp-tag").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          document.querySelectorAll(".disp-tag").forEach(function (b) {
+            b.className = "disp-tag px-2.5 py-1 rounded border border-outline-variant bg-surface text-on-surface-muted hover:text-on-surface font-body text-label-sm";
+          });
+          btn.className = "disp-tag px-2.5 py-1 rounded border border-champagne-gold bg-champagne-tint/40 text-on-surface font-body text-label-sm";
+        });
+      });
+
+      // Templates & Handoff
+      document.querySelectorAll(".tpl-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const t = document.getElementById("tpl-toast");
+          t.textContent = btn.textContent + " dispatched with consent audit log.";
+          t.hidden = false;
+        });
+      });
+
+      document.getElementById("handoff-sales-btn").addEventListener("click", function () {
+        document.getElementById("handoff-toast").hidden = false;
+      });
+    })();
+  </script>
+
+
+<iframe data-snapdom-internal aria-hidden="true" style="position: absolute; left: -9999px; top: 0px; width: 0px; height: 0px; border: 0px; visibility: hidden; pointer-events: none;"></iframe></body></html>

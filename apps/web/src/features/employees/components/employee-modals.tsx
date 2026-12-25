@@ -5,6 +5,7 @@ import { AlertTriangle, Eye, Info, LockKeyhole, ShieldAlert } from 'lucide-react
 import type {
   DropdownOption,
   EmployeeCityRef,
+  EmployeeDetailRecord,
   EmployeeManagerRef,
   EmployeeRecord,
   EmployeeRoleSlug,
@@ -59,7 +60,7 @@ export function AddEmployeeModal({
   city: EmployeeCityRef | null;
   managers: EmployeeManagerRef[];
   defaultRole?: EmployeeRoleSlug;
-  onSuccess: (message: string) => void;
+  onSuccess: (message: string, created?: EmployeeDetailRecord) => void;
 }) {
   const [role, setRole] = React.useState<EmployeeRoleSlug>(defaultRole);
   const [firstName, setFirstName] = React.useState('');
@@ -102,7 +103,7 @@ export function AddEmployeeModal({
         invite_expiry_hours: 48,
       });
       onOpenChange(false);
-      onSuccess(`Invite sent to ${res.invite.sent_to}`);
+      onSuccess(`Invite sent to ${res.invite.sent_to}`, res.employee);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create employee');
     } finally {
@@ -235,7 +236,7 @@ export function EditEmployeeModal({
   employee: EmployeeRecord | null;
   managers: EmployeeManagerRef[];
   onOpenChange: (open: boolean) => void;
-  onSuccess: (message: string) => void;
+  onSuccess: (message: string, updated?: EmployeeDetailRecord) => void;
 }) {
   const [firstName, setFirstName] = React.useState('');
   const [lastName, setLastName] = React.useState('');
@@ -267,7 +268,7 @@ export function EditEmployeeModal({
     setSubmitting(true);
     setError(null);
     try {
-      await employeesApi.update(employee.id, {
+      const updated = await employeesApi.update(employee.id, {
         first_name: firstName.trim(),
         last_name: lastName.trim(),
         email: email.trim(),
@@ -275,7 +276,7 @@ export function EditEmployeeModal({
         manager_id: managerId ? Number(managerId) : null,
       });
       onOpenChange(false);
-      onSuccess(`Updated ${firstName.trim()}`);
+      onSuccess(`Updated ${firstName.trim()}`, updated);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update employee');
     } finally {

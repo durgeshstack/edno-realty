@@ -51,6 +51,7 @@ import {
 import { customerProjectsRoutes } from './modules/customer-projects/customer-projects.routes.js';
 import { customerEnquiryRoutes } from './modules/customer-enquiry/customer-enquiry.routes.js';
 import { customerAccountRoutes } from './modules/customer-account/customer-account.routes.js';
+import { crmWorkspaceRoutes } from './modules/crm-workspace/crm-workspace.routes.js';
 import { dashboardRoutes } from './modules/dashboard/dashboard.routes.js';
 import { employeesRoutes } from './modules/employees/employees.routes.js';
 import { impersonationRoutes } from './modules/impersonation/impersonation.routes.js';
@@ -160,6 +161,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(customerProjectsRoutes, { prefix: `${env.API_PREFIX}/customer/projects` });
   await app.register(customerEnquiryRoutes, { prefix: `${env.API_PREFIX}/customer` });
   await app.register(customerAccountRoutes, { prefix: `${env.API_PREFIX}/customer` });
+  await app.register(crmWorkspaceRoutes, { prefix: `${env.API_PREFIX}/crm` });
   await app.register(cityExternalRoutes, { prefix: `${env.API_PREFIX}/city` });
   await app.register(cityCommissionsRoutes, { prefix: `${env.API_PREFIX}/city` });
   await app.register(cityCommunicationsRoutes, { prefix: `${env.API_PREFIX}/city` });

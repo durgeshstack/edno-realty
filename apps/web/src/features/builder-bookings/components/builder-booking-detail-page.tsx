@@ -4,6 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ArrowLeft, CheckCircle2, Clock, XCircle } from 'lucide-react';
+import { showFeedbackFromNotice } from '@/components/common/feedback-modal';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -76,6 +77,7 @@ export function BuilderBookingDetailPage(): React.JSX.Element {
       setModalMode(null);
       setActionText('');
       setToastMsg(res.message);
+      showFeedbackFromNotice(res.message);
       setTimeout(() => setToastMsg(null), 4000);
       await loadDetail();
     } catch (err) {

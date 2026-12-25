@@ -18,6 +18,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { showFeedbackFromNotice } from '@/components/common/feedback-modal';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -61,6 +62,7 @@ export function BuilderDetailPage({ builderId }: BuilderDetailPageProps) {
 
   const showNotice = React.useCallback((message: string, type: 'success' | 'error' = 'success') => {
     setNotice({ type, message });
+    showFeedbackFromNotice(message, type);
     setTimeout(() => setNotice(null), 3400);
   }, []);
 

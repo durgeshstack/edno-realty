@@ -77,7 +77,7 @@ export async function resolveCityAdminReportScope(
     .where('u.role_slug', 'city_admin')
     .where('u.status', 'active')
     .whereNull('u.deleted_at')
-    .where('c.is_active', true)
+    .where('c.status', 'active')
     .whereNull('c.deleted_at')
     .first();
 
