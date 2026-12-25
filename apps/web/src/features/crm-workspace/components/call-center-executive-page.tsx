@@ -8,14 +8,12 @@ import {
   Activity,
   AlertTriangle,
   CalendarClock,
-  Clock,
   LayoutDashboard,
   ListFilter,
   Phone,
   RefreshCw,
   ShieldCheck,
   User,
-  UserPlus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -24,8 +22,6 @@ import { StaticDropdown } from '@/components/common/static-dropdown';
 import { feedbackModal } from '@/components/common/feedback-modal';
 import { cn } from '@/lib/utils';
 import {
-  fetchCceActivityFeed,
-  fetchCceNewLeads,
   fetchCcePerformance,
   fetchCceSlaMonitor,
   fetchCceStatusBreakdown,
@@ -40,20 +36,16 @@ import {
   validateCcmClientRange,
   type CcmDatePreset,
 } from '../utils/cc-manager-dashboard.utils';
-import {
-  CcExecutiveQuickCallModal,
-  type QuickCallLeadTarget,
-} from './cc-executive-quick-call-modal';
 import { CrmShell, type CrmNavItem } from './crm-shell';
 
 const ALLOWED_ROLES = ['call_center_executive'] as const;
 
 const NAV_ITEMS: CrmNavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, href: '#cce-kpis' },
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, href: '/crm/call-center' },
   { id: 'my-leads', label: 'My Leads', icon: ListFilter, href: '/crm/cc-executive/leads' },
   { id: 'followups', label: "Today's Follow-ups", icon: CalendarClock, href: '/crm/cc-executive/leads?followup_due=today' },
-  { id: 'new-leads', label: 'First Call Queue', icon: Phone, href: '#cce-new-leads' },
-  { id: 'activity', label: 'My Activity', icon: Activity, href: '#cce-activity' },
+  { id: 'new-leads', label: 'First Call Queue', icon: Phone, href: '/crm/cc-executive/leads?status=assigned' },
+  { id: 'activity', label: 'My Activity', icon: Activity, href: '/crm/cc-executive/activity' },
   { id: 'account', label: 'My Account', icon: User, href: '/crm/cc-executive/account' },
 ];
 
@@ -104,7 +96,6 @@ export function CallCenterExecutivePage() {
   );
   const [isRefreshing, setIsRefreshing] = React.useState(false);
   const [refreshBanner, setRefreshBanner] = React.useState<string | null>(null);
-  const [callTarget, setCallTarget] = React.useState<QuickCallLeadTarget | null>(null);
 
   const rangeError = validateCcmClientRange(fromDate, toDate);
   const canQuery = rangeError === null;
@@ -125,11 +116,6 @@ export function CallCenterExecutivePage() {
     enabled: canQuery,
     staleTime: 60 * 1000,
   });
-  const newLeadsQuery = useQuery({
-    queryKey: ['cce-dash', 'new-leads'],
-    queryFn: () => fetchCceNewLeads(false),
-    staleTime: 30 * 1000,
-  });
   const statusQuery = useQuery({
     queryKey: ['cce-dash', 'status-breakdown'],
     queryFn: () => fetchCceStatusBreakdown(false),
@@ -146,30 +132,21 @@ export function CallCenterExecutivePage() {
     enabled: canQuery,
     staleTime: 5 * 60 * 1000,
   });
-  const activityQuery = useQuery({
-    queryKey: ['cce-dash', 'activity-feed'],
-    queryFn: () => fetchCceActivityFeed(false),
-    staleTime: 30 * 1000,
-  });
 
   const handleManualRefresh = async () => {
     if (!canQuery) return;
     setIsRefreshing(true);
     try {
-      const [s, n, st, sl, p, a] = await Promise.all([
+      const [s, st, sl, p] = await Promise.all([
         fetchCceSummary({ from: fromDate, to: toDate, bypass_cache: true }),
-        fetchCceNewLeads(true),
         fetchCceStatusBreakdown(true),
         fetchCceSlaMonitor(true),
         fetchCcePerformance({ from: fromDate, to: toDate, bypass_cache: true }),
-        fetchCceActivityFeed(true),
       ]);
       queryClient.setQueryData(['cce-dash', 'summary', fromDate, toDate], s);
-      queryClient.setQueryData(['cce-dash', 'new-leads'], n);
       queryClient.setQueryData(['cce-dash', 'status-breakdown'], st);
       queryClient.setQueryData(['cce-dash', 'sla-monitor'], sl);
       queryClient.setQueryData(['cce-dash', 'performance', fromDate, toDate], p);
-      queryClient.setQueryData(['cce-dash', 'activity-feed'], a);
       setRefreshBanner('Data refreshed');
       window.setTimeout(() => setRefreshBanner(null), 3000);
     } catch {
@@ -183,16 +160,10 @@ export function CallCenterExecutivePage() {
     }
   };
 
-  const invalidateAll = async () => {
-    await queryClient.invalidateQueries({ queryKey: ['cce-dash'] });
-  };
-
   const summary = summaryQuery.data;
-  const newLeads = newLeadsQuery.data;
   const statusData = statusQuery.data;
   const sla = slaQuery.data;
   const perf = perfQuery.data;
-  const activity = activityQuery.data;
 
   return (
     <CrmShell
@@ -380,70 +351,7 @@ export function CallCenterExecutivePage() {
             </CardContent>
           </Card>
 
-          {/* ROW 3 — NEW ASSIGNED LEADS (FIRST CALL PENDING) */}
-          <section id="cce-new-leads">
-            <Card className="border-border bg-card shadow-card">
-              <CardContent className="space-y-4 p-5">
-                <h2 className="text-lg font-bold text-foreground">
-                  New Leads — First Call Pending ({newLeads?.total ?? 0})
-                </h2>
-                {newLeadsQuery.isLoading ? (
-                  <WidgetSkeleton rows={3} />
-                ) : newLeadsQuery.isError || !newLeads ? (
-                  <WidgetError onRetry={() => void newLeadsQuery.refetch()} />
-                ) : newLeads.leads.length === 0 ? (
-                  <div className="rounded-xl bg-emerald-tint/60 py-6 text-center text-xs font-semibold text-emerald-tint-foreground">
-                    No new leads for first call.
-                  </div>
-                ) : (
-                  <div className="divide-y divide-border rounded-xl border border-border">
-                    {newLeads.leads.map((item) => (
-                      <div
-                        key={item.lead_id}
-                        className={cn(
-                          'flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs',
-                          item.urgency === 'urgent' && 'bg-destructive/5',
-                        )}
-                      >
-                        <div>
-                          <p className="font-semibold text-foreground">
-                            {item.customer.name} ·{' '}
-                            <span className="font-mono text-gold-bronze">{item.lead_code}</span>
-                          </p>
-                          <p className="text-muted-foreground">
-                            {item.project?.name ?? 'Enquiry'} · Assigned {formatRelativeTime(item.assigned_at)}
-                            {item.minutes_remaining !== null ? (
-                              <span className={cn('ml-2 font-semibold', item.urgency === 'urgent' ? 'text-destructive' : 'text-gold-bronze')}>
-                                Deadline: {item.minutes_remaining <= 0 ? 'Overdue' : `${item.minutes_remaining} min`}
-                              </span>
-                            ) : null}
-                          </p>
-                        </div>
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={() =>
-                            setCallTarget({
-                              lead_id: item.lead_id,
-                              lead_code: item.lead_code,
-                              customer_name: item.customer.name,
-                              customer_mobile: item.customer.mobile,
-                              project_name: item.project?.name ?? null,
-                            })
-                          }
-                          className="h-8 gap-1.5 text-xs"
-                        >
-                          <Phone className="h-3.5 w-3.5" /> Call Now
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </section>
-
-          {/* ROW 5 — STATUS BREAKDOWN + SLA MONITOR */}
+          {/* ROW 3 — STATUS BREAKDOWN + SLA MONITOR */}
           <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Card className="border-border bg-card shadow-card">
               <CardContent className="space-y-3 p-5">
@@ -552,44 +460,6 @@ export function CallCenterExecutivePage() {
             </CardContent>
           </Card>
 
-          {/* ROW 7 — RECENT ACTIVITY */}
-          <section id="cce-activity">
-            <Card className="border-border bg-card shadow-card">
-              <CardContent className="space-y-3 p-5">
-                <h2 className="text-lg font-bold text-foreground">Recent Activity (last 10 events)</h2>
-                {activityQuery.isLoading ? (
-                  <WidgetSkeleton rows={3} />
-                ) : activityQuery.isError || !activity ? (
-                  <WidgetError onRetry={() => void activityQuery.refetch()} />
-                ) : activity.events.length === 0 ? (
-                  <p className="py-6 text-center text-xs text-muted-foreground">No recent activity.</p>
-                ) : (
-                  <ul className="divide-y divide-border rounded-xl border border-border">
-                    {activity.events.map((ev, idx) => (
-                      <li key={`${ev.type}-${ev.timestamp}-${idx}`} className="flex items-center gap-3 px-4 py-3 text-xs">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border bg-background">
-                          {ev.icon === 'phone' ? <Phone className="h-3.5 w-3.5 text-emerald-verified" /> : ev.icon === 'clock' ? <Clock className="h-3.5 w-3.5 text-gold-bronze" /> : ev.icon === 'alert-triangle' ? <AlertTriangle className="h-3.5 w-3.5 text-destructive" /> : ev.icon === 'user-plus' ? <UserPlus className="h-3.5 w-3.5 text-gold-bronze" /> : <RefreshCw className="h-3.5 w-3.5 text-foreground" />}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-semibold text-foreground">{ev.title}</p>
-                          <p className="truncate text-muted-foreground">{ev.description}</p>
-                        </div>
-                        <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
-                          {formatRelativeTime(ev.timestamp)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </CardContent>
-            </Card>
-          </section>
-
-          <CcExecutiveQuickCallModal
-            lead={callTarget}
-            onClose={() => setCallTarget(null)}
-            onSuccess={invalidateAll}
-          />
         </div>
       )}
     </CrmShell>

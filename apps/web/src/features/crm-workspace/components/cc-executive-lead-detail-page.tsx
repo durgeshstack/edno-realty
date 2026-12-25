@@ -45,8 +45,8 @@ const NAV_ITEMS: CrmNavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, href: '/crm/call-center' },
   { id: 'my-leads', label: 'My Leads', icon: ListFilter, href: '/crm/cc-executive/leads' },
   { id: 'followups', label: "Today's Follow-ups", icon: CalendarClock, href: '/crm/cc-executive/leads?followup_due=today' },
-  { id: 'new-leads', label: 'First Call Queue', icon: Phone, href: '/crm/call-center#cce-new-leads' },
-  { id: 'activity', label: 'My Activity', icon: Activity, href: '/crm/call-center#cce-activity' },
+  { id: 'new-leads', label: 'First Call Queue', icon: Phone, href: '/crm/cc-executive/leads?status=assigned' },
+  { id: 'activity', label: 'My Activity', icon: Activity, href: '/crm/cc-executive/activity' },
   { id: 'account', label: 'My Account', icon: User, href: '/crm/cc-executive/account' },
 ];
 
