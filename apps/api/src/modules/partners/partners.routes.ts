@@ -1,5 +1,12 @@
 import crypto from 'node:crypto';
 import { z } from 'zod';
+import {
+  bankAccountNumberSchema,
+  indianIfscSchema,
+  indianMobileSchema,
+  indianPanSchema,
+  optionalIndianGstinSchema,
+} from '@real-estate/validation';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { db, withTransaction } from '../../core/database/index.js';
 import { emailService, emailTemplates, getAppBaseUrl } from '../../core/email/index.js';
@@ -21,15 +28,15 @@ const directCreatePartnerSchema = z.object({
   category: z.enum(['professional', 'individual']),
   name: z.string().trim().min(2).max(200),
   email: z.string().trim().email().max(255),
-  mobile: z.string().trim().regex(/^\d{10}$/, 'Mobile must be 10 digits'),
+  mobile: indianMobileSchema,
   business_name: z.string().trim().max(255).optional().default(''),
-  gstin: z.string().trim().max(32).optional().default(''),
+  gstin: optionalIndianGstinSchema,
   business_address: z.string().trim().max(500).optional().default(''),
   rera_agent_number: z.string().trim().max(100).optional().default(''),
-  pan: z.string().trim().min(10).max(10),
+  pan: indianPanSchema,
   bank_account_name: z.string().trim().min(2).max(200),
-  bank_account_number: z.string().trim().min(6).max(32),
-  bank_ifsc: z.string().trim().min(11).max(11),
+  bank_account_number: bankAccountNumberSchema,
+  bank_ifsc: indianIfscSchema,
   bank_name: z.string().trim().min(2).max(150),
   city_ids: z.array(z.coerce.number().int().positive()).optional().default([]),
 });
@@ -37,7 +44,7 @@ const directCreatePartnerSchema = z.object({
 const updatePartnerSchema = z.object({
   name: z.string().trim().min(2).max(200),
   email: z.string().trim().email().max(255),
-  mobile: z.string().trim().regex(/^\d{10}$/, 'Mobile must be 10 digits'),
+  mobile: indianMobileSchema,
   business_name: z.string().trim().max(255).optional().default(''),
   business_address: z.string().trim().max(500).optional().default(''),
 });

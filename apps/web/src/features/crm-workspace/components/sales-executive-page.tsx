@@ -1,7 +1,6 @@
 'use client';
 
 import * as React from 'react';
-import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -17,7 +16,6 @@ import {
   RefreshCw,
   ShieldCheck,
   User,
-  UserPlus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -26,9 +24,6 @@ import { StaticDropdown } from '@/components/common/static-dropdown';
 import { feedbackModal } from '@/components/common/feedback-modal';
 import { cn } from '@/lib/utils';
 import {
-  fetchSeActivityFeed,
-  fetchSeBookingsInProgress,
-  fetchSeNewLeads,
   fetchSePerformance,
   fetchSeStatusBreakdown,
   fetchSeSummary,
@@ -51,12 +46,12 @@ import { SeMarkCompleteModal } from './se-mark-complete-modal';
 const ALLOWED_ROLES = ['sales_executive'] as const;
 
 const NAV_ITEMS: CrmNavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, href: '#se-kpis' },
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, href: '/crm/sales' },
   { id: 'my-leads', label: 'My Leads', icon: ListFilter, href: '/crm/sales-executive/leads' },
   { id: 'today-visits', label: 'Site Visits', icon: CalendarCheck, href: '/crm/sales-executive/site-visits' },
-  { id: 'new-leads', label: 'First Contact Queue', icon: Phone, href: '#se-new-leads' },
-  { id: 'bookings', label: 'Bookings', icon: Building2, href: '#se-bookings' },
-  { id: 'activity', label: 'Activity Feed', icon: Activity, href: '#se-activity' },
+  { id: 'new-leads', label: 'First Contact Queue', icon: Phone, href: '/crm/sales-executive/leads?status=assigned' },
+  { id: 'bookings', label: 'Bookings', icon: Building2, href: '/crm/sales-executive/bookings' },
+  { id: 'activity', label: 'Activity Feed', icon: Activity, href: '/crm/sales-executive/activity' },
   { id: 'account', label: 'My Account', icon: User, href: '/crm/sales-executive/account' },
 ];
 
@@ -149,16 +144,6 @@ export function SalesExecutivePage() {
     queryFn: () => fetchSeUpcomingSiteVisits(false),
     staleTime: 5 * 60 * 1000,
   });
-  const newLeadsQuery = useQuery({
-    queryKey: ['se-dash', 'new-leads'],
-    queryFn: () => fetchSeNewLeads(false),
-    staleTime: 60 * 1000,
-  });
-  const bookingsQuery = useQuery({
-    queryKey: ['se-dash', 'bookings-progress'],
-    queryFn: () => fetchSeBookingsInProgress(false),
-    staleTime: 5 * 60 * 1000,
-  });
   const statusQuery = useQuery({
     queryKey: ['se-dash', 'status-breakdown'],
     queryFn: () => fetchSeStatusBreakdown(false),
@@ -170,34 +155,23 @@ export function SalesExecutivePage() {
     enabled: canQuery,
     staleTime: 5 * 60 * 1000,
   });
-  const activityQuery = useQuery({
-    queryKey: ['se-dash', 'activity'],
-    queryFn: () => fetchSeActivityFeed(false),
-    staleTime: 30 * 1000,
-  });
 
   const handleManualRefresh = async () => {
     if (!canQuery) return;
     setIsRefreshing(true);
     try {
-      const [s, t, u, n, b, st, p, a] = await Promise.all([
+      const [s, t, u, st, p] = await Promise.all([
         fetchSeSummary({ from: fromDate, to: toDate, bypass_cache: true }),
         fetchSeTodaySiteVisits(true),
         fetchSeUpcomingSiteVisits(true),
-        fetchSeNewLeads(true),
-        fetchSeBookingsInProgress(true),
         fetchSeStatusBreakdown(true),
         fetchSePerformance({ from: fromDate, to: toDate, bypass_cache: true }),
-        fetchSeActivityFeed(true),
       ]);
       queryClient.setQueryData(['se-dash', 'summary', fromDate, toDate], s);
       queryClient.setQueryData(['se-dash', 'today-sv'], t);
       queryClient.setQueryData(['se-dash', 'upcoming-sv'], u);
-      queryClient.setQueryData(['se-dash', 'new-leads'], n);
-      queryClient.setQueryData(['se-dash', 'bookings-progress'], b);
       queryClient.setQueryData(['se-dash', 'status-breakdown'], st);
       queryClient.setQueryData(['se-dash', 'performance', fromDate, toDate], p);
-      queryClient.setQueryData(['se-dash', 'activity'], a);
       setRefreshBanner('Data refreshed');
       window.setTimeout(() => setRefreshBanner(null), 3000);
     } catch {
@@ -214,11 +188,8 @@ export function SalesExecutivePage() {
   const summary = summaryQuery.data;
   const todaySv = todaySvQuery.data;
   const upcomingSv = upcomingSvQuery.data;
-  const newLeads = newLeadsQuery.data;
-  const bookings = bookingsQuery.data;
   const statusData = statusQuery.data;
   const perf = perfQuery.data;
-  const activity = activityQuery.data;
 
   return (
     <CrmShell
@@ -485,109 +456,32 @@ export function SalesExecutivePage() {
             </CardContent>
           </Card>
 
-          {/* ROW 5 — NEW ASSIGNED LEADS (First Contact Pending) */}
-          <section id="se-new-leads">
-            <Card className="border-border bg-card shadow-card">
-              <CardContent className="space-y-4 p-5">
-                <h2 className="text-lg font-bold text-foreground">
-                  New Leads — First Contact Pending ({newLeads?.total ?? 0})
-                </h2>
-                {newLeadsQuery.isLoading ? (
-                  <WidgetSkeleton rows={3} />
-                ) : newLeadsQuery.isError || !newLeads ? (
-                  <WidgetError onRetry={() => void newLeadsQuery.refetch()} />
-                ) : newLeads.leads.length === 0 ? (
-                  <div className="rounded-xl bg-emerald-tint/60 py-6 text-center text-xs font-semibold text-emerald-tint-foreground">
-                    No new leads for first contact.
-                  </div>
-                ) : (
-                  <div className="divide-y divide-border rounded-xl border border-border">
-                    {newLeads.leads.map((item) => (
-                      <div key={item.lead_id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
-                        <div>
-                          <p className="font-semibold text-foreground">
-                            {item.customer.name} ·{' '}
-                            <span className="font-mono text-gold-bronze">{item.lead_code}</span> ·{' '}
-                            <span className="rounded bg-portal-surface-low px-1.5 py-0.5 text-[10px]">
-                              {item.source_display}
-                            </span>
-                          </p>
-                          <p className="text-muted-foreground">
-                            {item.project?.name ?? 'Enquiry'} · Assigned {item.assigned_at ? formatRelativeTime(item.assigned_at) : 'recently'}
-                            {item.notes ? ` · ${item.notes}` : ''}
-                          </p>
-                        </div>
-                        <span className="font-mono text-[11px] text-muted-foreground">{item.customer.mobile}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </section>
-
-          {/* ROW 6 — BOOKINGS IN PROGRESS + MY LEAD STATUS */}
-          <section id="se-bookings" className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <Card className="border-border bg-card shadow-card">
-              <CardContent className="space-y-3 p-5">
-                <h2 className="text-lg font-bold text-foreground">
-                  Bookings in Progress ({bookings?.total ?? 0})
-                </h2>
-                {bookingsQuery.isLoading ? (
-                  <WidgetSkeleton rows={3} />
-                ) : bookingsQuery.isError || !bookings ? (
-                  <WidgetError onRetry={() => void bookingsQuery.refetch()} />
-                ) : bookings.bookings.length === 0 ? (
-                  <p className="py-6 text-center text-xs text-muted-foreground">
-                    No bookings in progress.
-                  </p>
-                ) : (
-                  <div className="divide-y divide-border rounded-xl border border-border">
-                    {bookings.bookings.map((b) => (
-                      <div key={b.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs">
-                        <div>
-                          <p className="font-mono font-bold text-gold-bronze">{b.booking_code}</p>
-                          <p className="text-foreground">
-                            {b.customer.name} · {b.project.name} ({b.unit.unit_number})
-                          </p>
-                          <p className="text-muted-foreground">{b.status_display}</p>
-                        </div>
-                        <span className="font-mono font-bold text-foreground">
-                          {formatInrCompact(b.total_value)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            <Card className="border-border bg-card shadow-card">
-              <CardContent className="space-y-3 p-5">
-                <h2 className="text-lg font-bold text-foreground">
-                  My Lead Status ({statusData?.total ?? 0})
-                </h2>
-                {statusQuery.isLoading ? (
-                  <WidgetSkeleton rows={4} />
-                ) : statusQuery.isError || !statusData ? (
-                  <WidgetError onRetry={() => void statusQuery.refetch()} />
-                ) : statusData.total === 0 ? (
-                  <p className="py-6 text-center text-xs text-muted-foreground">
-                    No leads assigned to you yet. Check back soon!
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    {Object.entries(statusData.breakdown).map(([k, v]) => (
-                      <div key={k} className="flex items-center justify-between rounded-lg bg-portal-surface-low px-3 py-2">
-                        <span className="capitalize text-muted-foreground">{k.replace(/_/g, ' ')}</span>
-                        <span className="font-mono font-bold tabular-nums text-foreground">{v}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </section>
+          {/* ROW 5 — MY LEAD STATUS */}
+          <Card className="border-border bg-card shadow-card">
+            <CardContent className="space-y-3 p-5">
+              <h2 className="text-lg font-bold text-foreground">
+                My Lead Status ({statusData?.total ?? 0})
+              </h2>
+              {statusQuery.isLoading ? (
+                <WidgetSkeleton rows={4} />
+              ) : statusQuery.isError || !statusData ? (
+                <WidgetError onRetry={() => void statusQuery.refetch()} />
+              ) : statusData.total === 0 ? (
+                <p className="py-6 text-center text-xs text-muted-foreground">
+                  No leads assigned to you yet. Check back soon!
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3 lg:grid-cols-5">
+                  {Object.entries(statusData.breakdown).map(([k, v]) => (
+                    <div key={k} className="flex items-center justify-between rounded-lg bg-portal-surface-low px-3 py-2">
+                      <span className="capitalize text-muted-foreground">{k.replace(/_/g, ' ')}</span>
+                      <span className="font-mono font-bold tabular-nums text-foreground">{v}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
           {/* ROW 7 — MY PERFORMANCE */}
           <Card className="border-border bg-card shadow-card">
@@ -629,44 +523,6 @@ export function SalesExecutivePage() {
               )}
             </CardContent>
           </Card>
-
-          {/* ROW 8 — RECENT ACTIVITY */}
-          <section id="se-activity">
-            <Card className="border-border bg-card shadow-card">
-              <CardContent className="space-y-3 p-5">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-bold text-foreground">Recent Activity (last 10 events)</h2>
-                  <Link href="#se-kpis" className="text-xs font-semibold text-gold-bronze hover:underline">
-                    Back to top
-                  </Link>
-                </div>
-                {activityQuery.isLoading ? (
-                  <WidgetSkeleton rows={3} />
-                ) : activityQuery.isError || !activity ? (
-                  <WidgetError onRetry={() => void activityQuery.refetch()} />
-                ) : activity.events.length === 0 ? (
-                  <p className="py-6 text-center text-xs text-muted-foreground">No recent activity.</p>
-                ) : (
-                  <ul className="divide-y divide-border rounded-xl border border-border">
-                    {activity.events.map((ev, idx) => (
-                      <li key={`${ev.type}-${ev.timestamp}-${idx}`} className="flex items-center gap-3 px-4 py-3 text-xs">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border bg-background">
-                          {ev.icon === 'phone' ? <Phone className="h-3.5 w-3.5 text-emerald-verified" /> : ev.icon === 'calendar' ? <Calendar className="h-3.5 w-3.5 text-gold-bronze" /> : ev.icon === 'building' ? <Building2 className="h-3.5 w-3.5 text-emerald-verified" /> : ev.icon === 'user-plus' ? <UserPlus className="h-3.5 w-3.5 text-gold-bronze" /> : <RefreshCw className="h-3.5 w-3.5 text-foreground" />}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-semibold text-foreground">{ev.title}</p>
-                          <p className="truncate text-muted-foreground">{ev.description}</p>
-                        </div>
-                        <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
-                          {formatRelativeTime(ev.timestamp)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </CardContent>
-            </Card>
-          </section>
 
           <SeMarkCompleteModal
             visit={completeTarget}

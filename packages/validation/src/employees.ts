@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CITY_ADMIN_EMPLOYEE_ROLES } from '@real-estate/shared';
+import { indianMobileSchema } from './common.js';
 
 export const employeeRoleSchema = z.enum(CITY_ADMIN_EMPLOYEE_ROLES);
 
@@ -29,7 +30,7 @@ export const createEmployeeSchema = z.object({
   first_name: z.string().trim().min(2, 'First name must be at least 2 characters').max(100),
   last_name: z.string().trim().max(100).optional().default(''),
   email: z.string().trim().email('Valid email is required').max(255),
-  mobile: z.string().trim().regex(/^\d{10}$/, 'Mobile must be exactly 10 digits'),
+  mobile: indianMobileSchema,
   role: employeeRoleSchema,
   manager_id: z.coerce.number().int().positive().nullable().optional().default(null),
   invite_expiry_hours: z.coerce.number().int().min(24).max(168).optional().default(48),
@@ -41,7 +42,7 @@ export const updateEmployeeSchema = z.object({
   first_name: z.string().trim().min(2, 'First name must be at least 2 characters').max(100),
   last_name: z.string().trim().max(100).optional().default(''),
   email: z.string().trim().email('Valid email is required').max(255),
-  mobile: z.string().trim().regex(/^\d{10}$/, 'Mobile must be exactly 10 digits'),
+  mobile: indianMobileSchema,
   manager_id: z.coerce.number().int().positive().nullable().optional().default(null),
 });
 

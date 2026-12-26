@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { z } from 'zod';
+import { indianMobileSchema } from '@real-estate/validation';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { db, withTransaction } from '../../core/database/index.js';
 import { emailService, emailTemplates, getAppBaseUrl } from '../../core/email/index.js';
@@ -17,7 +18,7 @@ const createCityAdminSchema = z.object({
   first_name: z.string().trim().min(2).max(100),
   last_name: z.string().trim().max(100).optional().default(''),
   email: z.string().trim().email().max(255),
-  mobile: z.string().trim().regex(/^\d{10}$/, 'Mobile must be exactly 10 digits'),
+  mobile: indianMobileSchema,
   city_id: z.coerce.number().int().positive().nullable().optional().default(null),
   invite_expiry_hours: z.coerce.number().int().min(24).max(168).default(48),
 });
@@ -26,7 +27,7 @@ const createExternalUserSchema = z.object({
   first_name: z.string().trim().min(2).max(100),
   last_name: z.string().trim().max(100).optional().default(''),
   email: z.string().trim().email().max(255),
-  mobile: z.string().trim().regex(/^\d{10}$/, 'Mobile must be exactly 10 digits'),
+  mobile: indianMobileSchema,
   role: z.enum(['accountant', 'marketing']),
   invite_expiry_hours: z.coerce.number().int().min(24).max(168).default(48),
 });
@@ -35,7 +36,7 @@ const updateUserSchema = z.object({
   first_name: z.string().trim().min(2).max(100),
   last_name: z.string().trim().max(100).optional().default(''),
   email: z.string().trim().email().max(255),
-  mobile: z.string().trim().regex(/^\d{10}$/, 'Mobile must be exactly 10 digits'),
+  mobile: indianMobileSchema,
 });
 
 const statusSchema = z.object({

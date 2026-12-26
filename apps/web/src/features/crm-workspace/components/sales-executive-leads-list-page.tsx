@@ -42,8 +42,9 @@ const NAV_ITEMS: CrmNavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, href: '/crm/sales' },
   { id: 'my-leads', label: 'My Leads', icon: ListFilter, href: '/crm/sales-executive/leads' },
   { id: 'today-visits', label: 'Site Visits', icon: CalendarCheck, href: '/crm/sales-executive/site-visits' },
-  { id: 'bookings', label: 'Bookings', icon: Building2, href: '/crm/sales#se-bookings' },
-  { id: 'activity', label: 'Activity Feed', icon: Activity, href: '/crm/sales#se-activity' },
+  { id: 'new-leads', label: 'First Contact Queue', icon: Phone, href: '/crm/sales-executive/leads?status=assigned' },
+  { id: 'bookings', label: 'Bookings', icon: Building2, href: '/crm/sales-executive/bookings' },
+  { id: 'activity', label: 'Activity Feed', icon: Activity, href: '/crm/sales-executive/activity' },
   { id: 'account', label: 'My Account', icon: User, href: '/crm/sales-executive/account' },
 ];
 
@@ -76,6 +77,15 @@ export function SalesExecutiveLeadsListPage() {
   const [page, setPage] = React.useState(Number(searchParams.get('page') ?? '1') || 1);
   const [exporting, setExporting] = React.useState(false);
   const [callTarget, setCallTarget] = React.useState<SeModalLeadTarget | null>(null);
+
+  // Sync status/booking_status when navigating via sidebar links
+  const urlStatus = searchParams.get('status') ?? 'all';
+  const urlBkStatus = searchParams.get('booking_status') ?? 'all';
+  React.useEffect(() => {
+    setStatus(urlStatus);
+    setBkStatus(urlBkStatus);
+    setPage(1);
+  }, [urlStatus, urlBkStatus]);
 
   React.useEffect(() => {
     const t = window.setTimeout(() => { setSearch(searchInput.trim()); setPage(1); }, 300);
@@ -147,8 +157,8 @@ export function SalesExecutiveLeadsListPage() {
       roleLabel="Sales Executive"
       allowedRoles={ALLOWED_ROLES}
       navItems={NAV_ITEMS}
-      activeNavId="my-leads"
-      headerTitle="My Leads"
+      activeNavId={status === 'assigned' ? 'new-leads' : 'my-leads'}
+      headerTitle={status === 'assigned' ? 'First Contact Queue' : 'My Leads'}
       headerBadge={pagination ? <span className="rounded-full bg-gold-tint px-2.5 py-0.5 text-[11px] font-bold text-gold-tint-foreground">{pagination.total} assigned</span> : null}
       headerActions={
         <div className="flex items-center gap-2">

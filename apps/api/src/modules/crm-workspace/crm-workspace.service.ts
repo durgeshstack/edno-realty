@@ -590,11 +590,55 @@ export class CrmWorkspaceService {
       if (!sv) throw new NotFoundError('Site visit not found');
       this.assertLeadCityAccess(sv.city_id, actor);
 
-      await trx('site_visits').where({ id: visitId }).update({
+      const prevStatus = String(sv.status);
+      const svUpdate: Record<string, unknown> = {
         status: input.status,
         feedback: input.feedback ?? sv.feedback,
         updated_at: trx.fn.now(),
-      });
+      };
+      if (
+        prevStatus === 'requested' &&
+        input.status === 'scheduled' &&
+        !sv.assigned_sales_executive &&
+        actor.role === 'sales_executive'
+      ) {
+        svUpdate.assigned_sales_executive = actor.userId;
+      }
+
+      await trx('site_visits').where({ id: visitId }).update(svUpdate);
+
+      if (prevStatus !== input.status) {
+        await trx('site_visit_status_history').insert({
+          site_visit_id: visitId,
+          from_status: prevStatus,
+          to_status: input.status,
+          changed_by: actor.userId,
+          notes: input.feedback ?? `Status updated from ${prevStatus} to ${input.status}`,
+        });
+      }
+
+      if (input.status === 'scheduled' && prevStatus === 'requested') {
+        const leadRow = await trx('leads').where({ id: sv.lead_id }).select('status').first();
+        const protectedStatuses = new Set(['booking_completed', 'booking_verified', 'commission_received', 'partner_paid']);
+        const leadPatch: Record<string, unknown> = {
+          assignment_queue: 'sales',
+          updated_at: trx.fn.now(),
+        };
+        if (svUpdate.assigned_sales_executive) {
+          leadPatch.current_assigned_to = svUpdate.assigned_sales_executive;
+        }
+        if (!protectedStatuses.has(String(leadRow?.status ?? ''))) {
+          leadPatch.status = 'site_visit_scheduled';
+        }
+        await trx('leads').where({ id: sv.lead_id }).update(leadPatch);
+        await trx('lead_status_history').insert({
+          lead_id: sv.lead_id,
+          from_status: leadRow?.status ? String(leadRow.status) : null,
+          to_status: String(leadPatch.status ?? leadRow?.status ?? 'site_visit_scheduled'),
+          changed_by: actor.userId,
+          notes: input.feedback ?? `Site visit ${String(sv.site_visit_code)} confirmed`,
+        });
+      }
 
       if (input.status === 'completed') {
         await trx('leads')

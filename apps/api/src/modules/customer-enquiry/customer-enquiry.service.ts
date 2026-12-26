@@ -560,7 +560,26 @@ async function verifyOtpCore(params: {
         });
       }
       if (siteVisitId && siteVisitCode) {
-        const recipients = assignedTo ? Array.from(new Set([...adminIds, assignedTo])) : adminIds;
+        const cityManagers = await trx('users')
+          .where({ city_id: meta.city_id, status: 'active' })
+          .whereIn('role_slug', ['call_center_manager', 'sales_manager'])
+          .whereNull('deleted_at')
+          .pluck<{ id: number | string }[]>('id');
+        let recipients = Array.from(
+          new Set([
+            ...adminIds,
+            ...cityManagers.map((id) => Number(id)),
+            ...(assignedTo ? [assignedTo] : []),
+          ]),
+        );
+        // Fallback to Super Admin if the city has no active CRM staff yet
+        if (recipients.length === 0) {
+          const superAdmins = await trx('users')
+            .where({ role_slug: 'super_admin', status: 'active' })
+            .whereNull('deleted_at')
+            .pluck<{ id: number | string }[]>('id');
+          recipients = superAdmins.map((id) => Number(id));
+        }
         await insertCustomerNotifications(trx, {
           userIds: recipients,
           type: 'site_visit_requested',

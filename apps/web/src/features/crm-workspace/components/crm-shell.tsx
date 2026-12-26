@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
 import { fetchCrmMe, type CrmProfileData } from '../api/crm-workspace.api';
 import { getCrmInitials } from '../utils/crm-constants';
-import { CcExecutiveBellButton, CcManagerBellButton, SalesExecutiveBellButton } from './cc-manager-bell-button';
+import { CcExecutiveBellButton, CcManagerBellButton, SalesExecutiveBellButton, SalesManagerBellButton } from './cc-manager-bell-button';
 
 export interface CrmNavItem {
   id: string;
@@ -318,6 +318,7 @@ export function CrmShell({
             {profile.role === 'call_center_manager' ? <CcManagerBellButton /> : null}
             {profile.role === 'call_center_executive' ? <CcExecutiveBellButton /> : null}
             {profile.role === 'sales_executive' ? <SalesExecutiveBellButton /> : null}
+            {profile.role === 'sales_manager' ? <SalesManagerBellButton /> : null}
             <ThemeSwitcher />
           </div>
         </header>

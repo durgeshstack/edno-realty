@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { z } from 'zod';
+import { indianGstinSchema, indianMobileSchema, indianPanSchema } from '@real-estate/validation';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { db, withTransaction } from '../../core/database/index.js';
 import { emailService, emailTemplates, getAppBaseUrl } from '../../core/email/index.js';
@@ -20,11 +21,11 @@ const builderCityParamSchema = z.object({
 const createBuilderSchema = z.object({
   name: z.string().trim().min(2).max(200),
   type: z.enum(['national', 'regional', 'local']),
-  gstin: z.string().trim().min(15).max(15),
-  pan: z.string().trim().min(10).max(10),
+  gstin: indianGstinSchema,
+  pan: indianPanSchema,
   rera_number: z.string().trim().max(100).optional().default(''),
   authorized_contact: z.string().trim().min(2).max(150),
-  contact_mobile: z.string().trim().regex(/^\d{10}$/, 'Mobile must be 10 digits'),
+  contact_mobile: indianMobileSchema,
   contact_email: z.string().trim().email().max(255),
   login_email: z.string().trim().email().max(255),
   city_ids: z.array(z.coerce.number().int().positive()).optional().default([]),
@@ -34,11 +35,11 @@ const createBuilderSchema = z.object({
 const updateBuilderSchema = z.object({
   name: z.string().trim().min(2).max(200),
   type: z.enum(['national', 'regional', 'local']),
-  gstin: z.string().trim().min(15).max(15),
-  pan: z.string().trim().min(10).max(10),
+  gstin: indianGstinSchema,
+  pan: indianPanSchema,
   rera_number: z.string().trim().max(100).optional().default(''),
   authorized_contact: z.string().trim().min(2).max(150),
-  contact_mobile: z.string().trim().regex(/^\d{10}$/, 'Mobile must be 10 digits'),
+  contact_mobile: indianMobileSchema,
   contact_email: z.string().trim().email().max(255),
   login_email: z.string().trim().email().max(255),
 });
