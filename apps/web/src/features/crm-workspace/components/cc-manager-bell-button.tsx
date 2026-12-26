@@ -9,6 +9,7 @@ import {
   cceAccountApi,
   ccmAccountApi,
   seAccountApi,
+  smAccountApi,
   type CrmAccountApi,
 } from '../api/cc-manager-account.api';
 import { formatRelativeTime } from '../utils/cc-manager-dashboard.utils';
@@ -144,6 +145,16 @@ export function CcExecutiveBellButton() {
   return <CcManagerBellButton config={CCE_BELL_CONFIG} />;
 }
 
+const SM_BELL_CONFIG: CrmBellButtonConfig = {
+  api: smAccountApi,
+  queryKeyPrefix: 'sm-account',
+  notificationsHref: '/crm/sales-manager/account?tab=notifications',
+};
+
 export function SalesExecutiveBellButton() {
   return <CcManagerBellButton config={SE_BELL_CONFIG} />;
+}
+
+export function SalesManagerBellButton() {
+  return <CcManagerBellButton config={SM_BELL_CONFIG} />;
 }

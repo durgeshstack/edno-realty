@@ -14,7 +14,6 @@ import {
   computeFollowupDue,
   computeSlaStatus,
   formatCallDuration,
-  maskMobileNumber,
 } from '../cc-manager-leads/cc-manager-leads.repository.js';
 import type { SeScope } from '../sales-executive-dashboard/sales-executive-dashboard.service.js';
 import {
@@ -89,7 +88,8 @@ export function deriveSalesCallStatus(
   oldStatus: string,
 ): string {
   if (outcome === 'connected') {
-    if (subOutcome === 'interested' || subOutcome === 'ready_for_booking') return 'interested';
+    if (subOutcome === 'ready_for_booking') return 'ready_for_booking';
+    if (subOutcome === 'interested') return 'interested';
     if (subOutcome === 'not_interested') return 'not_interested';
     if (subOutcome === 'follow_up_needed') return 'follow_up';
     return oldStatus;
@@ -292,7 +292,7 @@ export class SalesExecutiveLeadsService {
         lead_code: String(r.lead_code),
         customer: {
           name: fullName(r.cust_first, r.cust_last),
-          mobile: maskMobileNumber(r.cust_mobile),
+          mobile: String(r.cust_mobile ?? '').trim(),
         },
         project: r.project_id ? { id: num(r.project_id), name: String(r.project_name) } : null,
         source,

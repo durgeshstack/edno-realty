@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Activity,
   AlertTriangle,
   ArrowRight,
   BarChart3,
@@ -60,14 +59,13 @@ import { CrmShell, type CrmNavItem } from './crm-shell';
 const ALLOWED_ROLES = ['call_center_manager'] as const;
 
 const NAV_ITEMS: CrmNavItem[] = [
-  { id: 'overview', label: 'Dashboard', icon: LayoutDashboard, href: '#ccm-kpis' },
+  { id: 'overview', label: 'Dashboard', icon: LayoutDashboard, href: '/crm/call-center-manager' },
   { id: 'leads', label: 'Leads Queue', icon: ListChecks, href: '/crm/cc-manager/leads' },
   { id: 'team', label: 'Team Management', icon: Users, href: '/crm/cc-manager/team' },
   { id: 'reports', label: 'Reports Center', icon: BarChart3, href: '/crm/cc-manager/reports' },
+  { id: 'sla', label: 'SLA Breached', icon: BellRing, href: '/crm/cc-manager/leads?sla=breached' },
+  { id: 'followups', label: 'Overdue Follow-ups', icon: CalendarClock, href: '/crm/cc-manager/leads?followup_due=overdue' },
   { id: 'account', label: 'My Account', icon: User, href: '/crm/cc-manager/account' },
-  { id: 'sla', label: 'Capacity & SLA', icon: BellRing, href: '#ccm-sla' },
-  { id: 'followups', label: 'Follow-ups', icon: CalendarClock, href: '#ccm-followups' },
-  { id: 'activity', label: 'Activity Feed', icon: Activity, href: '#ccm-activity' },
 ];
 
 function WidgetSkeleton({ rows = 3 }: { rows?: number }) {

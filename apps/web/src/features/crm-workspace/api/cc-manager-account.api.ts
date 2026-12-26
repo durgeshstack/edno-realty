@@ -203,6 +203,7 @@ export type CrmAccountApi = ReturnType<typeof createCrmAccountApi>;
 export const ccmAccountApi = createCrmAccountApi('/crm/cc-manager/account');
 export const cceAccountApi = createCrmAccountApi('/crm/cc-executive/account');
 export const seAccountApi = createCrmAccountApi('/crm/sales-executive/account');
+export const smAccountApi = createCrmAccountApi('/crm/sales-manager/account');
 
 // Backwards-compatible CCM exports
 export const fetchCcmProfile = ccmAccountApi.fetchProfile;

@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LogOut, Menu, X, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LoadingState } from '@/components/common/states';
@@ -13,7 +13,8 @@ import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
 import { fetchCrmMe, type CrmProfileData } from '../api/crm-workspace.api';
 import { getCrmInitials } from '../utils/crm-constants';
-import { CcExecutiveBellButton, CcManagerBellButton, SalesExecutiveBellButton } from './cc-manager-bell-button';
+import { CcExecutiveBellButton, CcManagerBellButton, SalesExecutiveBellButton, SalesManagerBellButton } from './cc-manager-bell-button';
+import { useCrmLayoutContext } from './crm-persistent-layout';
 
 export interface CrmNavItem {
   id: string;
@@ -48,26 +49,46 @@ export function CrmShell({
   children,
 }: CrmShellProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const clearSession = useAuthStore((s) => s.clearSession);
+  const authUserKey = useAuthStore((s) => `${s.user?.id ?? 'anon'}:${s.user?.role ?? 'none'}`);
+  const layoutCtx = useCrmLayoutContext();
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
 
+  React.useEffect(() => {
+    if (!layoutCtx) return;
+    layoutCtx.setSlotState({
+      workspaceTag,
+      roleLabel,
+      navItems,
+      activeNavId,
+      onSelectNav,
+      headerTitle,
+      headerBadge,
+      headerActions,
+    });
+  });
+
   const meQuery = useQuery({
-    queryKey: ['crm-workspace', 'me'],
+    queryKey: ['crm-workspace', 'me', authUserKey],
     queryFn: fetchCrmMe,
     retry: false,
-    staleTime: 60 * 1000,
-    refetchOnMount: 'always',
+    staleTime: 5 * 60 * 1000,
+    refetchOnMount: false,
+    enabled: !layoutCtx,
   });
 
   React.useEffect(() => {
+    if (layoutCtx) return;
     if (meQuery.isError && !meQuery.isFetching) {
       const err = meQuery.error;
       if (err instanceof ApiClientError && err.status === 401) {
         clearSession();
+        queryClient.clear();
         router.replace('/login');
       }
     }
-  }, [clearSession, meQuery.error, meQuery.isError, meQuery.isFetching, router]);
+  }, [clearSession, layoutCtx, meQuery.error, meQuery.isError, meQuery.isFetching, queryClient, router]);
 
   const handleLogout = async () => {
     try {
@@ -76,8 +97,33 @@ export function CrmShell({
       // Clear local auth regardless
     }
     clearSession();
+    queryClient.clear();
     router.replace('/login');
   };
+
+  if (layoutCtx) {
+    const profile = layoutCtx.profile;
+    if (!allowedRoles.includes(profile.role)) {
+      return (
+        <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-4 text-center">
+          <h1 className="text-xl font-bold text-foreground">Access Restricted</h1>
+          <p className="max-w-md text-sm text-muted-foreground">
+            Signed in as <span className="font-semibold text-foreground">{profile.role}</span>, which
+            is not permitted to open this workspace.
+          </p>
+          <div className="flex gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href="/login">Switch Account</Link>
+            </Button>
+            <Button type="button" size="sm" onClick={() => void handleLogout()}>
+              Sign Out
+            </Button>
+          </div>
+        </div>
+      );
+    }
+    return <>{children(profile)}</>;
+  }
 
   if (meQuery.isLoading || (meQuery.isFetching && !meQuery.data)) {
     return (
@@ -318,6 +364,7 @@ export function CrmShell({
             {profile.role === 'call_center_manager' ? <CcManagerBellButton /> : null}
             {profile.role === 'call_center_executive' ? <CcExecutiveBellButton /> : null}
             {profile.role === 'sales_executive' ? <SalesExecutiveBellButton /> : null}
+            {profile.role === 'sales_manager' ? <SalesManagerBellButton /> : null}
             <ThemeSwitcher />
           </div>
         </header>

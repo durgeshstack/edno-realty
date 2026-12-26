@@ -15,10 +15,16 @@ import {
 } from 'lucide-react';
 import type { DropdownOption } from '@real-estate/shared';
 import {
+  sanitizeProjectAttributes,
+  validateReraNumber,
+  type FieldConfigMap,
+} from '@real-estate/validation';
+import {
   getCityDefaultCoordinates,
   MapLocationPicker,
   type MapLocationValue,
 } from '@/components/common/map-location-picker';
+import { ProjectCategoryPicker } from '@/components/common/project-category-picker';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { showFeedbackFromNotice } from '@/components/common/feedback-modal';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
@@ -42,7 +48,6 @@ import {
   type BuilderProjectListItem,
   type BuilderProjectStatsResponse,
   type BuilderProjectStatus,
-  type BuilderProjectType,
 } from '../api/builder-projects-api';
 
 const STATUS_BADGE: Record<BuilderProjectStatus, string> = {
@@ -66,6 +71,7 @@ const TYPE_OPTIONS: DropdownOption<string>[] = [
   { value: 'all', label: 'All Types' },
   { value: 'residential', label: 'Residential' },
   { value: 'commercial', label: 'Commercial' },
+  { value: 'industrial', label: 'Industrial' },
 ];
 
 export function BuilderProjectsPage(): React.JSX.Element {
@@ -93,12 +99,13 @@ export function BuilderProjectsPage(): React.JSX.Element {
   const [formError, setFormError] = React.useState<string | null>(null);
   const [name, setName] = React.useState('');
   const [formCityId, setFormCityId] = React.useState('');
-  const [formType, setFormType] = React.useState<BuilderProjectType>('residential');
+  const [subCategoryIds, setSubCategoryIds] = React.useState<number[]>([]);
+  const [subCategoryCodes, setSubCategoryCodes] = React.useState<string[]>([]);
+  const [fieldConfigMap, setFieldConfigMap] = React.useState<FieldConfigMap>({});
+  const [attributes, setAttributes] = React.useState<Record<string, unknown>>({});
   const [description, setDescription] = React.useState('');
   const [reraNumber, setReraNumber] = React.useState('');
-  const [totalFloors, setTotalFloors] = React.useState('');
-  const [amenities, setAmenities] = React.useState('');
-  const [parking, setParking] = React.useState('');
+  const [reraError, setReraError] = React.useState<string | null>(null);
   const [mapLoc, setMapLoc] = React.useState<MapLocationValue>({
     location: '',
     latitude: 26.9124,
@@ -189,6 +196,18 @@ export function BuilderProjectsPage(): React.JSX.Element {
       setFormError('Please select a mapped city.');
       return;
     }
+    if (subCategoryIds.length === 0) {
+      setFormError('Please select at least one project sub-category.');
+      return;
+    }
+    if (reraNumber.trim()) {
+      const reraCheck = validateReraNumber(reraNumber);
+      if (!reraCheck.valid) {
+        setReraError(reraCheck.error ?? 'Invalid RERA format');
+        setFormError(reraCheck.error ?? 'Invalid RERA format');
+        return;
+      }
+    }
     if (mapLoc.location.trim().length < 5) {
       setFormError('Please enter or select a project location (min 5 characters).');
       return;
@@ -198,21 +217,37 @@ export function BuilderProjectsPage(): React.JSX.Element {
       return;
     }
 
+    const cleanedAttrs = sanitizeProjectAttributes(attributes, subCategoryCodes, fieldConfigMap);
+    const floorsVal =
+      typeof cleanedAttrs.total_floors === 'number'
+        ? cleanedAttrs.total_floors
+        : null;
+    const parkingVal =
+      cleanedAttrs.parking !== undefined && cleanedAttrs.parking !== null
+        ? String(cleanedAttrs.parking)
+        : null;
+    const amenitiesVal = Array.isArray(cleanedAttrs.amenities)
+      ? cleanedAttrs.amenities.join(', ')
+      : typeof cleanedAttrs.amenities === 'string'
+        ? cleanedAttrs.amenities
+        : null;
+
     setCreating(true);
     try {
       const created = await builderProjectsApi.create({
         name: name.trim(),
         city_id: Number(formCityId),
-        project_type: formType,
+        sub_category_ids: subCategoryIds,
+        attributes: cleanedAttrs,
         location: mapLoc.location.trim(),
         latitude: mapLoc.latitude,
         longitude: mapLoc.longitude,
         place_id: mapLoc.place_id ?? null,
         description: description.trim(),
         rera_number: reraNumber.trim() || null,
-        total_floors: totalFloors ? Number(totalFloors) : null,
-        amenities: amenities.trim() || null,
-        parking: parking.trim() || null,
+        total_floors: floorsVal,
+        amenities: amenitiesVal,
+        parking: parkingVal,
       });
       setCreateOpen(false);
       router.push(`/builder/projects/${created.id}`);
@@ -505,21 +540,19 @@ export function BuilderProjectsPage(): React.JSX.Element {
                   placeholder="Select mapped city"
                 />
               </div>
-
-              <div className="space-y-1.5">
-                <Label>Project Type *</Label>
-                <StaticDropdown<string>
-                  options={[
-                    { value: 'residential', label: 'Residential' },
-                    { value: 'commercial', label: 'Commercial' },
-                  ]}
-                  value={formType}
-                  onChange={(val) =>
-                    setFormType((val === 'commercial' ? 'commercial' : 'residential') as BuilderProjectType)
-                  }
-                />
-              </div>
             </div>
+
+            <ProjectCategoryPicker
+              selectedSubCategoryIds={subCategoryIds}
+              onSubCategoryChange={(ids, codes, cfg) => {
+                setSubCategoryIds(ids);
+                setSubCategoryCodes(codes);
+                setFieldConfigMap(cfg);
+                setFormError(null);
+              }}
+              attributes={attributes}
+              onAttributesChange={setAttributes}
+            />
 
             <MapLocationPicker
               value={mapLoc}
@@ -539,47 +572,28 @@ export function BuilderProjectsPage(): React.JSX.Element {
               />
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="create-rera">RERA Number</Label>
-                <Input
-                  id="create-rera"
-                  value={reraNumber}
-                  onChange={(e) => setReraNumber(e.target.value)}
-                  placeholder="RJ/RERA/2026/001"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="create-floors">Total Floors</Label>
-                <Input
-                  id="create-floors"
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={totalFloors}
-                  onChange={(e) => setTotalFloors(e.target.value)}
-                  placeholder="12"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="create-parking">Parking</Label>
-                <Input
-                  id="create-parking"
-                  value={parking}
-                  onChange={(e) => setParking(e.target.value)}
-                  placeholder="Covered Basement"
-                />
-              </div>
-            </div>
-
             <div className="space-y-1.5">
-              <Label htmlFor="create-amenities">Amenities</Label>
+              <Label htmlFor="create-rera">RERA Number</Label>
               <Input
-                id="create-amenities"
-                value={amenities}
-                onChange={(e) => setAmenities(e.target.value)}
-                placeholder="Clubhouse, Gym, Swimming Pool, 24x7 Security"
+                id="create-rera"
+                value={reraNumber}
+                onChange={(e) => {
+                  setReraNumber(e.target.value.toUpperCase());
+                  setReraError(null);
+                }}
+                onBlur={() => {
+                  if (reraNumber.trim()) {
+                    const check = validateReraNumber(reraNumber);
+                    setReraError(check.valid ? null : (check.error ?? 'Invalid RERA format'));
+                  } else {
+                    setReraError(null);
+                  }
+                }}
+                aria-invalid={Boolean(reraError)}
+                placeholder="RAJ/P/2023/12345"
+                className="font-mono uppercase"
               />
+              {reraError ? <p className="text-[11px] font-medium text-destructive">{reraError}</p> : null}
             </div>
 
             <DialogFooter>

@@ -1,3 +1,11 @@
+import {
+  computeEffectiveFieldConfig,
+  sanitizeProjectAttributes,
+  validateProjectCoordinates,
+  validateReraNumber,
+  type FieldConfigMap,
+  type SubCategoryFieldConfig,
+} from '@real-estate/validation';
 import { db, withTransaction } from '../../core/database/index.js';
 import {
   BadRequestError,
@@ -309,6 +317,100 @@ export async function createBuilderProject(
 ) {
   const city = await assertMappedCity(scope.id, input.city_id);
 
+  // Load city geo bounds + state code for v1.1 validation
+  const cityGeo = (await db('cities as c')
+    .leftJoin('states as s', 's.id', 'c.state_id')
+    .where('c.id', city.id)
+    .select('c.name', 'c.center_lat', 'c.center_lng', 'c.radius_km', 's.code as state_code')
+    .first()) as Record<string, unknown> | undefined;
+
+  // Validate coordinates (India bounds + city radius)
+  const coordCheck = validateProjectCoordinates(input.latitude, input.longitude, {
+    name: String(cityGeo?.name ?? city.name),
+    centerLat: cityGeo?.center_lat !== null && cityGeo?.center_lat !== undefined ? Number(cityGeo.center_lat) : null,
+    centerLng: cityGeo?.center_lng !== null && cityGeo?.center_lng !== undefined ? Number(cityGeo.center_lng) : null,
+    radiusKm: cityGeo?.radius_km !== null && cityGeo?.radius_km !== undefined ? Number(cityGeo.radius_km) : 100,
+  });
+  if (!coordCheck.valid) {
+    throw new BadRequestError(coordCheck.error ?? 'Invalid project coordinates');
+  }
+
+  // Validate RERA number if provided
+  let normalizedRera: string | null = input.rera_number ?? null;
+  if (input.rera_number && input.rera_number.trim().length > 0) {
+    const reraCheck = validateReraNumber(
+      input.rera_number,
+      cityGeo?.state_code ? String(cityGeo.state_code) : null,
+    );
+    if (!reraCheck.valid) {
+      throw new BadRequestError(reraCheck.error ?? 'Invalid RERA format');
+    }
+    normalizedRera = reraCheck.normalized;
+  }
+
+  // Resolve sub-categories & dynamic field_config when sub_category_ids are supplied
+  const uniqueSubIds = Array.from(new Set(input.sub_category_ids ?? []));
+  let resolvedCategories: Array<{ id: number; code: string; name: string }> = [];
+  let resolvedSubCategories: Array<{ id: number; code: string; name: string }> = [];
+  let sanitizedAttributes: Record<string, unknown> = input.attributes ?? {};
+
+  if (uniqueSubIds.length > 0) {
+    const subRows = (await db('project_sub_categories as sc')
+      .join('project_categories as c', 'c.id', 'sc.category_id')
+      .whereIn('sc.id', uniqueSubIds)
+      .where('sc.is_active', true)
+      .where('c.is_active', true)
+      .select(
+        'sc.id',
+        'sc.code',
+        'sc.name',
+        'sc.field_config',
+        'c.id as cat_id',
+        'c.code as cat_code',
+        'c.name as cat_name',
+      )) as Array<Record<string, unknown>>;
+
+    if (subRows.length !== uniqueSubIds.length) {
+      throw new BadRequestError('One or more selected sub-categories are invalid or inactive');
+    }
+
+    const catMap = new Map<number, { id: number; code: string; name: string }>();
+    const configMap: FieldConfigMap = {};
+    const subCodes: string[] = [];
+
+    resolvedSubCategories = subRows.map((s) => {
+      const catId = Number(s.cat_id);
+      if (!catMap.has(catId)) {
+        catMap.set(catId, { id: catId, code: String(s.cat_code), name: String(s.cat_name) });
+      }
+      const code = String(s.code);
+      subCodes.push(code);
+      configMap[code] = (s.field_config as SubCategoryFieldConfig) ?? { visible: [], required: [] };
+      return { id: Number(s.id), code, name: String(s.name) };
+    });
+    resolvedCategories = Array.from(catMap.values());
+
+    // Build effective dynamic config & strip hidden/empty keys
+    const effective = computeEffectiveFieldConfig(subCodes, configMap);
+    const mergedAttrs: Record<string, unknown> = {
+      ...(input.total_floors !== undefined && input.total_floors !== null ? { total_floors: input.total_floors } : {}),
+      ...(input.parking !== undefined && input.parking !== null && input.parking !== '' ? { parking: input.parking } : {}),
+      ...(input.amenities !== undefined && input.amenities !== null && input.amenities !== '' ? { amenities: input.amenities } : {}),
+      ...(input.attributes ?? {}),
+    };
+    sanitizedAttributes = sanitizeProjectAttributes(mergedAttrs, subCodes, configMap);
+
+    const missing = effective.required.filter((key) => sanitizedAttributes[key] === undefined);
+    if (missing.length > 0) {
+      throw new BadRequestError(`Missing required project attribute(s): ${missing.join(', ')}`);
+    }
+  }
+
+  const derivedProjectType =
+    resolvedCategories.length > 0
+      ? resolvedCategories[0]!.code.toLowerCase()
+      : input.project_type;
+
   const created = await withTransaction(async (trx) => {
     const tempCode = `PRJ-TMP-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const [inserted] = await trx('projects')
@@ -318,18 +420,32 @@ export async function createBuilderProject(
         city_id: city.id,
         name: input.name,
         description: input.description,
-        project_type: input.project_type,
+        project_type: derivedProjectType,
         location: input.location,
         latitude: input.latitude,
         longitude: input.longitude,
         place_id: input.place_id ?? null,
-        rera_number: input.rera_number ?? null,
+        rera_number: normalizedRera,
         total_floors: input.total_floors ?? null,
         amenities: input.amenities ?? null,
         parking: input.parking ?? null,
+        attributes: JSON.stringify(sanitizedAttributes),
         status: 'draft',
       })
       .returning('*');
+
+    if (resolvedCategories.length > 0) {
+      await trx('project_category_map')
+        .insert(resolvedCategories.map((c) => ({ project_id: inserted.id, category_id: c.id })))
+        .onConflict(['project_id', 'category_id'])
+        .ignore();
+    }
+    if (resolvedSubCategories.length > 0) {
+      await trx('project_sub_category_map')
+        .insert(resolvedSubCategories.map((sc) => ({ project_id: inserted.id, sub_category_id: sc.id })))
+        .onConflict(['project_id', 'sub_category_id'])
+        .ignore();
+    }
 
     const projectCode = `PRJ${String(inserted.id).padStart(4, '0')}`;
     const [updated] = await trx('projects')
@@ -385,6 +501,9 @@ export async function createBuilderProject(
     parking: created.parking ? String(created.parking) : null,
     media_count: 0,
     units_count: 0,
+    categories: resolvedCategories,
+    sub_categories: resolvedSubCategories,
+    attributes: sanitizedAttributes,
     created_at: toIso(created.created_at),
     message: 'Project created as draft. Add media and units, then submit for approval.',
   };
@@ -393,7 +512,7 @@ export async function createBuilderProject(
 export async function getBuilderProjectDetail(scope: BuilderScope, projectId: number) {
   const row = await getOwnedProject(scope.id, projectId);
 
-  const [mediaRows, unitRows, historyRows] = await Promise.all([
+  const [mediaRows, unitRows, historyRows, catRows, subCatRows] = await Promise.all([
     db('project_media')
       .where({ project_id: projectId })
       .orderBy([
@@ -408,7 +527,43 @@ export async function getBuilderProjectDetail(scope: BuilderScope, projectId: nu
     db('project_review_history')
       .where({ project_id: projectId })
       .orderBy('created_at', 'desc'),
+    db('project_category_map as pcm')
+      .join('project_categories as c', 'c.id', 'pcm.category_id')
+      .where('pcm.project_id', projectId)
+      .orderBy('c.sort_order', 'asc')
+      .select('c.id', 'c.code', 'c.name'),
+    db('project_sub_category_map as pscm')
+      .join('project_sub_categories as sc', 'sc.id', 'pscm.sub_category_id')
+      .where('pscm.project_id', projectId)
+      .orderBy('sc.sort_order', 'asc')
+      .select('sc.id', 'sc.code', 'sc.name'),
   ]);
+
+  const subIds = (subCatRows as Array<Record<string, unknown>>).map((sc) => Number(sc.id));
+  const catIds = (catRows as Array<Record<string, unknown>>).map((c) => Number(c.id));
+  let unitTypeRows: Array<Record<string, unknown>> = [];
+  if (subIds.length > 0) {
+    unitTypeRows = (await db('project_unit_types')
+      .whereIn('sub_category_id', subIds)
+      .where({ is_active: true })
+      .orderBy('sort_order', 'asc')
+      .orderBy('id', 'asc')
+      .select('name')) as Array<Record<string, unknown>>;
+  } else if (catIds.length > 0) {
+    unitTypeRows = (await db('project_unit_types as put')
+      .join('project_sub_categories as sc', 'sc.id', 'put.sub_category_id')
+      .whereIn('sc.category_id', catIds)
+      .where('put.is_active', true)
+      .orderBy('put.sort_order', 'asc')
+      .select('put.name')) as Array<Record<string, unknown>>;
+  } else {
+    unitTypeRows = (await db('project_unit_types')
+      .where({ is_active: true })
+      .orderBy('sort_order', 'asc')
+      .orderBy('id', 'asc')
+      .select('name')) as Array<Record<string, unknown>>;
+  }
+  const unitTypes = Array.from(new Set(unitTypeRows.map((ut) => String(ut.name))));
 
   const media = await Promise.all(
     (mediaRows as Array<Record<string, unknown>>).map(async (m) => ({
@@ -430,6 +585,17 @@ export async function getBuilderProjectDetail(scope: BuilderScope, projectId: nu
     name: String(row.name),
     status: String(row.status),
     project_type: String(row.project_type),
+    categories: (catRows as Array<Record<string, unknown>>).map((c) => ({
+      id: Number(c.id),
+      code: String(c.code),
+      name: String(c.name),
+    })),
+    sub_categories: (subCatRows as Array<Record<string, unknown>>).map((sc) => ({
+      id: Number(sc.id),
+      code: String(sc.code),
+      name: String(sc.name),
+    })),
+    unit_types: unitTypes,
     city: { id: Number(row.city_id), name: String(row.city_name ?? '—') },
     location: String(row.location ?? ''),
     latitude: row.latitude !== null && row.latitude !== undefined ? Number(row.latitude) : null,

@@ -10,6 +10,7 @@ import { env } from './config/env.js';
 import { checkDatabaseHealth } from './core/database/index.js';
 import { loggerOptions } from './core/logger/index.js';
 import { checkRedisHealth } from './core/redis/index.js';
+import { verifyAccessToken } from './core/security/index.js';
 import { financeRoutes } from './modules/accounting/finance.routes.js';
 import { cityAdminsRoutes, externalUsersRoutes } from './modules/admin-users/admin-users.routes.js';
 import { auditRoutes } from './modules/audit/audit.routes.js';
@@ -77,7 +78,9 @@ import { impersonationRoutes } from './modules/impersonation/impersonation.route
 import { inventoryRoutes } from './modules/inventory/inventory.routes.js';
 import { invitesRoutes } from './modules/invites/invites.routes.js';
 import { leadsRoutes } from './modules/leads/leads.routes.js';
+import { superAdminLeadsRoutes } from './modules/leads/super-admin-leads.routes.js';
 import { partnersRoutes } from './modules/partners/partners.routes.js';
+import { projectCategoriesRoutes } from './modules/project-categories/project-categories.routes.js';
 import { projectsRoutes } from './modules/projects/projects.routes.js';
 import { publicRoutes } from './modules/public/public.routes.js';
 import { reportsRoutes } from './modules/reports/reports.routes.js';
@@ -117,10 +120,28 @@ export async function buildApp(): Promise<FastifyInstance> {
     secret: env.COOKIE_SECRET,
   });
 
-  // Rate limiting
+  // Rate limiting — scope authenticated requests by verified user so multiple portals/users
+  // behind the same browser or office NAT do not share a single IP bucket.
   await app.register(rateLimit, {
     max: env.RATE_LIMIT_MAX,
     timeWindow: env.RATE_LIMIT_WINDOW_MS,
+    keyGenerator: async (request) => {
+      const authHeader = request.headers.authorization;
+      const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+      const cookieToken = request.cookies?.access_token ?? null;
+      const token = bearerToken ?? cookieToken;
+      if (token) {
+        try {
+          const payload = await verifyAccessToken(token);
+          if (payload?.sub) {
+            return `user:${payload.role}:${payload.sub}`;
+          }
+        } catch {
+          // Fall back to IP key on invalid/expired/spoofed tokens
+        }
+      }
+      return `ip:${request.ip}`;
+    },
   });
 
   // Multipart uploads
@@ -173,6 +194,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(externalUsersRoutes, { prefix: `${env.API_PREFIX}/external-users` });
   await app.register(employeesRoutes, { prefix: `${env.API_PREFIX}/employees` });
   await app.register(leadsRoutes, { prefix: `${env.API_PREFIX}/leads` });
+  await app.register(superAdminLeadsRoutes, { prefix: `${env.API_PREFIX}/super-admin/leads` });
   await app.register(siteVisitsRoutes, { prefix: `${env.API_PREFIX}/site-visits` });
   await app.register(customersRoutes, { prefix: `${env.API_PREFIX}/customers` });
   await app.register(customerDiscoveryRoutes, { prefix: `${env.API_PREFIX}/customer/discovery` });
@@ -267,6 +289,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(buildersRoutes, { prefix: `${env.API_PREFIX}/builders` });
   await app.register(partnersRoutes, { prefix: `${env.API_PREFIX}/partners` });
   await app.register(projectsRoutes, { prefix: `${env.API_PREFIX}/projects` });
+  await app.register(projectCategoriesRoutes, { prefix: `${env.API_PREFIX}/project-categories` });
   await app.register(inventoryRoutes, { prefix: `${env.API_PREFIX}/inventory` });
   await app.register(bookingsRoutes, { prefix: `${env.API_PREFIX}/bookings` });
   await app.register(commissionRulesRoutes, { prefix: `${env.API_PREFIX}/commission-rules` });

@@ -26,6 +26,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { FormFieldWrapper } from '@/components/forms/form-field';
+import { BuilderOnboardingDrawer } from '@/features/discovery/components/builder-onboarding-drawer';
 import { getRoleDashboardPath } from '@/config/navigation';
 import { apiClient } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
@@ -96,6 +97,7 @@ export default function LoginPage() {
   const [otpVerifying, setOtpVerifying] = React.useState(false);
   const [isRedirecting, setIsRedirecting] = React.useState(false);
   const [parallaxOffset, setParallaxOffset] = React.useState({ x: 0, y: 0 });
+  const [builderOnboardingOpen, setBuilderOnboardingOpen] = React.useState(false);
 
   React.useEffect(() => {
     if (customerCooldown <= 0) return;
@@ -693,15 +695,31 @@ export default function LoginPage() {
           <span className="text-border" aria-hidden="true">
             •
           </span>
-          <Link
-            href="/#stakeholders"
+          <button
+            type="button"
+            onClick={() => setBuilderOnboardingOpen(true)}
             className="inline-flex items-center gap-1.5 text-xs font-bold text-[#785926] transition-colors duration-150 hover:text-foreground dark:text-[#B8925A]"
           >
             <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Builder Onboarding</span>
+          </button>
+          <span className="text-border" aria-hidden="true">
+            •
+          </span>
+          <Link
+            href="/partner-status"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#785926] transition-colors duration-150 hover:text-foreground dark:text-[#B8925A]"
+          >
+            <Handshake className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Check Partner Status</span>
           </Link>
         </nav>
       </section>
+
+      <BuilderOnboardingDrawer
+        open={builderOnboardingOpen}
+        onOpenChange={setBuilderOnboardingOpen}
+      />
     </Card>
   );
 }

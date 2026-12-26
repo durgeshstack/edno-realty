@@ -54,8 +54,8 @@ const NAV_ITEMS: CrmNavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, href: '/crm/sales' },
   { id: 'my-leads', label: 'My Leads', icon: ListFilter, href: '/crm/sales-executive/leads' },
   { id: 'site-visits', label: 'Site Visits', icon: CalendarCheck, href: '/crm/sales-executive/site-visits' },
-  { id: 'bookings', label: 'Bookings', icon: Building2, href: '/crm/sales#se-bookings' },
-  { id: 'activity', label: 'Activity Feed', icon: Activity, href: '/crm/sales#se-activity' },
+  { id: 'bookings', label: 'Bookings', icon: Building2, href: '/crm/sales-executive/bookings' },
+  { id: 'activity', label: 'Activity Feed', icon: Activity, href: '/crm/sales-executive/activity' },
   { id: 'account', label: 'My Account', icon: User, href: '/crm/sales-executive/account' },
 ];
 

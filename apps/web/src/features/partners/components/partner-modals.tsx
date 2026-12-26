@@ -594,11 +594,11 @@ export function RejectPartnerModal({
         <DialogHeader>
           <DialogTitle>Reject Registration</DialogTitle>
           <DialogDescription>
-            Reject {partnerName}&apos;s partner application. An optional reason will be emailed to the applicant.
+            Reject {partnerName}&apos;s partner application. The reason will be emailed to the applicant so they can fix and resubmit.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-2">
-          <Label htmlFor="reject-reason">Rejection Reason (Optional)</Label>
+          <Label htmlFor="reject-reason">Rejection Reason *</Label>
           <textarea
             id="reject-reason"
             rows={3}
@@ -615,6 +615,7 @@ export function RejectPartnerModal({
           <Button
             type="button"
             variant="destructive"
+            disabled={reason.trim().length < 3}
             onClick={() => {
               onConfirm(reason);
               onOpenChange(false);

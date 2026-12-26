@@ -36,6 +36,17 @@ export const ccExecutiveLeadsController = {
     const query = parseOrThrow(cceLeadsListQuerySchema, request.query ?? {});
     return sendSuccess(reply, await ccExecutiveLeadsService.listLeads(scope, query), 'My leads retrieved');
   },
+  async pool(request: FastifyRequest, reply: FastifyReply) {
+    const scope = await getScope(request);
+    const query = parseOrThrow(cceLeadsListQuerySchema, request.query ?? {});
+    return sendSuccess(reply, await ccExecutiveLeadsService.listPoolLeads(scope, query), 'Lead pool retrieved');
+  },
+  async claim(request: FastifyRequest, reply: FastifyReply) {
+    const scope = await getScope(request);
+    const { id } = parseOrThrow(cceLeadsIdParamSchema, request.params);
+    const res = await ccExecutiveLeadsService.claimLead(id, scope, getMeta(request));
+    return sendSuccess(reply, res, res.message);
+  },
   async filters(request: FastifyRequest, reply: FastifyReply) {
     const scope = await getScope(request);
     return sendSuccess(reply, await ccExecutiveLeadsService.getFilters(scope), 'Lead filters retrieved');

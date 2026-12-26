@@ -92,6 +92,157 @@ export class CcExecutiveLeadsService {
     return lead;
   }
 
+  async listPoolLeads(scope: CceScope, query: CceLeadsListQuery) {
+    const applyPoolFilters = (qb: Knex.QueryBuilder) => {
+      qb.where('l.city_id', scope.cityId)
+        .where('l.assignment_queue', 'call_center')
+        .whereNull('l.current_assigned_to')
+        .where('l.duplicate_status', '!=', 'pending_review')
+        .whereNull('l.deleted_at');
+
+      if (query.search && query.search.trim()) {
+        const term = `%${query.search.trim()}%`;
+        qb.where((sub) => {
+          sub
+            .whereILike('l.lead_code', term)
+            .orWhereILike('cu.first_name', term)
+            .orWhereILike('cu.last_name', term)
+            .orWhereILike('p.name', term);
+        });
+      }
+      if (query.source && query.source !== 'all') qb.where('l.source', query.source);
+      if (query.project_id) qb.where('l.project_id', query.project_id);
+    };
+
+    const countQb = this.database('leads as l')
+      .join('customers as cu', 'cu.id', 'l.customer_id')
+      .leftJoin('projects as p', 'p.id', 'l.project_id');
+    applyPoolFilters(countQb);
+    const countRow = await countQb.count<{ count: string }[]>('l.id as count').first();
+    const total = num(countRow?.count);
+
+    const listQb = this.database('leads as l')
+      .join('customers as cu', 'cu.id', 'l.customer_id')
+      .leftJoin('projects as p', 'p.id', 'l.project_id');
+    applyPoolFilters(listQb);
+    const rows = await listQb
+      .select(
+        'l.id',
+        'l.lead_code',
+        'l.status',
+        'l.source',
+        'l.created_at',
+        'cu.first_name as cust_first',
+        'cu.last_name as cust_last',
+        'cu.mobile as cust_mobile',
+        'p.id as project_id',
+        'p.name as project_name',
+      )
+      .orderBy('l.created_at', 'desc')
+      .orderBy('l.id', 'desc')
+      .limit(query.limit)
+      .offset((query.page - 1) * query.limit);
+
+    return {
+      data: rows.map((r) => {
+        const source = String(r.source ?? 'customer_portal');
+        const status = String(r.status);
+        return {
+          id: num(r.id),
+          lead_code: String(r.lead_code),
+          customer: {
+            name: fullName(r.cust_first, r.cust_last),
+            mobile: maskMobileNumber(r.cust_mobile),
+          },
+          project: r.project_id ? { id: num(r.project_id), name: String(r.project_name) } : null,
+          source,
+          source_display: CCE_SOURCE_DISPLAY[source] ?? source.replace(/_/g, ' '),
+          status,
+          status_display: CCE_STATUS_DISPLAY[status] ?? status,
+          created_at: toIso(r.created_at) ?? new Date().toISOString(),
+        };
+      }),
+      pagination: {
+        current_page: query.page,
+        per_page: query.limit,
+        total,
+        total_pages: Math.max(1, Math.ceil(total / query.limit)),
+      },
+    };
+  }
+
+  async claimLead(leadId: number, scope: CceScope, meta: AuditMeta) {
+    const res = await withTransaction(async (trx) => {
+      const lead = await trx('leads')
+        .where({ id: leadId })
+        .whereNull('deleted_at')
+        .forUpdate()
+        .first();
+
+      if (!lead) throw new NotFoundError('Lead not found');
+      if (Number(lead.city_id) !== scope.cityId || String(lead.assignment_queue) !== 'call_center') {
+        throw new ForbiddenError('This lead is not available in your city call center pool.');
+      }
+      if (String(lead.duplicate_status) === 'pending_review') {
+        throw new ConflictError('This lead is pending duplicate review and cannot be picked yet.');
+      }
+      if (lead.current_assigned_to !== null) {
+        throw new ConflictError('This lead has already been picked by another executive.');
+      }
+
+      const deadline = new Date(Date.now() + 30 * 60 * 1000);
+      await trx('leads').where({ id: leadId }).update({
+        current_assigned_to: scope.execId,
+        status: 'assigned',
+        updated_at: trx.fn.now(),
+      });
+
+      await trx('lead_assignments').insert({
+        lead_id: leadId,
+        assigned_to: scope.execId,
+        assigned_by: scope.execId,
+        assignment_type: 'pool_claim',
+        action_deadline: deadline,
+        sla_breached: false,
+      });
+
+      await trx('lead_status_history').insert({
+        lead_id: leadId,
+        from_status: String(lead.status),
+        to_status: 'assigned',
+        changed_by: scope.execId,
+        notes: `Picked from Lead Pool by ${scope.name}`,
+      });
+
+      await logAudit(
+        {
+          user_type: 'user',
+          user_id: scope.execId,
+          entity_type: 'lead',
+          entity_id: leadId,
+          entity_label: String(lead.lead_code),
+          city_id: scope.cityId,
+          action: 'pool_claim',
+          old_value: { current_assigned_to: null, status: String(lead.status) },
+          new_value: { current_assigned_to: scope.execId, status: 'assigned' },
+          ip_address: meta.ipAddress,
+          user_agent: meta.userAgent,
+        },
+        trx,
+      );
+
+      return {
+        id: leadId,
+        lead_code: String(lead.lead_code),
+        status: 'assigned',
+        message: `Lead ${String(lead.lead_code)} picked successfully. Added to My Leads.`,
+      };
+    });
+
+    await this.invalidateCache(scope.execId);
+    return res;
+  }
+
   async listLeads(scope: CceScope, query: CceLeadsListQuery, exportAll = false) {
     const latestAssign = this.database('lead_assignments as la1')
       .distinctOn('la1.lead_id')
@@ -235,7 +386,7 @@ export class CcExecutiveLeadsService {
         lead_code: String(r.lead_code),
         customer: {
           name: fullName(r.cust_first, r.cust_last),
-          mobile: maskMobileNumber(r.cust_mobile),
+          mobile: String(r.cust_mobile ?? '').trim(),
         },
         project: r.project_id ? { id: num(r.project_id), name: String(r.project_name) } : null,
         source,
@@ -525,6 +676,45 @@ export class CcExecutiveLeadsService {
           next_followup_at: parsedNext.toISOString(),
           type: input.followup_type ?? 'call',
         };
+      }
+
+      // Notify Call Center Manager (fallback City Admin → Super Admin) when customer requests a site visit
+      if (input.outcome === 'connected' && input.sub_outcome === 'site_visit_requested') {
+        const managers = await trx('users')
+          .where({ city_id: scope.cityId, role_slug: 'call_center_manager', status: 'active' })
+          .whereNull('deleted_at')
+          .pluck<{ id: number | string }[]>('id');
+        let notifyIds = managers.map((id) => Number(id));
+        if (notifyIds.length === 0) {
+          const cityAdmins = await trx('users')
+            .where({ city_id: scope.cityId, role_slug: 'city_admin', status: 'active' })
+            .whereNull('deleted_at')
+            .pluck<{ id: number | string }[]>('id');
+          notifyIds = cityAdmins.map((id) => Number(id));
+        }
+        if (notifyIds.length === 0) {
+          const superAdmins = await trx('users')
+            .where({ role_slug: 'super_admin', status: 'active' })
+            .whereNull('deleted_at')
+            .pluck<{ id: number | string }[]>('id');
+          notifyIds = superAdmins.map((id) => Number(id));
+        }
+        if (notifyIds.length > 0) {
+          await trx('notifications').insert(
+            notifyIds.map((userId) => ({
+              user_id: userId,
+              recipient_type: 'user',
+              recipient_id: userId,
+              channel: 'in_app',
+              type: 'site_visit_handoff_requested',
+              title: `Site visit requested (${String(lead.lead_code)})`,
+              message: `${scope.name} logged a site visit request on ${String(lead.lead_code)}. Ready for Sales handoff.`,
+              reference_type: 'lead',
+              reference_id: leadId,
+              is_read: false,
+            })),
+          );
+        }
       }
 
       await logAudit(

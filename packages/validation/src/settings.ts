@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { indianMobileSchema } from './common.js';
 import { isoDateSchema } from './commission.js';
 
 export const settingCategorySchema = z.enum([
@@ -45,7 +46,7 @@ export const testEmailIntegrationSchema = z.object({
 });
 
 export const testSmsIntegrationSchema = z.object({
-  to_mobile: z.string().trim().min(8).max(15),
+  to_mobile: indianMobileSchema,
 });
 
 export const settingsHistoryQuerySchema = z.object({

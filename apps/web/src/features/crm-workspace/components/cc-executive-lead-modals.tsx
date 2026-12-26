@@ -99,6 +99,8 @@ export function CceCallModal({
   const [followupType, setFollowupType] = React.useState<CceFollowupType>('call');
   const [copied, setCopied] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
+  const [notesError, setNotesError] = React.useState<string | null>(null);
+  const [submitError, setSubmitError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (lead) {
@@ -110,6 +112,8 @@ export function CceCallModal({
       setNextTime('11:00');
       setFollowupType('call');
       setCopied(false);
+      setNotesError(null);
+      setSubmitError(null);
     }
   }, [lead]);
 
@@ -127,19 +131,26 @@ export function CceCallModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!lead) return;
+    setNotesError(null);
+    setSubmitError(null);
+
     if (outcome === 'connected' && notes.trim().length < 10) {
-      feedbackModal.warning({
-        title: 'Notes Required',
-        description: 'Please enter at least 10 characters of call notes for connected calls.',
-      });
+      setNotesError('Please enter at least 10 characters of call notes for connected calls.');
       return;
+    }
+
+    let nextFollowupIso: string | undefined;
+    if (nextDate) {
+      const parsed = new Date(`${nextDate}T${nextTime || '11:00'}:00+05:30`);
+      if (Number.isNaN(parsed.getTime()) || parsed.getTime() <= Date.now()) {
+        setSubmitError('Next follow-up date and time must be in the future.');
+        return;
+      }
+      nextFollowupIso = parsed.toISOString();
     }
 
     setSubmitting(true);
     try {
-      const nextFollowupIso = nextDate
-        ? new Date(`${nextDate}T${nextTime || '11:00'}:00+05:30`).toISOString()
-        : undefined;
       const res = await logCceLeadCall(lead.id, {
         outcome,
         sub_outcome: outcome === 'connected' ? subOutcome : undefined,
@@ -156,11 +167,7 @@ export function CceCallModal({
         badgeLabel: lead.lead_code,
       });
     } catch (err) {
-      feedbackModal.error({
-        title: 'Failed to Log Call',
-        description: err instanceof ApiClientError ? err.message : 'Unable to save call log.',
-        referenceCode: err instanceof ApiClientError ? err.code : 'ERR_CCE_CALL',
-      });
+      setSubmitError(err instanceof ApiClientError ? err.message : 'Unable to save call log.');
     } finally {
       setSubmitting(false);
     }
@@ -181,9 +188,11 @@ export function CceCallModal({
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
           <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-portal-surface-low px-3.5 py-2.5">
-            <div className="flex items-center gap-2 font-mono text-sm font-semibold text-foreground">
-              <Phone className="h-4 w-4 text-emerald-verified" />
-              {lead?.customer_mobile || '—'}
+            <div className="flex items-center gap-2 text-sm font-semibold tabular-nums text-foreground">
+              <Phone className="h-4 w-4 shrink-0 text-emerald-verified" />
+              <span className="select-all">
+                {lead?.customer_mobile?.trim() ? lead.customer_mobile : 'Not available'}
+              </span>
             </div>
             <Button
               type="button"
@@ -260,17 +269,30 @@ export function CceCallModal({
           ) : null}
 
           <div className="space-y-1.5">
-            <Label htmlFor="cce-call-notes" className="text-xs font-bold uppercase text-muted-foreground">
-              Notes {outcome === 'connected' ? '* (min 10 chars)' : '(optional)'}
-            </Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="cce-call-notes" className="text-xs font-bold uppercase text-muted-foreground">
+                Notes {outcome === 'connected' ? '* (min 10 chars)' : '(optional)'}
+              </Label>
+              {outcome === 'connected' ? (
+                <span className={notes.trim().length >= 10 ? 'text-[11px] font-medium text-emerald-verified' : 'text-[11px] text-muted-foreground'}>
+                  {notes.trim().length} / 10 min
+                </span>
+              ) : null}
+            </div>
             <Textarea
               id="cce-call-notes"
               rows={3}
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              onChange={(e) => {
+                setNotes(e.target.value);
+                if (notesError && e.target.value.trim().length >= 10) setNotesError(null);
+              }}
               placeholder="Summarize key discussion points, budget, preferences..."
-              className="bg-background"
+              className={notesError ? 'border-destructive bg-background focus-visible:ring-destructive' : 'bg-background'}
             />
+            {notesError ? (
+              <p className="text-xs font-medium text-destructive">{notesError}</p>
+            ) : null}
           </div>
 
           <div className="rounded-xl border border-border bg-portal-surface-low/60 p-3">
@@ -305,6 +327,12 @@ export function CceCallModal({
             <span className="text-muted-foreground">Auto-status after saving:</span>
             <span className="font-semibold text-gold-tint-foreground">{predicted}</span>
           </div>
+
+          {submitError ? (
+            <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3.5 py-2 text-xs font-medium text-destructive">
+              {submitError}
+            </div>
+          ) : null}
 
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>

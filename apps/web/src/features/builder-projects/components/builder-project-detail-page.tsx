@@ -69,15 +69,11 @@ const MEDIA_TYPE_OPTIONS: DropdownOption<string>[] = [
   { value: 'video', label: 'Videos (MP4, MOV · max 50 MB)' },
 ];
 
-const UNIT_TYPE_OPTIONS: DropdownOption<string>[] = [
-  { value: '1 BHK', label: '1 BHK' },
-  { value: '2 BHK', label: '2 BHK' },
-  { value: '3 BHK', label: '3 BHK' },
-  { value: '4 BHK', label: '4 BHK' },
-  { value: 'Villa', label: 'Villa' },
-  { value: 'Plot', label: 'Plot' },
-  { value: 'Commercial', label: 'Commercial' },
-];
+function getDynamicUnitTypeOptions(
+  project: { unit_types?: string[] } | null,
+): DropdownOption<string>[] {
+  return (project?.unit_types ?? []).map((t) => ({ value: t, label: t }));
+}
 
 const UNIT_STATUS_OPTIONS: DropdownOption<string>[] = [
   { value: 'available', label: 'Available' },
@@ -1038,9 +1034,10 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
               <div className="space-y-1.5">
                 <Label>Unit Type *</Label>
                 <StaticDropdown<string>
-                  options={UNIT_TYPE_OPTIONS}
+                  options={getDynamicUnitTypeOptions(project)}
                   value={unitType}
-                  onChange={(val) => setUnitType(typeof val === 'string' ? val : '2 BHK')}
+                  onChange={(val) => setUnitType(typeof val === 'string' ? val : '')}
+                  placeholder="Select unit type"
                 />
               </div>
               <div className="space-y-1.5">
@@ -1120,7 +1117,7 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
                   />
                   <div className="col-span-2">
                     <StaticDropdown<string>
-                      options={UNIT_TYPE_OPTIONS}
+                      options={getDynamicUnitTypeOptions(project)}
                       value={row.unit_type}
                       onChange={(val) => {
                         const next = [...bulkRows];

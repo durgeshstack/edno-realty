@@ -339,8 +339,12 @@ export function AccountProfilePage() {
               <Label htmlFor="prof-mobile">Mobile (10 digits) *</Label>
               <Input
                 id="prof-mobile"
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                pattern="[6-9][0-9]{9}"
                 value={editMobile}
-                onChange={(e) => setEditMobile(e.target.value)}
+                onChange={(e) => setEditMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
                 required
               />
             </div>

@@ -7,6 +7,7 @@ import { logger } from '../../core/logger/index.js';
 import { cacheInvalidatePattern } from '../../core/redis/index.js';
 import { authenticate, requireRoles } from '../../middleware/auth.middleware.js';
 import { logAudit } from '../audit/audit.service.js';
+import { generateCommissionsForConfirmedBooking } from './booking-commission-generator.js';
 import { sendCreated, sendSuccess } from '../../utils/response.js';
 import { parseOrThrow } from '../../utils/validate.js';
 
@@ -675,6 +676,10 @@ export async function bookingsRoutes(app: FastifyInstance): Promise<void> {
       });
       if (nextStatus === 'confirmed') {
         await trx('units').where({ id: bk.unit_id }).update({ status: 'booked', updated_at: trx.fn.now() });
+        if (bk.lead_id) {
+          await trx('leads').where({ id: bk.lead_id }).update({ status: 'booking_verified', updated_at: trx.fn.now() });
+        }
+        await generateCommissionsForConfirmedBooking(trx, { bookingId: id, entryBy: actorId });
       }
       await trx('booking_status_history').insert({
         booking_id: id,
@@ -745,6 +750,10 @@ export async function bookingsRoutes(app: FastifyInstance): Promise<void> {
       });
       if (nextStatus === 'confirmed') {
         await trx('units').where({ id: bk.unit_id }).update({ status: 'booked', updated_at: trx.fn.now() });
+        if (bk.lead_id) {
+          await trx('leads').where({ id: bk.lead_id }).update({ status: 'booking_verified', updated_at: trx.fn.now() });
+        }
+        await generateCommissionsForConfirmedBooking(trx, { bookingId: id, entryBy: actorId });
       }
       await trx('booking_status_history').insert({
         booking_id: id,

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { indianMobileSchema } from './common.js';
 import {
   CUSTOMER_ATTRIBUTION_TYPES,
   CUSTOMER_SOURCES,
@@ -56,7 +57,7 @@ export const updateCustomerSchema = z.object({
     .nullable()
     .optional()
     .or(z.literal('')),
-  mobile: z.string().trim().regex(/^\d{10}$/, 'Mobile must be exactly 10 digits'),
+  mobile: indianMobileSchema,
   address: z
     .string()
     .trim()

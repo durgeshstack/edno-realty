@@ -214,8 +214,8 @@ function DashboardContent() {
           </div>
         </Link>
 
-        <a
-          href="#my-enquiries"
+        <Link
+          href="/account/enquiries"
           className="flex flex-col justify-between gap-2 rounded-xl border border-border bg-card p-5 shadow-card transition-colors hover:border-gold"
         >
           <div className="flex items-center justify-between">
@@ -230,10 +230,10 @@ function DashboardContent() {
             </span>
             <span className="text-xs text-muted-foreground">In review / active</span>
           </div>
-        </a>
+        </Link>
 
-        <a
-          href="#site-visits-timeline"
+        <Link
+          href="/account/site-visits"
           className="flex flex-col justify-between gap-2 rounded-xl border border-border bg-card p-5 shadow-card transition-colors hover:border-gold"
         >
           <div className="flex items-center justify-between">
@@ -252,7 +252,7 @@ function DashboardContent() {
                 : 'No visit scheduled'}
             </span>
           </div>
-        </a>
+        </Link>
 
         <Link
           href="/account/site-visits"

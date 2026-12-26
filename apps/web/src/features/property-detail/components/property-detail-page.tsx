@@ -900,8 +900,10 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                         id="dv-mobile"
                         type="tel"
                         inputMode="numeric"
+                        maxLength={10}
+                        pattern="[6-9][0-9]{9}"
                         value={visitorPhone}
-                        onChange={(e) => setVisitorPhone(e.target.value)}
+                        onChange={(e) => setVisitorPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
                         placeholder="9829044510"
                         required
                         className="bg-portal-surface tabular-nums focus-visible:ring-gold"

@@ -109,7 +109,7 @@ async function getOwnedBooking(builderId: number, bookingId: number) {
       'p.project_code',
       'c.first_name as customer_first_name',
       'c.last_name as customer_last_name',
-      'c.phone as customer_phone',
+      'c.mobile as customer_phone',
       'c.email as customer_email',
       'u.unit_number',
       'u.unit_type',
@@ -160,7 +160,7 @@ function buildFilteredQuery(scope: BuilderScope, query: ListBuilderBookingsQuery
       qb.whereILike('b.booking_code', pat)
         .orWhereILike('c.first_name', pat)
         .orWhereILike('c.last_name', pat)
-        .orWhereILike('c.phone', pat)
+        .orWhereILike('c.mobile', pat)
         .orWhereILike('u.unit_number', pat);
     });
   }
@@ -194,7 +194,7 @@ export async function listBuilderBookings(
       'p.name as project_name',
       'c.first_name as customer_first_name',
       'c.last_name as customer_last_name',
-      'c.phone as customer_phone',
+      'c.mobile as customer_phone',
       'u.unit_number',
       'u.unit_type',
     );
@@ -669,7 +669,7 @@ export async function exportBuilderBookings(
       'b.booking_code',
       'c.first_name as customer_first_name',
       'c.last_name as customer_last_name',
-      'c.phone as customer_phone',
+      'c.mobile as customer_phone',
       'p.name as project_name',
       'u.unit_number',
       'b.booking_date',

@@ -72,6 +72,7 @@ const SE_STATUS_OPTIONS = [
   { value: 'follow_up', label: 'Follow-up' },
   { value: 'site_visit_scheduled', label: 'Site Visit Scheduled' },
   { value: 'site_visit_completed', label: 'Site Visit Completed' },
+  { value: 'ready_for_booking', label: 'Ready for Booking' },
   { value: 'booking_completed', label: 'Booking Completed' },
   { value: 'not_interested', label: 'Not Interested' },
   { value: 'lost', label: 'Lost' },
@@ -97,21 +98,47 @@ export function SeCallModal({ lead, onClose, onSuccess }: { lead: SeModalLeadTar
   const [fuType, setFuType] = React.useState<SeFollowupType>('call');
   const [copied, setCopied] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
+  const [notesError, setNotesError] = React.useState<string | null>(null);
+  const [submitError, setSubmitError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
-    if (lead) { setOutcome('connected'); setSubOutcome('interested'); setNotes(''); setDuration(''); setNextDate(''); setNextTime('11:00'); setFuType('call'); setCopied(false); }
+    if (lead) {
+      setOutcome('connected');
+      setSubOutcome('interested');
+      setNotes('');
+      setDuration('');
+      setNextDate('');
+      setNextTime('11:00');
+      setFuType('call');
+      setCopied(false);
+      setNotesError(null);
+      setSubmitError(null);
+    }
   }, [lead]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!lead) return;
+    setNotesError(null);
+    setSubmitError(null);
+
     if (outcome === 'connected' && notes.trim().length < 10) {
-      feedbackModal.warning({ title: 'Notes Required', description: 'Enter at least 10 characters for connected calls.' });
+      setNotesError('Enter at least 10 characters for connected calls.');
       return;
     }
+
+    let nextIso: string | undefined;
+    if (nextDate) {
+      const parsed = new Date(`${nextDate}T${nextTime || '11:00'}:00+05:30`);
+      if (Number.isNaN(parsed.getTime()) || parsed.getTime() <= Date.now()) {
+        setSubmitError('Next follow-up date and time must be in the future.');
+        return;
+      }
+      nextIso = parsed.toISOString();
+    }
+
     setBusy(true);
     try {
-      const nextIso = nextDate ? new Date(`${nextDate}T${nextTime || '11:00'}:00+05:30`).toISOString() : undefined;
       const res = await logSeLeadCall(lead.id, {
         outcome,
         sub_outcome: outcome === 'connected' ? subOutcome : undefined,
@@ -124,7 +151,7 @@ export function SeCallModal({ lead, onClose, onSuccess }: { lead: SeModalLeadTar
       onClose();
       feedbackModal.success({ title: 'Call Logged', description: res.message, badgeLabel: lead.lead_code });
     } catch (err) {
-      showErr(err, 'Unable to save call log.', 'ERR_SE_CALL');
+      setSubmitError(err instanceof ApiClientError ? err.message : 'Unable to save call log.');
     } finally {
       setBusy(false);
     }
@@ -139,7 +166,12 @@ export function SeCallModal({ lead, onClose, onSuccess }: { lead: SeModalLeadTar
         </DialogHeader>
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
           <div className="flex items-center justify-between rounded-lg border border-border bg-portal-surface-low px-3.5 py-2.5">
-            <span className="inline-flex items-center gap-2 font-mono text-sm font-semibold"><Phone className="h-4 w-4 text-emerald-verified" />{lead?.customer_mobile}</span>
+            <span className="inline-flex items-center gap-2 text-sm font-semibold tabular-nums text-foreground">
+              <Phone className="h-4 w-4 shrink-0 text-emerald-verified" />
+              <span className="select-all">
+                {lead?.customer_mobile?.trim() ? lead.customer_mobile : 'Not available'}
+              </span>
+            </span>
             <Button type="button" variant="outline" size="sm" className="h-7 gap-1 text-[11px]" onClick={() => { void navigator.clipboard?.writeText(lead?.customer_mobile ?? ''); setCopied(true); window.setTimeout(() => setCopied(false), 1500); }}>
               {copied ? <Check className="h-3 w-3 text-emerald-verified" /> : <Copy className="h-3 w-3" />}{copied ? 'Copied' : 'Copy'}
             </Button>
@@ -152,12 +184,37 @@ export function SeCallModal({ lead, onClose, onSuccess }: { lead: SeModalLeadTar
               <div className="space-y-1"><Label className="text-xs font-bold uppercase text-muted-foreground">Duration (sec)</Label><Input type="number" min={1} value={duration} onChange={(e) => setDuration(e.target.value)} className="h-9 bg-background text-xs" /></div>
             )}
           </div>
-          <div className="space-y-1"><Label className="text-xs font-bold uppercase text-muted-foreground">Notes {outcome === 'connected' ? '* (min 10 chars)' : ''}</Label><Textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Discussion notes..." className="bg-background" /></div>
+          <div className="space-y-1">
+            <div className="flex items-center justify-between">
+              <Label className="text-xs font-bold uppercase text-muted-foreground">Notes {outcome === 'connected' ? '* (min 10 chars)' : ''}</Label>
+              {outcome === 'connected' ? (
+                <span className={notes.trim().length >= 10 ? 'text-[11px] font-medium text-emerald-verified' : 'text-[11px] text-muted-foreground'}>
+                  {notes.trim().length} / 10 min
+                </span>
+              ) : null}
+            </div>
+            <Textarea
+              rows={3}
+              value={notes}
+              onChange={(e) => {
+                setNotes(e.target.value);
+                if (notesError && e.target.value.trim().length >= 10) setNotesError(null);
+              }}
+              placeholder="Discussion notes..."
+              className={notesError ? 'border-destructive bg-background focus-visible:ring-destructive' : 'bg-background'}
+            />
+            {notesError ? <p className="text-xs font-medium text-destructive">{notesError}</p> : null}
+          </div>
           <div className="grid grid-cols-3 gap-2">
             <Input type="date" value={nextDate} onChange={(e) => setNextDate(e.target.value)} className="h-9 bg-background text-xs" />
             <Input type="time" value={nextTime} onChange={(e) => setNextTime(e.target.value)} className="h-9 bg-background text-xs" />
             <StaticDropdown options={FOLLOWUP_TYPES} value={fuType} onChange={(v) => { if (typeof v === 'string') setFuType(v as SeFollowupType); }} searchable={false} clearable={false} className="h-9 bg-background text-xs" />
           </div>
+          {submitError ? (
+            <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3.5 py-2 text-xs font-medium text-destructive">
+              {submitError}
+            </div>
+          ) : null}
           <DialogFooter><Button type="button" variant="outline" onClick={onClose} disabled={busy}>Cancel</Button><Button type="submit" disabled={busy}>{busy ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}Save Call Log</Button></DialogFooter>
         </form>
       </DialogContent>

@@ -31,7 +31,6 @@ import {
 } from './customer-enquiry.constants.js';
 import {
   createCustomerSession,
-  findCallCenterAssignee,
   findCityAdminUserIds,
   findCustomerByEmailOrMobile,
   findExistingLeadForProject,
@@ -416,9 +415,8 @@ async function verifyOtpCore(params: {
     // Duplicate lead check (same customer + same project)
     const existingLead = await findExistingLeadForProject(trx, customerId, meta.project_id);
     const duplicateStatus: 'none' | 'pending_review' = existingLead ? 'pending_review' : 'none';
-    const assignedTo = duplicateStatus === 'none'
-      ? await findCallCenterAssignee(trx, meta.city_id)
-      : null;
+    // Non-duplicate leads go straight into the city's Call Center Lead Pool (no auto-assign).
+    const assignedTo: number | null = null;
 
     const leadCode = await generateNextLeadCode(trx);
     const [insertedLead] = await trx('leads')
@@ -545,9 +543,40 @@ async function verifyOtpCore(params: {
       });
     }
 
-    // Internal notifications (duplicate → city admin; site visit → city admin / call center)
+    // Internal notifications (new pool lead → city CCEs/CCM; duplicate → city admin; site visit → managers/admin)
+    const adminIds = await findCityAdminUserIds(trx, meta.city_id);
+
+    if (duplicateStatus === 'none') {
+      const poolStaff = await trx('users')
+        .where({ city_id: meta.city_id, status: 'active' })
+        .whereIn('role_slug', ['call_center_executive', 'call_center_manager'])
+        .whereNull('deleted_at')
+        .pluck<{ id: number | string }[]>('id');
+      let poolRecipients = Array.from(new Set(poolStaff.map((id) => Number(id))));
+      if (poolRecipients.length === 0) {
+        poolRecipients = adminIds;
+      }
+      if (poolRecipients.length === 0) {
+        const superAdmins = await trx('users')
+          .where({ role_slug: 'super_admin', status: 'active' })
+          .whereNull('deleted_at')
+          .pluck<{ id: number | string }[]>('id');
+        poolRecipients = superAdmins.map((id) => Number(id));
+      }
+      if (poolRecipients.length > 0) {
+        await insertCustomerNotifications(trx, {
+          userIds: poolRecipients,
+          type: 'lead_pool_new',
+          title: `New lead in pool (${leadCode})`,
+          message: `${meta.name} enquired about ${meta.project_name}. Pick it from the Lead Pool to start follow-up.`,
+          referenceType: 'lead',
+          referenceId: leadId,
+          data: { lead_code: leadCode },
+        });
+      }
+    }
+
     if (duplicateStatus === 'pending_review' || siteVisitId) {
-      const adminIds = await findCityAdminUserIds(trx, meta.city_id);
       if (duplicateStatus === 'pending_review') {
         await insertCustomerNotifications(trx, {
           userIds: adminIds,
@@ -560,7 +589,25 @@ async function verifyOtpCore(params: {
         });
       }
       if (siteVisitId && siteVisitCode) {
-        const recipients = assignedTo ? Array.from(new Set([...adminIds, assignedTo])) : adminIds;
+        const cityManagers = await trx('users')
+          .where({ city_id: meta.city_id, status: 'active' })
+          .whereIn('role_slug', ['call_center_manager', 'sales_manager'])
+          .whereNull('deleted_at')
+          .pluck<{ id: number | string }[]>('id');
+        let recipients = Array.from(
+          new Set([
+            ...adminIds,
+            ...cityManagers.map((id) => Number(id)),
+          ]),
+        );
+        // Fallback to Super Admin if the city has no active CRM staff yet
+        if (recipients.length === 0) {
+          const superAdmins = await trx('users')
+            .where({ role_slug: 'super_admin', status: 'active' })
+            .whereNull('deleted_at')
+            .pluck<{ id: number | string }[]>('id');
+          recipients = superAdmins.map((id) => Number(id));
+        }
         await insertCustomerNotifications(trx, {
           userIds: recipients,
           type: 'site_visit_requested',

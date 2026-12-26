@@ -10,12 +10,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Eye,
   LayoutDashboard,
   ListFilter,
   Loader2,
   Phone,
   RefreshCw,
   Search,
+  Tag,
   User,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -26,14 +28,20 @@ import { ErrorState, EmptyState } from '@/components/common/states';
 import { feedbackModal } from '@/components/common/feedback-modal';
 import { cn } from '@/lib/utils';
 import {
+  claimCcePoolLead,
   downloadCceLeadsExcel,
   fetchCceLeadFilters,
   fetchCceLeads,
+  fetchCcePoolLeads,
   type CceLeadListItem,
   type CceLeadsQueryParams,
 } from '../api/cc-executive-leads.api';
 import { formatIstTimestamp, formatRelativeTime } from '../utils/cc-manager-dashboard.utils';
-import { CceCallModal, type CceModalLeadTarget } from './cc-executive-lead-modals';
+import {
+  CceCallModal,
+  CceStatusModal,
+  type CceModalLeadTarget,
+} from './cc-executive-lead-modals';
 import { CrmShell, type CrmNavItem } from './crm-shell';
 
 const ALLOWED_ROLES = ['call_center_executive'] as const;
@@ -107,6 +115,11 @@ export function CcExecutiveLeadsListPage() {
   const [page, setPage] = React.useState(Number(searchParams.get('page') ?? '1') || 1);
   const [exporting, setExporting] = React.useState(false);
   const [callTarget, setCallTarget] = React.useState<CceModalLeadTarget | null>(null);
+  const [statusTarget, setStatusTarget] = React.useState<CceModalLeadTarget | null>(null);
+  const [viewMode, setViewMode] = React.useState<'mine' | 'pool'>(
+    searchParams.get('tab') === 'pool' ? 'pool' : 'mine',
+  );
+  const [claimingId, setClaimingId] = React.useState<number | null>(null);
 
   // Sync sidebar/link query param changes when already on this page
   const urlFollowup = searchParams.get('followup_due') ?? 'all';
@@ -178,6 +191,45 @@ export function CcExecutiveLeadsListPage() {
     queryFn: () => fetchCceLeads(params),
     staleTime: 20 * 1000,
   });
+
+  const poolQuery = useQuery({
+    queryKey: ['cce-leads', 'pool', search, source, projectId, page],
+    queryFn: () =>
+      fetchCcePoolLeads({
+        search: search || undefined,
+        source: source !== 'all' ? source : undefined,
+        project_id: projectId !== 'all' ? Number(projectId) : undefined,
+        page,
+        limit: 20,
+      }),
+    staleTime: 15 * 1000,
+  });
+
+  const handleClaimLead = async (leadId: number, leadCode: string) => {
+    setClaimingId(leadId);
+    try {
+      const res = await claimCcePoolLead(leadId);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['cce-leads'] }),
+        queryClient.invalidateQueries({ queryKey: ['cce-dashboard'] }),
+      ]);
+      setViewMode('mine');
+      feedbackModal.success({
+        title: 'Lead Picked',
+        description: res.message,
+        badgeLabel: leadCode,
+      });
+    } catch (err) {
+      await queryClient.invalidateQueries({ queryKey: ['cce-leads', 'pool'] });
+      feedbackModal.error({
+        title: 'Could Not Pick Lead',
+        description:
+          err instanceof Error ? err.message : 'This lead may already be picked by another executive.',
+      });
+    } finally {
+      setClaimingId(null);
+    }
+  };
 
   const handleExport = async () => {
     setExporting(true);
@@ -295,6 +347,104 @@ export function CcExecutiveLeadsListPage() {
     >
       {() => (
         <div className="space-y-6">
+          {/* My Leads vs Lead Pool Switcher */}
+          <div className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
+            <Button
+              type="button"
+              variant={viewMode === 'mine' ? 'default' : 'outline'}
+              size="sm"
+              className="h-9 gap-2 text-xs font-semibold"
+              onClick={() => { setViewMode('mine'); setPage(1); }}
+            >
+              My Leads
+              <span className="rounded-full bg-background/20 px-2 py-0.5 text-[10px]">
+                {kpis?.total ?? pagination?.total ?? 0}
+              </span>
+            </Button>
+            <Button
+              type="button"
+              variant={viewMode === 'pool' ? 'default' : 'outline'}
+              size="sm"
+              className="h-9 gap-2 text-xs font-semibold"
+              onClick={() => { setViewMode('pool'); setPage(1); }}
+            >
+              Lead Pool (Unassigned)
+              <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold">
+                {poolQuery.data?.pagination.total ?? 0}
+              </span>
+            </Button>
+          </div>
+
+          {viewMode === 'pool' ? (
+            <Card className="overflow-hidden border-border bg-card shadow-card">
+              <CardContent className="p-0">
+                {poolQuery.isLoading ? (
+                  <div className="flex items-center justify-center p-10 text-xs text-muted-foreground">
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading lead pool...
+                  </div>
+                ) : poolQuery.isError ? (
+                  <div className="p-6">
+                    <ErrorState onRetry={() => void poolQuery.refetch()} />
+                  </div>
+                ) : (poolQuery.data?.data ?? []).length === 0 ? (
+                  <div className="p-8">
+                    <EmptyState
+                      title="Lead pool is empty"
+                      description="New customer enquiries for your city will appear here for any executive to pick."
+                    />
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-border bg-portal-surface-low/60 text-[11px] font-bold uppercase text-muted-foreground">
+                        <tr>
+                          <th className="whitespace-nowrap px-4 py-3">Lead ID</th>
+                          <th className="whitespace-nowrap px-4 py-3">Customer</th>
+                          <th className="whitespace-nowrap px-4 py-3">Project</th>
+                          <th className="whitespace-nowrap px-4 py-3">Source</th>
+                          <th className="whitespace-nowrap px-4 py-3">Added</th>
+                          <th className="whitespace-nowrap px-4 py-3 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {(poolQuery.data?.data ?? []).map((pl) => (
+                          <tr key={pl.id} className="hover:bg-portal-surface-low/40">
+                            <td className="whitespace-nowrap px-4 py-3 font-mono font-semibold text-primary">
+                              {pl.lead_code}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3">
+                              <div className="font-medium text-foreground">{pl.customer.name}</div>
+                              <div className="font-mono text-[11px] text-muted-foreground">{pl.customer.mobile}</div>
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3">{pl.project?.name ?? '—'}</td>
+                            <td className="whitespace-nowrap px-4 py-3">{pl.source_display}</td>
+                            <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                              {formatRelativeTime(pl.created_at)}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 text-right">
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={claimingId === pl.id}
+                                onClick={() => void handleClaimLead(pl.id, pl.lead_code)}
+                                className="h-8 gap-1.5 px-3 text-xs"
+                              >
+                                {claimingId === pl.id ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : null}
+                                Pick Lead
+                              </Button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ) : (
+          <>
           {/* 6 KPI Mini Cards */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {[
@@ -458,7 +608,7 @@ export function CcExecutiveLeadsListPage() {
                             <Link
                               href={`/crm/cc-executive/leads/${lead.id}`}
                               onClick={(e) => e.stopPropagation()}
-                              className="font-mono font-bold text-gold-bronze hover:underline"
+                              className="font-mono font-semibold text-primary hover:underline"
                             >
                               {lead.lead_code}
                             </Link>
@@ -504,25 +654,58 @@ export function CcExecutiveLeadsListPage() {
                               <span className="text-muted-foreground">—</span>
                             )}
                           </td>
-                          <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                            <Button
-                              type="button"
-                              size="sm"
-                              onClick={() =>
-                                setCallTarget({
-                                  id: lead.id,
-                                  lead_code: lead.lead_code,
-                                  customer_name: lead.customer.name,
-                                  customer_mobile: lead.customer.mobile,
-                                  project_name: lead.project?.name ?? null,
-                                  current_status: lead.status,
-                                })
-                              }
-                              className="h-8 gap-1.5 px-3 text-xs"
-                            >
-                              <Phone className="h-3.5 w-3.5" />
-                              Call Now
-                            </Button>
+                          <td className="whitespace-nowrap px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <Button
+                                type="button"
+                                size="sm"
+                                onClick={() =>
+                                  setCallTarget({
+                                    id: lead.id,
+                                    lead_code: lead.lead_code,
+                                    customer_name: lead.customer.name,
+                                    customer_mobile: lead.customer.mobile,
+                                    project_name: lead.project?.name ?? null,
+                                    current_status: lead.status,
+                                  })
+                                }
+                                className="h-7 gap-1 px-2.5 text-[11px]"
+                              >
+                                <Phone className="h-3 w-3" />
+                                Call
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                  setStatusTarget({
+                                    id: lead.id,
+                                    lead_code: lead.lead_code,
+                                    customer_name: lead.customer.name,
+                                    customer_mobile: lead.customer.mobile,
+                                    project_name: lead.project?.name ?? null,
+                                    current_status: lead.status,
+                                  })
+                                }
+                                className="h-7 gap-1 px-2.5 text-[11px]"
+                              >
+                                <Tag className="h-3 w-3" />
+                                Status
+                              </Button>
+                              <Button
+                                asChild
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 gap-1 px-2 text-[11px]"
+                              >
+                                <Link href={`/crm/cc-executive/leads/${lead.id}`}>
+                                  <Eye className="h-3 w-3" />
+                                  View
+                                </Link>
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -564,10 +747,22 @@ export function CcExecutiveLeadsListPage() {
               ) : null}
             </CardContent>
           </Card>
+          </>
+          )}
 
           <CceCallModal
             lead={callTarget}
             onClose={() => setCallTarget(null)}
+            onSuccess={async () => {
+              await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ['cce-leads'] }),
+                queryClient.invalidateQueries({ queryKey: ['cce-dash'] }),
+              ]);
+            }}
+          />
+          <CceStatusModal
+            lead={statusTarget}
+            onClose={() => setStatusTarget(null)}
             onSuccess={async () => {
               await Promise.all([
                 queryClient.invalidateQueries({ queryKey: ['cce-leads'] }),

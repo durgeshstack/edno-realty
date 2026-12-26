@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Target,
   User,
+  UserPlus,
   Users,
   Wallet,
   Banknote,
@@ -544,6 +545,7 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
             href: '/super-admin/campaign-bonuses',
             icon: Banknote,
           },
+          { id: 'sa-leads', label: 'Leads', href: '/super-admin/leads', icon: UserPlus },
           { id: 'partners', label: 'Partners', href: '/super-admin/partners', icon: Users },
           {
             id: 'partner-approvals',

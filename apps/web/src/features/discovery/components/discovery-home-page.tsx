@@ -45,6 +45,7 @@ import {
   DiscoveryFilterBar,
   type ActiveDiscoveryFilters,
 } from './discovery-filter-bar';
+import { BuilderOnboardingDrawer } from './builder-onboarding-drawer';
 import { DiscoveryHeader } from './discovery-header';
 import { DiscoveryMapView } from './discovery-map-view';
 import { DiscoveryProjectCard } from './discovery-project-card';
@@ -172,6 +173,7 @@ export function DiscoveryHomePage() {
   const [detailProjectId, setDetailProjectId] = React.useState<number | null>(null);
   const [detailOpen, setDetailOpen] = React.useState(false);
   const [enquiryOpen, setEnquiryOpen] = React.useState(false);
+  const [builderOnboardingOpen, setBuilderOnboardingOpen] = React.useState(false);
   const [enquiryContext, setEnquiryContext] = React.useState<{
     label: string;
     cityId?: number;
@@ -423,12 +425,11 @@ export function DiscoveryHomePage() {
               alt="Modern luxury residential architecture"
               className="h-full w-full object-cover opacity-85"
             />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/92 via-slate-950/55 to-slate-950/35"
+            />
           </div>
-
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/92 via-slate-950/55 to-slate-950/35"
-          />
 
           <div className="relative z-10 mx-auto flex w-full max-w-[1280px] flex-col gap-8 px-4 md:px-6 lg:px-8">
             <div className="max-w-3xl space-y-4">
@@ -980,7 +981,7 @@ export function DiscoveryHomePage() {
                 </Button>
                 <button
                   type="button"
-                  onClick={() => openEnquiry('Builder Partnership Inquiry')}
+                  onClick={() => setBuilderOnboardingOpen(true)}
                   className="text-xs font-semibold text-gold-bronze hover:underline"
                 >
                   Request Builder Onboarding →
@@ -1145,6 +1146,12 @@ export function DiscoveryHomePage() {
         onOpenChange={setEnquiryOpen}
         contextLabel={enquiryContext.label}
         cityId={enquiryContext.cityId}
+      />
+
+      <BuilderOnboardingDrawer
+        open={builderOnboardingOpen}
+        onOpenChange={setBuilderOnboardingOpen}
+        cityId={cityId ?? undefined}
       />
 
       {/* CP-03 OTP Enquiry Modal (project cards) */}

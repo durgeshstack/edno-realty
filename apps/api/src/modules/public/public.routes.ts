@@ -1,10 +1,17 @@
 import crypto from 'node:crypto';
 import { z } from 'zod';
+import {
+  bankAccountNumberSchema,
+  indianIfscSchema,
+  indianMobileSchema,
+  indianPanSchema,
+  optionalIndianGstinSchema,
+} from '@real-estate/validation';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { env } from '../../config/env.js';
 import { db, withTransaction } from '../../core/database/index.js';
 import { emailService, emailTemplates, getAppBaseUrl } from '../../core/email/index.js';
-import { BadRequestError, ConflictError, ForbiddenError, ValidationError } from '../../core/errors/index.js';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../core/errors/index.js';
 import { logger } from '../../core/logger/index.js';
 import {
   cacheDelete,
@@ -574,5 +581,213 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
     });
 
     return sendCreated(reply, created, 'Partner registration submitted');
+  });
+
+  const partnerStatusLookupSchema = z.object({
+    email: z.string().trim().email('Valid email is required').max(255),
+    reference_code: z.string().trim().min(3, 'Reference code is required').max(40),
+  });
+
+  const partnerResubmitSchema = z.object({
+    email: z.string().trim().email('Valid email is required').max(255),
+    reference_code: z.string().trim().min(3, 'Reference code is required').max(40),
+    name: z.string().trim().min(2).max(200),
+    mobile: indianMobileSchema,
+    business_name: z.string().trim().max(255).optional().default(''),
+    business_address: z.string().trim().max(500).optional().default(''),
+    gstin: optionalIndianGstinSchema,
+    rera_agent_number: z.string().trim().max(100).optional().default(''),
+    pan: indianPanSchema,
+    kyc_documents: z
+      .array(
+        z.object({
+          key: z.string(),
+          label: z.string(),
+          file_name: z.string(),
+          uploaded: z.boolean(),
+        }),
+      )
+      .optional(),
+    bank_account_name: z.string().trim().min(2).max(200),
+    bank_account_number: bankAccountNumberSchema,
+    bank_ifsc: indianIfscSchema,
+    bank_name: z.string().trim().min(2).max(150),
+  });
+
+  app.post('/partner-registration/status', async (request: FastifyRequest, reply: FastifyReply) => {
+    const input = parseOrThrow(partnerStatusLookupSchema, request.body);
+    const cleanEmail = input.email.toLowerCase();
+    const cleanRef = input.reference_code.toUpperCase();
+
+    const row = await db('partner_registration_requests')
+      .whereRaw('LOWER(email) = ?', [cleanEmail])
+      .andWhereRaw('UPPER(reference_code) = ?', [cleanRef])
+      .orderBy('created_at', 'desc')
+      .first();
+
+    if (!row) {
+      throw new NotFoundError('No partner application found matching that email and reference code.');
+    }
+
+    const status = String(row.status);
+    const reqId = Number(row.id);
+    const auditRows = (await db('audit_logs')
+      .where({ entity_type: 'partner', entity_id: reqId })
+      .orderBy('created_at', 'desc')
+      .limit(30)
+      .select('id', 'action', 'new_value', 'created_at')) as Array<Record<string, unknown>>;
+
+    const history = auditRows.map((a) => {
+      const nv =
+        typeof a.new_value === 'string'
+          ? (JSON.parse(a.new_value) as Record<string, unknown>)
+          : ((a.new_value as Record<string, unknown> | null) ?? null);
+      return {
+        id: Number(a.id),
+        action: String(a.action),
+        summary: typeof nv?.summary === 'string' ? nv.summary : `Application ${String(a.action)}`,
+        reason: typeof nv?.reason === 'string' ? nv.reason : null,
+        timestamp:
+          a.created_at instanceof Date ? a.created_at.toISOString() : String(a.created_at ?? ''),
+      };
+    });
+
+    const parsedDocs = Array.isArray(row.kyc_documents)
+      ? row.kyc_documents
+      : typeof row.kyc_documents === 'string'
+        ? (JSON.parse(row.kyc_documents) as Array<Record<string, unknown>>)
+        : [];
+
+    return sendSuccess(
+      reply,
+      {
+        id: reqId,
+        reference_code: String(row.reference_code ?? cleanRef),
+        status,
+        rejection_reason: row.rejection_reason ? String(row.rejection_reason) : null,
+        reviewed_at: row.reviewed_at instanceof Date ? row.reviewed_at.toISOString() : row.reviewed_at ? String(row.reviewed_at) : null,
+        created_at: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at ?? ''),
+        can_resubmit: status === 'rejected',
+        kyc_documents: parsedDocs,
+        history,
+        application: {
+          name: String(row.name ?? ''),
+          category: String(row.category ?? 'individual'),
+          email: String(row.email ?? cleanEmail),
+          mobile: String(row.mobile ?? ''),
+          business_name: row.business_name ? String(row.business_name) : '',
+          business_address: row.business_address ? String(row.business_address) : '',
+          gstin: row.gstin ? String(row.gstin) : '',
+          rera_agent_number: row.rera_agent_number ? String(row.rera_agent_number) : '',
+          pan: row.pan ? String(row.pan) : '',
+          bank_account_name: row.bank_account_name ? String(row.bank_account_name) : '',
+          bank_account_number: row.bank_account_number ? String(row.bank_account_number) : '',
+          bank_ifsc: row.bank_ifsc ? String(row.bank_ifsc) : '',
+          bank_name: row.bank_name ? String(row.bank_name) : '',
+        },
+      },
+      'Partner application status retrieved',
+    );
+  });
+
+  app.post('/partner-registration/resubmit', async (request: FastifyRequest, reply: FastifyReply) => {
+    const input = parseOrThrow(partnerResubmitSchema, request.body);
+    const cleanEmail = input.email.toLowerCase();
+    const cleanRef = input.reference_code.toUpperCase();
+
+    const updated = await withTransaction(async (trx) => {
+      const existing = await trx('partner_registration_requests')
+        .whereRaw('LOWER(email) = ?', [cleanEmail])
+        .andWhereRaw('UPPER(reference_code) = ?', [cleanRef])
+        .first();
+      if (!existing) {
+        throw new NotFoundError('No partner application found matching that email and reference code.');
+      }
+      if (String(existing.status) !== 'rejected') {
+        throw new ConflictError(`Only rejected applications can be resubmitted (current status: ${String(existing.status)}).`);
+      }
+
+      const dupPartner = await trx('partners')
+        .whereNull('deleted_at')
+        .andWhere((qb) => qb.whereRaw('LOWER(email) = ?', [cleanEmail]).orWhere({ mobile: input.mobile }))
+        .first();
+      if (dupPartner) {
+        throw new ConflictError('A partner with this email or mobile is already registered.');
+      }
+
+      const dupPending = await trx('partner_registration_requests')
+        .where({ status: 'pending' })
+        .whereNot({ id: existing.id })
+        .andWhere((qb) => qb.whereRaw('LOWER(email) = ?', [cleanEmail]).orWhere({ mobile: input.mobile }))
+        .first();
+      if (dupPending) {
+        throw new ConflictError('Another pending registration already exists for this email or mobile.');
+      }
+
+      const updatePayload: Record<string, unknown> = {
+        name: input.name,
+        mobile: input.mobile,
+        business_name: input.business_name || null,
+        business_address: input.business_address || null,
+        gstin: input.gstin || null,
+        rera_agent_number: input.rera_agent_number || null,
+        pan: input.pan,
+        bank_account_name: input.bank_account_name,
+        bank_account_number: input.bank_account_number,
+        bank_ifsc: input.bank_ifsc,
+        bank_name: input.bank_name,
+        status: 'pending',
+        rejection_reason: null,
+        reviewed_by: null,
+        reviewed_at: null,
+        internal_notes: 'Resubmitted by partner after rejection',
+      };
+      if (input.kyc_documents && input.kyc_documents.length > 0) {
+        updatePayload.kyc_documents = JSON.stringify(input.kyc_documents);
+      }
+
+      await trx('partner_registration_requests')
+        .where({ id: existing.id })
+        .update(updatePayload);
+
+      const updatedDocNames = (input.kyc_documents ?? [])
+        .filter((d) => d.uploaded && d.file_name)
+        .map((d) => `${d.label}: ${d.file_name}`);
+
+      await trx('audit_logs').insert({
+        user_type: 'partner',
+        user_id: Number(existing.id),
+        entity_type: 'partner',
+        entity_id: Number(existing.id),
+        action: 'resubmit',
+        old_value: JSON.stringify({ status: 'rejected', rejection_reason: existing.rejection_reason }),
+        new_value: JSON.stringify({
+          reference_code: cleanRef,
+          status: 'pending',
+          documents: updatedDocNames,
+          summary:
+            updatedDocNames.length > 0
+              ? `Partner application ${cleanRef} resubmitted with updated documents (${updatedDocNames.join(', ')})`
+              : `Partner application ${cleanRef} resubmitted (${input.name})`,
+        }),
+        ip_address: request.ip,
+        user_agent: request.headers['user-agent'] ?? null,
+      });
+
+      return { id: Number(existing.id), reference_code: cleanRef, status: 'pending' };
+    });
+
+    await invalidateDashboard();
+
+    await emailService.queueEmailSafe({
+      to: cleanEmail,
+      ...emailTemplates.notification({
+        title: `Partner Application Resubmitted — ${updated.reference_code}`,
+        message: `Hi ${input.name}, your updated channel partner application (${updated.reference_code}) has been resubmitted and is back under review.`,
+      }),
+      metadata: { partnerRequestId: updated.id, referenceCode: updated.reference_code },
+    });
+
+    return sendSuccess(reply, updated, 'Partner application resubmitted for review');
   });
 }

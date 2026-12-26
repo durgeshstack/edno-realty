@@ -16,6 +16,9 @@ import { getSmScopeFromRequest, type SmScope } from './sales-manager-scope.js';
 const dateRangeSchema = z.object({
   from: z.string().trim().optional(),
   to: z.string().trim().optional(),
+  project_id: z.coerce.number().int().positive().optional(),
+  builder_id: z.coerce.number().int().positive().optional(),
+  source: z.string().trim().max(60).optional(),
   bypass_cache: z
     .union([z.boolean(), z.enum(['true', 'false'])])
     .optional()
@@ -32,6 +35,12 @@ const BOOKING_STATUS_DISPLAY: Record<string, string> = {
   rejected: 'Rejected',
 };
 
+interface SmDashFilters {
+  project_id?: number;
+  builder_id?: number;
+  source?: string;
+}
+
 function num(v: unknown): number {
   const n = Number(v ?? 0);
   return Number.isFinite(n) ? n : 0;
@@ -39,6 +48,11 @@ function num(v: unknown): number {
 
 function round2(v: number): number {
   return Math.round(v * 100) / 100;
+}
+
+function pct(part: number, whole: number): number {
+  if (whole <= 0) return 0;
+  return round2((part / whole) * 100);
 }
 
 function toIso(v: unknown): string | null {
@@ -75,34 +89,55 @@ async function withSmCache<T>(key: string, ttl: number, bypass: boolean, loader:
   return data;
 }
 
-async function getPeriodKpis(cityId: number, from: string, to: string) {
+async function getPeriodKpis(cityId: number, from: string, to: string, filters: SmDashFilters) {
   const fromIso = `${from}T00:00:00.000Z`;
   const toIsoEnd = `${to}T23:59:59.999Z`;
+  const sourceFilter = filters.source && filters.source !== 'all' ? filters.source : undefined;
+
+  const leadsQb = db('leads as l')
+    .where({ 'l.city_id': cityId, 'l.assignment_queue': 'sales' })
+    .whereNull('l.deleted_at')
+    .whereBetween('l.created_at', [fromIso, toIsoEnd]);
+  if (filters.project_id) leadsQb.where('l.project_id', filters.project_id);
+  if (sourceFilter) leadsQb.where('l.source', sourceFilter);
+  if (filters.builder_id) {
+    leadsQb.join('projects as lp', 'lp.id', 'l.project_id').where('lp.builder_id', filters.builder_id);
+  }
+
+  const svQb = db('site_visits as sv')
+    .join('leads as l', 'l.id', 'sv.lead_id')
+    .where('l.city_id', cityId)
+    .whereBetween('sv.scheduled_date', [from, to]);
+  if (filters.project_id) svQb.where('sv.project_id', filters.project_id);
+  if (sourceFilter) svQb.where('l.source', sourceFilter);
+  if (filters.builder_id) {
+    svQb.join('projects as sp', 'sp.id', 'sv.project_id').where('sp.builder_id', filters.builder_id);
+  }
+
+  const bkQb = db('bookings as b')
+    .join('projects as p', 'p.id', 'b.project_id')
+    .where('p.city_id', cityId)
+    .whereBetween('b.created_at', [fromIso, toIsoEnd]);
+  if (filters.project_id) bkQb.where('b.project_id', filters.project_id);
+  if (filters.builder_id) bkQb.where('p.builder_id', filters.builder_id);
+  if (sourceFilter) {
+    bkQb.join('leads as bl', 'bl.id', 'b.lead_id').where('bl.source', sourceFilter);
+  }
 
   const [leadsRow, svRow, bkRow] = await Promise.all([
-    db('leads')
-      .where({ city_id: cityId, assignment_queue: 'sales' })
-      .whereNull('deleted_at')
-      .whereBetween('created_at', [fromIso, toIsoEnd])
-      .count<{ count: string }[]>('id as count')
-      .first(),
-    db('site_visits as sv')
-      .join('leads as l', 'l.id', 'sv.lead_id')
-      .where('l.city_id', cityId)
-      .whereBetween('sv.scheduled_date', [from, to])
+    leadsQb.count<{ count: string }[]>('l.id as count').first(),
+    svQb
       .select(
         db.raw('COUNT(*)::int as scheduled'),
         db.raw(`COUNT(*) FILTER (WHERE sv.status = 'completed')::int as completed`),
       )
       .first(),
-    db('bookings as b')
-      .join('projects as p', 'p.id', 'b.project_id')
-      .where('p.city_id', cityId)
-      .whereBetween('b.created_at', [fromIso, toIsoEnd])
+    bkQb
       .select(
         db.raw('COUNT(*)::int as created'),
-        db.raw(`COUNT(*) FILTER (WHERE b.status = 'confirmed')::int as confirmed`),
-        db.raw(`COALESCE(SUM(b.total_value) FILTER (WHERE b.status = 'confirmed'), 0)::numeric as revenue_confirmed`),
+        db.raw(`COUNT(*) FILTER (WHERE b.status IN ('confirmed','crm_verified'))::int as confirmed`),
+        db.raw(`COALESCE(SUM(b.total_value) FILTER (WHERE b.status IN ('confirmed','crm_verified')), 0)::numeric as revenue_confirmed`),
+        db.raw(`COALESCE(SUM(b.total_value) FILTER (WHERE b.status IN ('pending','builder_confirmed')), 0)::numeric as revenue_pipeline`),
       )
       .first(),
   ]);
@@ -114,6 +149,65 @@ async function getPeriodKpis(cityId: number, from: string, to: string) {
     bookings_created: num(bkRow?.created),
     bookings_confirmed: num(bkRow?.confirmed),
     revenue_confirmed: round2(num(bkRow?.revenue_confirmed)),
+    revenue_pipeline: round2(num(bkRow?.revenue_pipeline)),
+  };
+}
+
+async function getCommissionPipeline(cityId: number, from: string, to: string, filters: SmDashFilters) {
+  const fromIso = `${from}T00:00:00.000Z`;
+  const toIsoEnd = `${to}T23:59:59.999Z`;
+
+  const bcQb = db('builder_commissions as bc')
+    .join('projects as p', 'p.id', 'bc.project_id')
+    .where('p.city_id', cityId)
+    .whereBetween('bc.created_at', [fromIso, toIsoEnd]);
+  if (filters.project_id) bcQb.where('bc.project_id', filters.project_id);
+  if (filters.builder_id) bcQb.where('bc.builder_id', filters.builder_id);
+
+  const pcQb = db('partner_commissions as pc')
+    .join('bookings as b', 'b.id', 'pc.booking_id')
+    .join('projects as p', 'p.id', 'b.project_id')
+    .where('p.city_id', cityId)
+    .whereBetween('pc.created_at', [fromIso, toIsoEnd]);
+  if (filters.project_id) pcQb.where('b.project_id', filters.project_id);
+  if (filters.builder_id) pcQb.where('p.builder_id', filters.builder_id);
+
+  const [bc, pc] = await Promise.all([
+    bcQb
+      .select(
+        db.raw('COUNT(*)::int as total_entries'),
+        db.raw('COALESCE(SUM(bc.expected_amount), 0)::numeric as expected_amount'),
+        db.raw('COALESCE(SUM(bc.received_amount), 0)::numeric as received_amount'),
+        db.raw('COALESCE(SUM(bc.tds_deducted), 0)::numeric as tds_deducted'),
+        db.raw(`COALESCE(SUM(bc.expected_amount - bc.received_amount) FILTER (WHERE bc.status NOT IN ('received','cancelled','reversed')), 0)::numeric as pending_amount`),
+      )
+      .first(),
+    pcQb
+      .select(
+        db.raw('COUNT(*)::int as total_entries'),
+        db.raw('COALESCE(SUM(pc.total_amount), 0)::numeric as calculated_amount'),
+        db.raw(`COALESCE(SUM(pc.total_amount) FILTER (WHERE pc.status IN ('payable','approved')), 0)::numeric as payable_amount`),
+        db.raw('COALESCE(SUM(pc.paid_amount), 0)::numeric as paid_amount'),
+        db.raw('COALESCE(SUM(pc.reversed_amount), 0)::numeric as reversed_amount'),
+      )
+      .first(),
+  ]);
+
+  return {
+    builder: {
+      total_entries: num(bc?.total_entries),
+      expected_amount: round2(num(bc?.expected_amount)),
+      received_amount: round2(num(bc?.received_amount)),
+      pending_amount: round2(Math.max(0, num(bc?.pending_amount))),
+      tds_deducted: round2(num(bc?.tds_deducted)),
+    },
+    partner: {
+      total_entries: num(pc?.total_entries),
+      calculated_amount: round2(num(pc?.calculated_amount)),
+      payable_amount: round2(num(pc?.payable_amount)),
+      paid_amount: round2(num(pc?.paid_amount)),
+      reversed_amount: round2(num(pc?.reversed_amount)),
+    },
   };
 }
 
@@ -122,8 +216,44 @@ export class SalesManagerDashboardService {
     return `sm:dash:${scope.cityId}:${widget}${suffix ? `:${suffix}` : ''}`;
   }
 
-  async getSummary(scope: SmScope, from: string, to: string, bypass: boolean) {
-    const data = await withSmCache(this.key(scope, 'summary', `${from}:${to}`), 60, bypass, async () => {
+  async getFilters(scope: SmScope) {
+    const [projects, builders, sources] = await Promise.all([
+      db('projects')
+        .where({ city_id: scope.cityId })
+        .whereNull('deleted_at')
+        .orderBy('name', 'asc')
+        .select('id', 'name', 'builder_id'),
+      db('builders as b')
+        .join('projects as p', 'p.builder_id', 'b.id')
+        .where('p.city_id', scope.cityId)
+        .whereNull('p.deleted_at')
+        .distinct('b.id', 'b.name')
+        .orderBy('b.name', 'asc'),
+      db('leads')
+        .where({ city_id: scope.cityId, assignment_queue: 'sales' })
+        .whereNull('deleted_at')
+        .whereNotNull('source')
+        .distinct('source')
+        .orderBy('source', 'asc'),
+    ]);
+
+    return {
+      projects: projects.map((p) => ({
+        id: num(p.id),
+        name: String(p.name),
+        builder_id: p.builder_id ? num(p.builder_id) : null,
+      })),
+      builders: builders.map((b) => ({ id: num(b.id), name: String(b.name) })),
+      sources: sources.map((s) => ({
+        value: String(s.source),
+        label: String(s.source).replace(/_/g, ' '),
+      })),
+    };
+  }
+
+  async getSummary(scope: SmScope, from: string, to: string, filters: SmDashFilters, bypass: boolean) {
+    const fKey = `${from}:${to}:${filters.project_id ?? ''}:${filters.builder_id ?? ''}:${filters.source ?? ''}`;
+    const data = await withSmCache(this.key(scope, 'summary', fKey), 60, bypass, async () => {
       const prev = getCcmPreviousPeriod(from, to);
       const latestAssign = db('lead_assignments as la1')
         .distinctOn('la1.lead_id')
@@ -132,9 +262,10 @@ export class SalesManagerDashboardService {
         .orderBy('la1.created_at', 'desc')
         .as('la');
 
-      const [cur, previous, leadPending, svToday, bkPending, execCount] = await Promise.all([
-        getPeriodKpis(scope.cityId, from, to),
-        getPeriodKpis(scope.cityId, prev.from, prev.to),
+      const [cur, previous, commissionPipeline, leadPending, svToday, bkPending, execCount] = await Promise.all([
+        getPeriodKpis(scope.cityId, from, to, filters),
+        getPeriodKpis(scope.cityId, prev.from, prev.to, filters),
+        getCommissionPipeline(scope.cityId, from, to, filters),
         db('leads as l')
           .leftJoin(latestAssign, 'la.lead_id', 'l.id')
           .where({ 'l.city_id': scope.cityId, 'l.assignment_queue': 'sales' })
@@ -171,7 +302,14 @@ export class SalesManagerDashboardService {
       return {
         manager: { id: scope.managerId, name: scope.managerName, employee_code: scope.employeeCode },
         city: { id: scope.cityId, name: scope.cityName, state_code: scope.stateCode },
-        filters: { from, to, previous_period: prev },
+        filters: {
+          from,
+          to,
+          project_id: filters.project_id ?? null,
+          builder_id: filters.builder_id ?? null,
+          source: filters.source ?? 'all',
+          previous_period: prev,
+        },
         kpi: {
           sales_leads: { total: cur.sales_leads, previous_total: previous.sales_leads, delta_percent: calcCcmDeltaPercent(cur.sales_leads, previous.sales_leads) },
           site_visits_scheduled: { total: cur.site_visits_scheduled, previous_total: previous.site_visits_scheduled, delta_percent: calcCcmDeltaPercent(cur.site_visits_scheduled, previous.site_visits_scheduled) },
@@ -179,7 +317,15 @@ export class SalesManagerDashboardService {
           bookings_created: { total: cur.bookings_created, previous_total: previous.bookings_created, delta_percent: calcCcmDeltaPercent(cur.bookings_created, previous.bookings_created) },
           bookings_confirmed: { total: cur.bookings_confirmed, previous_total: previous.bookings_confirmed, delta_percent: calcCcmDeltaPercent(cur.bookings_confirmed, previous.bookings_confirmed) },
           revenue_confirmed: { total: cur.revenue_confirmed, previous_total: previous.revenue_confirmed, delta_percent: calcCcmDeltaPercent(cur.revenue_confirmed, previous.revenue_confirmed) },
+          revenue_pipeline: { total: cur.revenue_pipeline, previous_total: previous.revenue_pipeline, delta_percent: calcCcmDeltaPercent(cur.revenue_pipeline, previous.revenue_pipeline) },
         },
+        conversion_ratios: {
+          lead_to_visit_pct: pct(cur.site_visits_completed, cur.sales_leads),
+          visit_to_booking_pct: pct(cur.bookings_created, cur.site_visits_completed),
+          lead_to_booking_pct: pct(cur.bookings_created, cur.sales_leads),
+          booking_confirmation_pct: pct(cur.bookings_confirmed, cur.bookings_created),
+        },
+        commission_pipeline: commissionPipeline,
         pending_actions: {
           unassigned_sales_queue: num(leadPending?.unassigned),
           today_site_visits: num(svToday?.count),
@@ -247,8 +393,8 @@ export class SalesManagerDashboardService {
           .select(
             'b.sales_exec_id as exec_id',
             db.raw('COUNT(*)::int as bookings_created'),
-            db.raw(`COUNT(*) FILTER (WHERE b.status = 'confirmed')::int as bookings_confirmed`),
-            db.raw(`COALESCE(SUM(b.total_value) FILTER (WHERE b.status = 'confirmed'), 0)::numeric as revenue_confirmed`),
+            db.raw(`COUNT(*) FILTER (WHERE b.status IN ('confirmed','crm_verified'))::int as bookings_confirmed`),
+            db.raw(`COALESCE(SUM(b.total_value) FILTER (WHERE b.status IN ('confirmed','crm_verified')), 0)::numeric as revenue_confirmed`),
           ),
       ]);
 
@@ -413,11 +559,25 @@ export const salesManagerDashboardService = new SalesManagerDashboardService();
 export async function salesManagerDashboardRoutes(app: FastifyInstance): Promise<void> {
   const preHandler = [authenticate, requireRoles('sales_manager')];
 
+  app.get('/filters', { preHandler }, async (req: FastifyRequest, reply: FastifyReply) => {
+    const scope = await getSmScopeFromRequest(req);
+    return sendSuccess(reply, await salesManagerDashboardService.getFilters(scope), 'SM dashboard filters retrieved');
+  });
   app.get('/summary', { preHandler }, async (req: FastifyRequest, reply: FastifyReply) => {
     const scope = await getSmScopeFromRequest(req);
     const q = parseOrThrow(dateRangeSchema, req.query ?? {});
     const { from, to } = validateCcmDateRange(q.from, q.to);
-    return sendSuccess(reply, await salesManagerDashboardService.getSummary(scope, from, to, Boolean(q.bypass_cache)), 'SM dashboard summary retrieved');
+    return sendSuccess(
+      reply,
+      await salesManagerDashboardService.getSummary(
+        scope,
+        from,
+        to,
+        { project_id: q.project_id, builder_id: q.builder_id, source: q.source },
+        Boolean(q.bypass_cache),
+      ),
+      'SM dashboard summary retrieved',
+    );
   });
   app.get('/funnel', { preHandler }, async (req: FastifyRequest, reply: FastifyReply) => {
     const scope = await getSmScopeFromRequest(req);

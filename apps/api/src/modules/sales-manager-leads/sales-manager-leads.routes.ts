@@ -288,6 +288,82 @@ export async function salesManagerLeadsRoutes(app: FastifyInstance): Promise<voi
     return sendSuccess(reply, res, res.message);
   });
 
+  app.post('/auto-assign', { preHandler }, async (req: FastifyRequest, reply: FastifyReply) => {
+    const scope = await getSmScopeFromRequest(req);
+    const meta = getSmAuditMeta(req);
+    const res = await withTransaction(async (trx) => {
+      const execs = await trx('users')
+        .where({ city_id: scope.cityId, role_slug: 'sales_executive', status: 'active' })
+        .whereNull('deleted_at')
+        .orderBy('id', 'asc')
+        .select('id', 'first_name', 'last_name');
+      if (execs.length === 0) throw new ConflictError('No active Sales Executives available in your city.');
+
+      const unassigned = await trx('leads')
+        .where({ city_id: scope.cityId, assignment_queue: 'sales' })
+        .whereNull('current_assigned_to')
+        .whereNull('deleted_at')
+        .orderBy('created_at', 'asc')
+        .limit(50)
+        .select('id', 'lead_code', 'status');
+      if (unassigned.length === 0) return { assigned_count: 0, message: 'No unassigned leads in the sales queue.' };
+
+      const loads = await trx('leads')
+        .where({ city_id: scope.cityId, assignment_queue: 'sales' })
+        .whereNull('deleted_at')
+        .whereNotNull('current_assigned_to')
+        .groupBy('current_assigned_to')
+        .select('current_assigned_to as id', db.raw('COUNT(*)::int as cnt'));
+      const loadMap = new Map(execs.map((e) => [num(e.id), 0]));
+      for (const l of loads) {
+        if (loadMap.has(num(l.id))) loadMap.set(num(l.id), num(l.cnt));
+      }
+
+      for (const lead of unassigned) {
+        let bestExec = execs[0]!;
+        let bestLoad = loadMap.get(num(bestExec.id)) ?? 0;
+        for (const e of execs) {
+          const cur = loadMap.get(num(e.id)) ?? 0;
+          if (cur < bestLoad) {
+            bestExec = e;
+            bestLoad = cur;
+          }
+        }
+        const execId = num(bestExec.id);
+        await trx('leads').where({ id: lead.id }).update({
+          current_assigned_to: execId,
+          status: lead.status === 'new' ? 'assigned' : lead.status,
+          updated_at: trx.fn.now(),
+        });
+        await trx('lead_assignments').insert({
+          lead_id: lead.id,
+          assigned_to: execId,
+          assigned_by: scope.managerId,
+          assignment_type: 'sales_auto_assign',
+          action_deadline: new Date(Date.now() + 3600_000),
+        });
+        loadMap.set(execId, bestLoad + 1);
+      }
+
+      await logAudit({
+        user_type: 'user',
+        user_id: scope.managerId,
+        entity_type: 'lead',
+        entity_id: scope.managerId,
+        entity_label: `Auto-assign (${unassigned.length})`,
+        city_id: scope.cityId,
+        action: 'auto_assign',
+        old_value: null,
+        new_value: { assigned_count: unassigned.length, exec_pool: execs.length },
+        ip_address: meta.ipAddress,
+        user_agent: meta.userAgent,
+      }, trx);
+      return { assigned_count: unassigned.length, message: `Auto-assigned ${unassigned.length} lead(s) across ${execs.length} executive(s).` };
+    });
+    await invalidateSmCache(scope.cityId);
+    return sendSuccess(reply, res, res.message);
+  });
+
   app.get('/:id', { preHandler }, async (req: FastifyRequest, reply: FastifyReply) => {
     const scope = await getSmScopeFromRequest(req);
     const { id } = parseOrThrow(idParamSchema, req.params);
@@ -301,12 +377,18 @@ export async function salesManagerLeadsRoutes(app: FastifyInstance): Promise<voi
       .select('l.id', 'l.lead_code', 'l.status', 'l.source', 'l.source_referral_code', 'l.notes', 'l.created_at', 'l.updated_at', 'cu.id as cid', 'cu.first_name as cf', 'cu.last_name as cl', 'cu.mobile', 'cu.email', 'p.id as pid', 'p.name as pname', 'p.location as ploc', 'b.name as bname', 'u.id as eid', 'u.employee_code as ecode', 'u.first_name as ef', 'u.last_name as el')
       .first();
     if (!r) throw new NotFoundError('Lead not found');
-    const [calls, fus, visits, bookings, timeline] = await Promise.all([
+    const [calls, fus, visits, bookings, timeline, assignments] = await Promise.all([
       db('communications').where({ entity_type: 'lead', entity_id: id, channel: 'call' }).orderBy('created_at', 'desc').select('id', 'status', 'content', 'duration', 'created_at'),
       db('lead_followups').where({ lead_id: id }).orderBy('created_at', 'desc').select('id', 'type', 'outcome', 'notes', 'next_followup_at', 'created_at'),
       db('site_visits').where({ lead_id: id }).orderBy('created_at', 'desc').select('id', 'site_visit_code', 'scheduled_date', 'scheduled_time', 'status', 'feedback'),
       db('bookings').where({ lead_id: id }).orderBy('created_at', 'desc').select('id', 'booking_code', 'status', 'booking_date', 'booking_amount', 'total_value', 'clawback_status'),
       db('lead_status_history').where({ lead_id: id }).orderBy('created_at', 'desc').select('from_status', 'to_status', 'notes', 'created_at'),
+      db('lead_assignments as la')
+        .leftJoin('users as ua', 'ua.id', 'la.assigned_to')
+        .leftJoin('users as ub', 'ub.id', 'la.assigned_by')
+        .where('la.lead_id', id)
+        .orderBy('la.created_at', 'desc')
+        .select('la.id', 'la.assignment_type', 'la.action_deadline', 'la.reassigned_at', 'la.reassign_reason', 'la.escalated_at', 'la.sla_breached', 'la.created_at', 'ua.first_name as af', 'ua.last_name as al', 'ub.first_name as bf', 'ub.last_name as bl'),
     ]);
     return sendSuccess(reply, {
       id: num(r.id),
@@ -324,6 +406,18 @@ export async function salesManagerLeadsRoutes(app: FastifyInstance): Promise<voi
       site_visits: visits.map((v) => ({ id: num(v.id), site_visit_code: String(v.site_visit_code), scheduled_date: v.scheduled_date instanceof Date ? v.scheduled_date.toISOString().slice(0, 10) : String(v.scheduled_date).slice(0, 10), scheduled_time: v.scheduled_time ? String(v.scheduled_time).slice(0, 5) : null, status: String(v.status), feedback: v.feedback ? String(v.feedback) : null })),
       bookings: bookings.map((b) => ({ id: num(b.id), booking_code: String(b.booking_code), status: String(b.status), booking_date: b.booking_date instanceof Date ? b.booking_date.toISOString().slice(0, 10) : String(b.booking_date).slice(0, 10), booking_amount: num(b.booking_amount), total_value: num(b.total_value), clawback_status: b.clawback_status })),
       timeline: timeline.map((t) => ({ from_status: t.from_status, to_status: t.to_status, notes: t.notes, created_at: toIso(t.created_at) })),
+      assignments: assignments.map((a) => ({
+        id: num(a.id),
+        assignment_type: String(a.assignment_type ?? ''),
+        assigned_to_name: fullName(a.af, a.al, 'Unassigned'),
+        assigned_by_name: fullName(a.bf, a.bl, 'System'),
+        action_deadline: toIso(a.action_deadline),
+        reassigned_at: toIso(a.reassigned_at),
+        reassign_reason: a.reassign_reason ? String(a.reassign_reason) : null,
+        escalated_at: toIso(a.escalated_at),
+        sla_breached: Boolean(a.sla_breached),
+        created_at: toIso(a.created_at),
+      })),
     }, 'Lead detail retrieved');
   });
 

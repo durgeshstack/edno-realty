@@ -3,6 +3,12 @@
 import * as React from 'react';
 import { AlertTriangle, Info, Lock } from 'lucide-react';
 import type { DropdownOption } from '@real-estate/shared';
+import {
+  INDIAN_GSTIN_REGEX,
+  INDIAN_MOBILE_REGEX,
+  INDIAN_PAN_REGEX,
+  normalizeIndianMobile,
+} from '@real-estate/validation';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { Button } from '@/components/ui/button';
 import {
@@ -73,6 +79,11 @@ export function AddBuilderModal({ open, onOpenChange, onSubmit }: AddBuilderModa
   const [cityIds, setCityIds] = React.useState<number[]>([]);
   const [expiryHours, setExpiryHours] = React.useState('48');
   const [error, setError] = React.useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = React.useState<{
+    gstin?: string;
+    pan?: string;
+    contact_mobile?: string;
+  }>({});
   const [submitting, setSubmitting] = React.useState(false);
 
   React.useEffect(() => {
@@ -89,21 +100,44 @@ export function AddBuilderModal({ open, onOpenChange, onSubmit }: AddBuilderModa
       setCityIds([]);
       setExpiryHours('48');
       setError(null);
+      setFieldErrors({});
       setSubmitting(false);
     }
   }, [open]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const normalizedMobile = normalizeIndianMobile(contactMobile);
+    const normalizedGstin = gstin.trim().toUpperCase();
+    const normalizedPan = pan.trim().toUpperCase();
+    const nextFieldErrors: { gstin?: string; pan?: string; contact_mobile?: string } = {};
+
+    if (!INDIAN_MOBILE_REGEX.test(normalizedMobile)) {
+      nextFieldErrors.contact_mobile =
+        'Enter a valid 10-digit Indian mobile number starting with 6-9 (no letters)';
+    }
+    if (!INDIAN_GSTIN_REGEX.test(normalizedGstin)) {
+      nextFieldErrors.gstin = 'Enter a valid 15-character GSTIN (e.g. 08AAACA1234A1Z5)';
+    }
+    if (!INDIAN_PAN_REGEX.test(normalizedPan)) {
+      nextFieldErrors.pan = 'Enter a valid 10-character PAN (e.g. AAACA1234A)';
+    }
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      setError('Please fix the highlighted validation errors.');
+      return;
+    }
+
+    setFieldErrors({});
     setSubmitting(true);
     const res = await onSubmit({
       name,
       type,
-      gstin,
-      pan,
+      gstin: normalizedGstin,
+      pan: normalizedPan,
       rera_number: reraNumber,
       authorized_contact: authorizedContact,
-      contact_mobile: contactMobile,
+      contact_mobile: normalizedMobile,
       contact_email: contactEmail,
       login_email: loginEmail,
       city_ids: cityIds,
@@ -167,12 +201,18 @@ export function AddBuilderModal({ open, onOpenChange, onSubmit }: AddBuilderModa
               <Input
                 id="bld-gstin"
                 value={gstin}
+                maxLength={15}
                 onChange={(e) => {
                   setGstin(e.target.value.toUpperCase().slice(0, 15));
+                  setFieldErrors((p) => ({ ...p, gstin: undefined }));
                   setError(null);
                 }}
+                aria-invalid={Boolean(fieldErrors.gstin)}
                 placeholder="08AAACA1234A1Z5"
               />
+              {fieldErrors.gstin ? (
+                <p className="text-[11px] font-medium text-destructive">{fieldErrors.gstin}</p>
+              ) : null}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="bld-pan">
@@ -181,12 +221,18 @@ export function AddBuilderModal({ open, onOpenChange, onSubmit }: AddBuilderModa
               <Input
                 id="bld-pan"
                 value={pan}
+                maxLength={10}
                 onChange={(e) => {
                   setPan(e.target.value.toUpperCase().slice(0, 10));
+                  setFieldErrors((p) => ({ ...p, pan: undefined }));
                   setError(null);
                 }}
+                aria-invalid={Boolean(fieldErrors.pan)}
                 placeholder="AAACA1234A"
               />
+              {fieldErrors.pan ? (
+                <p className="text-[11px] font-medium text-destructive">{fieldErrors.pan}</p>
+              ) : null}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="bld-rera">RERA Number</Label>
@@ -207,7 +253,9 @@ export function AddBuilderModal({ open, onOpenChange, onSubmit }: AddBuilderModa
               <Input
                 id="bld-contact"
                 value={authorizedContact}
-                onChange={(e) => setAuthorizedContact(e.target.value)}
+                onChange={(e) =>
+                  setAuthorizedContact(e.target.value.replace(/[^A-Za-z\s.'-]/g, ''))
+                }
                 placeholder="Mr. Sharma"
               />
             </div>
@@ -217,10 +265,25 @@ export function AddBuilderModal({ open, onOpenChange, onSubmit }: AddBuilderModa
               </Label>
               <Input
                 id="bld-mobile"
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                pattern="[6-9][0-9]{9}"
+                autoComplete="tel"
                 value={contactMobile}
-                onChange={(e) => setContactMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                placeholder="9876543210"
+                onChange={(e) => {
+                  setContactMobile(e.target.value.replace(/\D/g, '').slice(0, 10));
+                  setFieldErrors((p) => ({ ...p, contact_mobile: undefined }));
+                  setError(null);
+                }}
+                aria-invalid={Boolean(fieldErrors.contact_mobile)}
+                placeholder="9876543210 or +91 9876543210"
               />
+              {fieldErrors.contact_mobile ? (
+                <p className="text-[11px] font-medium text-destructive">
+                  {fieldErrors.contact_mobile}
+                </p>
+              ) : null}
             </div>
           </div>
 
@@ -337,6 +400,11 @@ export function EditBuilderModal({ builder, onOpenChange, onSubmit }: EditBuilde
   const [contactEmail, setContactEmail] = React.useState('');
   const [loginEmail, setLoginEmail] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = React.useState<{
+    gstin?: string;
+    pan?: string;
+    contact_mobile?: string;
+  }>({});
   const [submitting, setSubmitting] = React.useState(false);
 
   React.useEffect(() => {
@@ -351,6 +419,7 @@ export function EditBuilderModal({ builder, onOpenChange, onSubmit }: EditBuilde
       setContactEmail(builder.contact_email);
       setLoginEmail(builder.login_email);
       setError(null);
+      setFieldErrors({});
       setSubmitting(false);
     }
   }, [builder]);
@@ -358,15 +427,37 @@ export function EditBuilderModal({ builder, onOpenChange, onSubmit }: EditBuilde
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!builder) return;
+    const normalizedMobile = normalizeIndianMobile(contactMobile);
+    const normalizedGstin = gstin.trim().toUpperCase();
+    const normalizedPan = pan.trim().toUpperCase();
+    const nextFieldErrors: { gstin?: string; pan?: string; contact_mobile?: string } = {};
+
+    if (!INDIAN_MOBILE_REGEX.test(normalizedMobile)) {
+      nextFieldErrors.contact_mobile =
+        'Enter a valid 10-digit Indian mobile number starting with 6-9 (no letters)';
+    }
+    if (!INDIAN_GSTIN_REGEX.test(normalizedGstin)) {
+      nextFieldErrors.gstin = 'Enter a valid 15-character GSTIN (e.g. 08AAACA1234A1Z5)';
+    }
+    if (!INDIAN_PAN_REGEX.test(normalizedPan)) {
+      nextFieldErrors.pan = 'Enter a valid 10-character PAN (e.g. AAACA1234A)';
+    }
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      setError('Please fix the highlighted validation errors.');
+      return;
+    }
+
+    setFieldErrors({});
     setSubmitting(true);
     const res = await onSubmit(builder.id, {
       name,
       type,
-      gstin,
-      pan,
+      gstin: normalizedGstin,
+      pan: normalizedPan,
       rera_number: reraNumber,
       authorized_contact: authorizedContact,
-      contact_mobile: contactMobile,
+      contact_mobile: normalizedMobile,
       contact_email: contactEmail,
       login_email: loginEmail,
     });
@@ -450,16 +541,33 @@ export function EditBuilderModal({ builder, onOpenChange, onSubmit }: EditBuilde
               <Input
                 id="edit-bld-contact"
                 value={authorizedContact}
-                onChange={(e) => setAuthorizedContact(e.target.value)}
+                onChange={(e) =>
+                  setAuthorizedContact(e.target.value.replace(/[^A-Za-z\s.'-]/g, ''))
+                }
               />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="edit-bld-mobile">Contact Mobile</Label>
               <Input
                 id="edit-bld-mobile"
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                pattern="[6-9][0-9]{9}"
+                autoComplete="tel"
                 value={contactMobile}
-                onChange={(e) => setContactMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                onChange={(e) => {
+                  setContactMobile(e.target.value.replace(/\D/g, '').slice(0, 10));
+                  setFieldErrors((p) => ({ ...p, contact_mobile: undefined }));
+                  setError(null);
+                }}
+                aria-invalid={Boolean(fieldErrors.contact_mobile)}
               />
+              {fieldErrors.contact_mobile ? (
+                <p className="text-[11px] font-medium text-destructive">
+                  {fieldErrors.contact_mobile}
+                </p>
+              ) : null}
             </div>
           </div>
 

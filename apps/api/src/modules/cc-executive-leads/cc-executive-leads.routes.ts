@@ -7,10 +7,12 @@ export async function ccExecutiveLeadsRoutes(app: FastifyInstance): Promise<void
 
   // Static routes BEFORE /:id
   app.get('/', { preHandler }, ccExecutiveLeadsController.list);
+  app.get('/pool', { preHandler }, ccExecutiveLeadsController.pool);
   app.get('/filters', { preHandler }, ccExecutiveLeadsController.filters);
   app.get('/export', { preHandler }, ccExecutiveLeadsController.exportExcel);
 
   app.get('/:id', { preHandler }, ccExecutiveLeadsController.detail);
+  app.post('/:id/claim', { preHandler }, ccExecutiveLeadsController.claim);
   app.post('/:id/call', { preHandler }, ccExecutiveLeadsController.logCall);
   app.patch('/:id/status', { preHandler }, ccExecutiveLeadsController.updateStatus);
   app.post('/:id/schedule-followup', { preHandler }, ccExecutiveLeadsController.scheduleFollowup);
