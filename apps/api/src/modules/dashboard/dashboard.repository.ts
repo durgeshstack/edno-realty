@@ -240,12 +240,15 @@ export class DashboardRepository {
     if (f.builderIds.length > 0) projectsQ.whereIn('p.builder_id', f.builderIds);
     if (f.projectIds.length > 0) projectsQ.whereIn('p.id', f.projectIds);
 
-    const partnersQ = this.database('partners as pt').whereNull('pt.deleted_at');
+    const partnersQ = this.database('partners as pt')
+      .whereNull('pt.deleted_at')
+      .whereNotIn('pt.status', ['rejected', 'deactivated']);
     if (f.cityIds.length > 0) {
       partnersQ.whereExists(function () {
         this.select(1)
           .from('partner_city_mappings as pcm')
           .whereRaw('pcm.partner_id = pt.id')
+          .andWhere('pcm.status', 'active')
           .whereIn('pcm.city_id', f.cityIds);
       });
     }
@@ -1200,6 +1203,7 @@ export class DashboardRepository {
       this.database('partner_city_mappings as pcm')
         .join('partners as pt', 'pt.id', 'pcm.partner_id')
         .where('pcm.city_id', cityId)
+        .andWhere('pcm.status', 'active')
         .whereNull('pt.deleted_at')
         .andWhere('pt.status', 'approved')
         .where('pcm.created_at', '<=', toTs)
@@ -1208,6 +1212,7 @@ export class DashboardRepository {
       this.database('partner_city_mappings as pcm')
         .join('partners as pt', 'pt.id', 'pcm.partner_id')
         .where('pcm.city_id', cityId)
+        .andWhere('pcm.status', 'active')
         .whereNull('pt.deleted_at')
         .andWhere('pt.status', 'approved')
         .where('pcm.created_at', '<=', prevToTs)

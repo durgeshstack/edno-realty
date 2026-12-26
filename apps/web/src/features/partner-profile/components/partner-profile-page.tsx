@@ -682,7 +682,15 @@ export function PartnerProfilePage(): React.JSX.Element {
                     </p>
                     <div className="space-y-1.5">
                       <Label htmlFor="pf-mobile">New Mobile</Label>
-                      <Input id="pf-mobile" value={newMobile} onChange={(e) => setNewMobile(e.target.value)} maxLength={10} />
+                      <Input
+                        id="pf-mobile"
+                        type="tel"
+                        inputMode="numeric"
+                        pattern="[6-9][0-9]{9}"
+                        value={newMobile}
+                        onChange={(e) => setNewMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                        maxLength={10}
+                      />
                     </div>
                     <div className="flex justify-end gap-2">
                       <Button variant="outline" size="sm" onClick={() => setModal(null)}>Cancel</Button>

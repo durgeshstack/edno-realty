@@ -6,6 +6,7 @@ import {
   ValidationError,
 } from '../../core/errors/index.js';
 import { logAudit } from '../audit/audit.service.js';
+import { generateCommissionsForConfirmedBooking } from '../bookings/booking-commission-generator.js';
 import {
   CRM_MANUAL_STATUS_BLOCKLIST,
   CRM_SLA_TARGET_MINUTES,
@@ -779,6 +780,7 @@ export class CrmWorkspaceService {
         await trx('leads')
           .where({ id: bk.lead_id })
           .update({ status: 'booking_verified', updated_at: trx.fn.now() });
+        await generateCommissionsForConfirmedBooking(trx, { bookingId, entryBy: actor.userId });
       }
 
       await trx('booking_status_history').insert({

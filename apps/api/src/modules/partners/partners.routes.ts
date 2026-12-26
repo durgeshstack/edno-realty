@@ -82,7 +82,10 @@ function generateReferralCode(base: string, id: number): string {
 
 async function invalidateDashboard(): Promise<void> {
   try {
-    await cacheInvalidatePattern('dashboard:super_admin:*');
+    await Promise.all([
+      cacheInvalidatePattern('dashboard:super_admin:*'),
+      cacheInvalidatePattern('dashboard:city_admin:*'),
+    ]);
   } catch (err) {
     logger.warn({ err }, 'Failed to invalidate dashboard cache after partner change');
   }
@@ -384,7 +387,12 @@ export async function partnersRoutes(app: FastifyInstance): Promise<void> {
           category: reqRow.category,
           pan: reqRow.pan,
           pan_verified: true,
-          kyc_documents: reqRow.kyc_documents,
+          kyc_documents:
+            reqRow.kyc_documents == null
+              ? '[]'
+              : typeof reqRow.kyc_documents === 'string'
+                ? reqRow.kyc_documents
+                : JSON.stringify(reqRow.kyc_documents),
           kyc_status: 'verified',
           bank_account_name: reqRow.bank_account_name,
           bank_account_number: reqRow.bank_account_number,

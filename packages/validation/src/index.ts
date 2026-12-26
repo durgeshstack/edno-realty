@@ -13,3 +13,4 @@ export * from './customers.js';
 export * from './city-external.js';
 export * from './city-commissions.js';
 export * from './city-communications.js';
+export * from './project-categories.js';

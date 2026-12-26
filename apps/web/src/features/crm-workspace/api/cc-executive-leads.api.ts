@@ -288,3 +288,45 @@ export async function downloadCceLeadsExcel(params: CceLeadsQueryParams): Promis
   URL.revokeObjectURL(objectUrl);
   return fileName;
 }
+
+export interface CcePoolLeadItem {
+  id: number;
+  lead_code: string;
+  customer: { name: string; mobile: string };
+  project: { id: number; name: string } | null;
+  source: string;
+  source_display: string;
+  status: string;
+  status_display: string;
+  created_at: string;
+}
+
+export interface CcePoolLeadsResponse {
+  data: CcePoolLeadItem[];
+  pagination: {
+    current_page: number;
+    per_page: number;
+    total: number;
+    total_pages: number;
+  };
+}
+
+export async function fetchCcePoolLeads(params: {
+  search?: string;
+  source?: string;
+  project_id?: number;
+  page?: number;
+  limit?: number;
+}) {
+  const res = await apiClient.get<ApiSuccessResponse<CcePoolLeadsResponse>>(`${BASE}/pool`, {
+    params: params as Record<string, string | number | undefined>,
+  });
+  return res.data;
+}
+
+export async function claimCcePoolLead(leadId: number) {
+  const res = await apiClient.post<
+    ApiSuccessResponse<{ id: number; lead_code: string; status: string; message: string }>
+  >(`${BASE}/${leadId}/claim`);
+  return res.data;
+}

@@ -253,7 +253,9 @@ export function AddBuilderModal({ open, onOpenChange, onSubmit }: AddBuilderModa
               <Input
                 id="bld-contact"
                 value={authorizedContact}
-                onChange={(e) => setAuthorizedContact(e.target.value)}
+                onChange={(e) =>
+                  setAuthorizedContact(e.target.value.replace(/[^A-Za-z\s.'-]/g, ''))
+                }
                 placeholder="Mr. Sharma"
               />
             </div>
@@ -265,21 +267,13 @@ export function AddBuilderModal({ open, onOpenChange, onSubmit }: AddBuilderModa
                 id="bld-mobile"
                 type="tel"
                 inputMode="numeric"
-                maxLength={16}
+                maxLength={10}
+                pattern="[6-9][0-9]{9}"
                 autoComplete="tel"
                 value={contactMobile}
                 onChange={(e) => {
-                  const raw = e.target.value;
-                  setContactMobile(raw);
-                  const normalized = normalizeIndianMobile(raw);
-                  if (raw.trim() && !INDIAN_MOBILE_REGEX.test(normalized) && /[a-zA-Z]/.test(raw)) {
-                    setFieldErrors((p) => ({
-                      ...p,
-                      contact_mobile: 'Mobile number cannot contain letters',
-                    }));
-                  } else {
-                    setFieldErrors((p) => ({ ...p, contact_mobile: undefined }));
-                  }
+                  setContactMobile(e.target.value.replace(/\D/g, '').slice(0, 10));
+                  setFieldErrors((p) => ({ ...p, contact_mobile: undefined }));
                   setError(null);
                 }}
                 aria-invalid={Boolean(fieldErrors.contact_mobile)}
@@ -547,7 +541,9 @@ export function EditBuilderModal({ builder, onOpenChange, onSubmit }: EditBuilde
               <Input
                 id="edit-bld-contact"
                 value={authorizedContact}
-                onChange={(e) => setAuthorizedContact(e.target.value)}
+                onChange={(e) =>
+                  setAuthorizedContact(e.target.value.replace(/[^A-Za-z\s.'-]/g, ''))
+                }
               />
             </div>
             <div className="space-y-1.5">
@@ -556,21 +552,13 @@ export function EditBuilderModal({ builder, onOpenChange, onSubmit }: EditBuilde
                 id="edit-bld-mobile"
                 type="tel"
                 inputMode="numeric"
-                maxLength={16}
+                maxLength={10}
+                pattern="[6-9][0-9]{9}"
                 autoComplete="tel"
                 value={contactMobile}
                 onChange={(e) => {
-                  const raw = e.target.value;
-                  setContactMobile(raw);
-                  const normalized = normalizeIndianMobile(raw);
-                  if (raw.trim() && !INDIAN_MOBILE_REGEX.test(normalized) && /[a-zA-Z]/.test(raw)) {
-                    setFieldErrors((p) => ({
-                      ...p,
-                      contact_mobile: 'Mobile number cannot contain letters',
-                    }));
-                  } else {
-                    setFieldErrors((p) => ({ ...p, contact_mobile: undefined }));
-                  }
+                  setContactMobile(e.target.value.replace(/\D/g, '').slice(0, 10));
+                  setFieldErrors((p) => ({ ...p, contact_mobile: undefined }));
                   setError(null);
                 }}
                 aria-invalid={Boolean(fieldErrors.contact_mobile)}

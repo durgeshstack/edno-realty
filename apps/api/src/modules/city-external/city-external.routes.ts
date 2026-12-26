@@ -679,7 +679,7 @@ export async function cityExternalRoutes(app: FastifyInstance): Promise<void> {
     const paid = toNum(commRow?.paid);
     const stats: CityPartnersStatsResponse = {
       city_id: city.id,
-      total_partners: rows.length,
+      total_partners: by_status.approved ?? 0,
       by_category,
       by_status,
       total_leads_from_partners: toNum(leadsCnt?.cnt),

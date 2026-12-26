@@ -11,12 +11,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Eye,
   LayoutDashboard,
   ListFilter,
   Loader2,
   Phone,
   RefreshCw,
   Search,
+  Tag,
   User,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -34,7 +36,13 @@ import {
 } from '../api/sales-executive-leads.api';
 import { formatRelativeTime } from '../utils/cc-manager-dashboard.utils';
 import { CrmShell, type CrmNavItem } from './crm-shell';
-import { SeCallModal, type SeModalLeadTarget } from './se-lead-modals';
+import {
+  SeCallModal,
+  SeCreateBookingModal,
+  SeScheduleSiteVisitModal,
+  SeStatusModal,
+  type SeModalLeadTarget,
+} from './se-lead-modals';
 
 const ALLOWED_ROLES = ['sales_executive'] as const;
 
@@ -77,6 +85,9 @@ export function SalesExecutiveLeadsListPage() {
   const [page, setPage] = React.useState(Number(searchParams.get('page') ?? '1') || 1);
   const [exporting, setExporting] = React.useState(false);
   const [callTarget, setCallTarget] = React.useState<SeModalLeadTarget | null>(null);
+  const [statusTarget, setStatusTarget] = React.useState<SeModalLeadTarget | null>(null);
+  const [visitTarget, setVisitTarget] = React.useState<SeModalLeadTarget | null>(null);
+  const [bookingTarget, setBookingTarget] = React.useState<SeModalLeadTarget | null>(null);
 
   // Sync status/booking_status when navigating via sidebar links
   const urlStatus = searchParams.get('status') ?? 'all';
@@ -236,30 +247,93 @@ export function SalesExecutiveLeadsListPage() {
                         <th className="px-4 py-3">Booking</th>
                         <th className="px-4 py-3">Status</th>
                         <th className="px-4 py-3">SLA</th>
-                        <th className="px-4 py-3 text-right">Action</th>
+                        <th className="whitespace-nowrap px-4 py-3 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
-                      {rows.map((lead) => (
+                      {rows.map((lead) => {
+                        const target: SeModalLeadTarget = {
+                          id: lead.id,
+                          lead_code: lead.lead_code,
+                          customer_name: lead.customer.name,
+                          customer_mobile: lead.customer.mobile,
+                          project_id: lead.project?.id ?? null,
+                          project_name: lead.project?.name ?? null,
+                          current_status: lead.status,
+                        };
+                        const isTerminal = ['not_interested', 'lost', 'invalid', 'cancelled'].includes(lead.status);
+                        const readyToBook = lead.status === 'ready_for_booking' || lead.site_visit.latest_status === 'completed';
+                        return (
                         <tr key={lead.id} onClick={() => router.push(`/crm/sales-executive/leads/${lead.id}`)} className="cursor-pointer transition-colors hover:bg-portal-surface-low/50">
-                          <td className="px-4 py-3">
-                            <Link href={`/crm/sales-executive/leads/${lead.id}`} onClick={(e) => e.stopPropagation()} className="font-mono font-bold text-gold-bronze hover:underline">{lead.lead_code}</Link>
+                          <td className="whitespace-nowrap px-4 py-3">
+                            <Link href={`/crm/sales-executive/leads/${lead.id}`} onClick={(e) => e.stopPropagation()} className="font-mono font-semibold text-primary hover:underline">{lead.lead_code}</Link>
                             <p className="text-[11px] text-muted-foreground">{formatRelativeTime(lead.created_at)}</p>
                           </td>
-                          <td className="px-4 py-3"><p className="font-semibold text-foreground">{lead.customer.name}</p><p className="font-mono text-[11px] text-muted-foreground">{lead.customer.mobile}</p></td>
-                          <td className="px-4 py-3">{lead.project?.name ?? '—'}</td>
-                          <td className="px-4 py-3"><span className="rounded bg-portal-surface-low px-2 py-0.5 text-[11px]">{lead.source_display}</span></td>
-                          <td className="px-4 py-3 capitalize">{lead.site_visit.latest_status ? lead.site_visit.latest_status.replace(/_/g, ' ') : '—'}{lead.site_visit.next_scheduled_date ? ` (${lead.site_visit.next_scheduled_date})` : ''}</td>
-                          <td className="px-4 py-3 capitalize">{lead.booking.latest_status ? lead.booking.latest_status.replace(/_/g, ' ') : '—'}</td>
-                          <td className="px-4 py-3"><span className="rounded-full bg-portal-surface-low px-2 py-0.5 text-[11px] font-semibold">{lead.status_display}</span></td>
-                          <td className="px-4 py-3"><span className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize', lead.sla.status === 'breached' ? 'bg-destructive/15 text-destructive' : lead.sla.status === 'at_risk' ? 'bg-gold-tint text-gold-tint-foreground' : 'bg-emerald-tint/60 text-emerald-tint-foreground')}>{lead.sla.status.replace('_', ' ')}</span></td>
-                          <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                            <Button type="button" size="sm" onClick={() => setCallTarget({ id: lead.id, lead_code: lead.lead_code, customer_name: lead.customer.name, customer_mobile: lead.customer.mobile, project_id: lead.project?.id ?? null, project_name: lead.project?.name ?? null, current_status: lead.status })} className="h-8 gap-1.5 text-xs">
-                              <Phone className="h-3.5 w-3.5" /> Call Now
-                            </Button>
+                          <td className="whitespace-nowrap px-4 py-3"><p className="font-semibold text-foreground">{lead.customer.name}</p><p className="tabular-nums text-[11px] text-muted-foreground">{lead.customer.mobile}</p></td>
+                          <td className="whitespace-nowrap px-4 py-3">{lead.project?.name ?? '—'}</td>
+                          <td className="whitespace-nowrap px-4 py-3"><span className="rounded bg-portal-surface-low px-2 py-0.5 text-[11px]">{lead.source_display}</span></td>
+                          <td className="whitespace-nowrap px-4 py-3 capitalize">{lead.site_visit.latest_status ? lead.site_visit.latest_status.replace(/_/g, ' ') : '—'}{lead.site_visit.next_scheduled_date ? ` (${lead.site_visit.next_scheduled_date})` : ''}</td>
+                          <td className="whitespace-nowrap px-4 py-3 capitalize">{lead.booking.latest_status ? lead.booking.latest_status.replace(/_/g, ' ') : '—'}</td>
+                          <td className="whitespace-nowrap px-4 py-3"><span className="rounded-full bg-portal-surface-low px-2 py-0.5 text-[11px] font-semibold">{lead.status_display}</span></td>
+                          <td className="whitespace-nowrap px-4 py-3"><span className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize', lead.sla.status === 'breached' ? 'bg-destructive/15 text-destructive' : lead.sla.status === 'at_risk' ? 'bg-gold-tint text-gold-tint-foreground' : 'bg-emerald-tint/60 text-emerald-tint-foreground')}>{lead.sla.status.replace('_', ' ')}</span></td>
+                          <td className="whitespace-nowrap px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              {!isTerminal && lead.project?.id ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant={readyToBook ? 'default' : 'outline'}
+                                  onClick={() => setBookingTarget(target)}
+                                  className="h-7 gap-1 px-2.5 text-[11px]"
+                                >
+                                  <Building2 className="h-3 w-3" /> Book
+                                </Button>
+                              ) : null}
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant={readyToBook ? 'outline' : 'default'}
+                                onClick={() => setCallTarget(target)}
+                                className="h-7 gap-1 px-2.5 text-[11px]"
+                              >
+                                <Phone className="h-3 w-3" /> Call
+                              </Button>
+                              {!isTerminal && lead.project?.id ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => setVisitTarget(target)}
+                                  className="h-7 gap-1 px-2.5 text-[11px]"
+                                >
+                                  <CalendarCheck className="h-3 w-3" /> Visit
+                                </Button>
+                              ) : null}
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setStatusTarget(target)}
+                                className="h-7 gap-1 px-2.5 text-[11px]"
+                              >
+                                <Tag className="h-3 w-3" /> Status
+                              </Button>
+                              <Button
+                                asChild
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 gap-1 px-2 text-[11px]"
+                              >
+                                <Link href={`/crm/sales-executive/leads/${lead.id}`}>
+                                  <Eye className="h-3 w-3" /> View
+                                </Link>
+                              </Button>
+                            </div>
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -278,6 +352,9 @@ export function SalesExecutiveLeadsListPage() {
           </Card>
 
           <SeCallModal lead={callTarget} onClose={() => setCallTarget(null)} onSuccess={async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['se-leads'] }), queryClient.invalidateQueries({ queryKey: ['se-dash'] })]); }} />
+          <SeStatusModal lead={statusTarget} onClose={() => setStatusTarget(null)} onSuccess={async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['se-leads'] }), queryClient.invalidateQueries({ queryKey: ['se-dash'] })]); }} />
+          <SeScheduleSiteVisitModal lead={visitTarget} onClose={() => setVisitTarget(null)} onSuccess={async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['se-leads'] }), queryClient.invalidateQueries({ queryKey: ['se-dash'] })]); }} />
+          <SeCreateBookingModal lead={bookingTarget} open={bookingTarget !== null} onClose={() => setBookingTarget(null)} onSuccess={async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['se-leads'] }), queryClient.invalidateQueries({ queryKey: ['se-dash'] })]); }} />
         </div>
       )}
     </CrmShell>

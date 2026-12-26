@@ -8,7 +8,7 @@ export type BuilderProjectStatus =
   | 'rejected'
   | 'archived';
 
-export type BuilderProjectType = 'residential' | 'commercial';
+export type BuilderProjectType = 'residential' | 'commercial' | 'industrial';
 export type ProjectMediaType = 'image' | 'video' | 'floor_plan' | 'brochure' | 'price_list';
 export type InitialUnitStatus = 'available' | 'on_hold' | 'blocked';
 
@@ -72,6 +72,9 @@ export interface BuilderProjectDetail {
   status: BuilderProjectStatus;
   project_type: BuilderProjectType;
   city: { id: number; name: string };
+  categories?: Array<{ id: number; code: string; name: string }>;
+  sub_categories?: Array<{ id: number; code: string; name: string }>;
+  unit_types?: string[];
   location: string;
   latitude: number | null;
   longitude: number | null;
@@ -113,7 +116,9 @@ export interface BuilderProjectStatsResponse {
 export interface CreateBuilderProjectPayload {
   name: string;
   city_id: number;
-  project_type: BuilderProjectType;
+  project_type?: BuilderProjectType;
+  sub_category_ids?: number[];
+  attributes?: Record<string, unknown>;
   location: string;
   latitude: number;
   longitude: number;

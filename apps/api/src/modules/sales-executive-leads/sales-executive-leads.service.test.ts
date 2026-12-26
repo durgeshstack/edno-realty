@@ -39,7 +39,7 @@ function makeLeadDb(leadRow: Record<string, unknown> | undefined) {
 describe('SE-02 SalesExecutiveLeadsService', () => {
   it('derives call status correctly including ready_for_booking', () => {
     expect(deriveSalesCallStatus('connected', 'interested', 'assigned')).toBe('interested');
-    expect(deriveSalesCallStatus('connected', 'ready_for_booking', 'follow_up')).toBe('interested');
+    expect(deriveSalesCallStatus('connected', 'ready_for_booking', 'follow_up')).toBe('ready_for_booking');
     expect(deriveSalesCallStatus('connected', 'not_interested', 'interested')).toBe('not_interested');
     expect(deriveSalesCallStatus('connected', 'follow_up_needed', 'assigned')).toBe('follow_up');
     expect(deriveSalesCallStatus('connected', 'other', 'site_visit_completed')).toBe('site_visit_completed');

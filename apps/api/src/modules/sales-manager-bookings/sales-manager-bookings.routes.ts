@@ -5,6 +5,7 @@ import { ConflictError, ForbiddenError, NotFoundError } from '../../core/errors/
 import { cacheInvalidatePattern } from '../../core/redis/index.js';
 import { authenticate, requireRoles } from '../../middleware/auth.middleware.js';
 import { logAudit } from '../audit/audit.service.js';
+import { generateCommissionsForConfirmedBooking } from '../bookings/booking-commission-generator.js';
 import { sendSuccess } from '../../utils/response.js';
 import { parseOrThrow } from '../../utils/validate.js';
 import { buildSmXlsx, getSmAuditMeta, getSmScopeFromRequest, type SmScope } from '../sales-manager-dashboard/sales-manager-scope.js';
@@ -241,6 +242,10 @@ export async function salesManagerBookingsRoutes(app: FastifyInstance): Promise<
         notes: body.notes ?? 'CRM verified by Sales Manager',
       });
       await trx('units').where({ id: b.unit_id }).update({ status: 'booked', updated_at: trx.fn.now() });
+      if (b.lead_id) {
+        await trx('leads').where({ id: b.lead_id }).update({ status: 'booking_verified', updated_at: trx.fn.now() });
+      }
+      await generateCommissionsForConfirmedBooking(trx, { bookingId: id, entryBy: scope.managerId });
       await logAudit({ user_type: 'user', user_id: scope.managerId, entity_type: 'booking', entity_id: id, entity_label: String(b.booking_code), city_id: scope.cityId, action: 'crm_verify', old_value: { status: b.status }, new_value: { status: 'confirmed', crm_verified_by: scope.managerId, notes: body.notes ?? null }, ip_address: meta.ipAddress, user_agent: meta.userAgent }, trx);
       return { id, status: 'confirmed', message: 'Booking CRM-verified and confirmed.' };
     });

@@ -509,8 +509,12 @@ export function BuilderProfilePage(): React.JSX.Element {
               <Label htmlFor="contact-mobile">Contact Mobile *</Label>
               <Input
                 id="contact-mobile"
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                pattern="[6-9][0-9]{9}"
                 value={contactMobile}
-                onChange={(e) => setContactMobile(e.target.value)}
+                onChange={(e) => setContactMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
                 required
               />
             </div>

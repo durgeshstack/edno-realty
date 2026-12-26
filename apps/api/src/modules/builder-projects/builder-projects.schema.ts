@@ -25,14 +25,20 @@ export const listBuilderProjectsQuerySchema = z.object({
 export const createBuilderProjectSchema = z.object({
   name: z.string().trim().min(2, 'Name must be at least 2 characters').max(200),
   city_id: z.coerce.number().int().positive('City is required'),
-  project_type: z.enum(['residential', 'commercial']),
+  project_type: z.enum(['residential', 'commercial', 'industrial']).optional().default('residential'),
+  sub_category_ids: z
+    .array(z.coerce.number().int().positive())
+    .max(5, 'Select at most 5 sub-categories')
+    .optional()
+    .default([]),
+  attributes: z.record(z.unknown()).optional().default({}),
   location: z.string().trim().min(5, 'Location must be at least 5 characters').max(500),
   latitude: z.coerce.number().min(-90).max(90),
   longitude: z.coerce.number().min(-180).max(180),
   place_id: z.string().trim().max(255).nullable().optional(),
   description: z.string().trim().min(10, 'Description must be at least 10 characters').max(2000),
   rera_number: z.string().trim().max(50).nullable().optional(),
-  total_floors: z.coerce.number().int().min(1).max(100).nullable().optional(),
+  total_floors: z.coerce.number().int().min(1).max(200).nullable().optional(),
   amenities: z.string().trim().max(500).nullable().optional(),
   parking: z.string().trim().max(100).nullable().optional(),
 });

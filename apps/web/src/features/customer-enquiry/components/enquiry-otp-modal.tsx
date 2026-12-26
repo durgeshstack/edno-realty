@@ -277,8 +277,10 @@ export function EnquiryOtpModal({
                     id="cp03-mobile"
                     type="tel"
                     inputMode="numeric"
+                    maxLength={10}
+                    pattern="[6-9][0-9]{9}"
                     value={mobile}
-                    onChange={(e) => setMobile(e.target.value)}
+                    onChange={(e) => setMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
                     placeholder="9876543210"
                     required
                   />

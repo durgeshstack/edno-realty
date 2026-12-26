@@ -5,7 +5,7 @@ import { ThemeProvider } from 'next-themes';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { GlobalFeedbackModal } from '@/components/common/feedback-modal';
-import { configureApiClient, getApiBaseUrl } from '@/lib/api-client';
+import { ApiClientError, configureApiClient, getApiBaseUrl } from '@/lib/api-client';
 import { useAuthStore } from '@/stores/auth-store';
 
 function ensureApiClientConfigured() {
@@ -43,7 +43,12 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         defaultOptions: {
           queries: {
             staleTime: 60_000,
-            retry: 1,
+            retry: (failureCount, error) => {
+              if (error instanceof ApiClientError && error.status === 429) {
+                return false;
+              }
+              return failureCount < 1;
+            },
             refetchOnWindowFocus: false,
           },
         },

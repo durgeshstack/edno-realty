@@ -241,9 +241,16 @@ export function EarlyAccessCard({
                 <Input
                   id="phone"
                   type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  pattern="[6-9][0-9]{9}"
                   placeholder="9876543210"
                   className="rounded-xl"
-                  {...form.register('phone')}
+                  {...form.register('phone', {
+                    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                      e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10);
+                    },
+                  })}
                 />
               </FormFieldWrapper>
 

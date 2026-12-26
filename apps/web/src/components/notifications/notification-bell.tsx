@@ -34,15 +34,24 @@ export function NotificationBell(): React.JSX.Element {
   const [items, setItems] = React.useState<WebNotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = React.useState(0);
   const [loading, setLoading] = React.useState(false);
+  const stoppedRef = React.useRef(false);
 
   const fetchUnreadCount = React.useCallback(async () => {
+    if (stoppedRef.current) return;
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
     try {
       const res = await apiClient.get<ApiSuccessResponse<{ unread_count: number }>>(
         '/notifications/unread-count',
       );
       setUnreadCount(res.data.unread_count ?? 0);
-    } catch {
-      // Ignore transient errors in header bell
+    } catch (err: unknown) {
+      const status =
+        typeof err === 'object' && err !== null && 'status' in err
+          ? Number((err as { status?: unknown }).status)
+          : 0;
+      if (status === 401 || status === 403 || status === 429) {
+        stoppedRef.current = true;
+      }
     }
   }, []);
 
@@ -65,8 +74,17 @@ export function NotificationBell(): React.JSX.Element {
     void fetchUnreadCount();
     const timer = setInterval(() => {
       void fetchUnreadCount();
-    }, 30_000);
-    return () => clearInterval(timer);
+    }, 120_000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void fetchUnreadCount();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [fetchUnreadCount]);
 
   React.useEffect(() => {

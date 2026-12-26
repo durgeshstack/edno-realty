@@ -24,7 +24,12 @@ const createBuilderSchema = z.object({
   gstin: indianGstinSchema,
   pan: indianPanSchema,
   rera_number: z.string().trim().max(100).optional().default(''),
-  authorized_contact: z.string().trim().min(2).max(150),
+  authorized_contact: z
+    .string()
+    .trim()
+    .min(2)
+    .max(150)
+    .regex(/^[A-Za-z\s.'-]+$/, 'Authorized contact must contain only letters'),
   contact_mobile: indianMobileSchema,
   contact_email: z.string().trim().email().max(255),
   login_email: z.string().trim().email().max(255),
@@ -38,7 +43,12 @@ const updateBuilderSchema = z.object({
   gstin: indianGstinSchema,
   pan: indianPanSchema,
   rera_number: z.string().trim().max(100).optional().default(''),
-  authorized_contact: z.string().trim().min(2).max(150),
+  authorized_contact: z
+    .string()
+    .trim()
+    .min(2)
+    .max(150)
+    .regex(/^[A-Za-z\s.'-]+$/, 'Authorized contact must contain only letters'),
   contact_mobile: indianMobileSchema,
   contact_email: z.string().trim().email().max(255),
   login_email: z.string().trim().email().max(255),
