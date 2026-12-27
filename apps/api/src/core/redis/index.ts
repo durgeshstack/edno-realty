@@ -23,8 +23,11 @@ export function getRedisClient(): Redis {
     tls: {},
     keyPrefix: env.REDIS_KEY_PREFIX,
     lazyConnect: true,
-    maxRetriesPerRequest: 3,
+    maxRetriesPerRequest: 1,
+    connectTimeout: 1000,
+    commandTimeout: 500,
     enableReadyCheck: true,
+    enableOfflineQueue: false,
     retryStrategy(times) {
       if (times > 5) return null;
       return Math.min(times * 200, 2000);
@@ -50,10 +53,11 @@ export function buildCacheKey(...parts: Array<string | number>): string {
 }
 
 export async function cacheGet<T>(key: string): Promise<T | null> {
-  const client = getRedisClient();
-  const raw = await client.get(key);
-  if (!raw) return null;
   try {
+    const client = getRedisClient();
+    if (client.status !== 'ready') return null;
+    const raw = await client.get(key);
+    if (!raw) return null;
     return JSON.parse(raw) as T;
   } catch {
     return null;
@@ -65,36 +69,51 @@ export async function cacheSet(
   value: unknown,
   ttlSeconds: number = REDIS_TTL.MEDIUM,
 ): Promise<void> {
-  const client = getRedisClient();
-  const serialized = JSON.stringify(value);
-  await client.set(key, serialized, 'EX', ttlSeconds);
+  try {
+    const client = getRedisClient();
+    if (client.status !== 'ready') return;
+    const serialized = JSON.stringify(value);
+    await client.set(key, serialized, 'EX', ttlSeconds);
+  } catch {
+    // Non-fatal cache write failure
+  }
 }
 
 export async function cacheDelete(key: string): Promise<void> {
-  const client = getRedisClient();
-  await client.del(key);
+  try {
+    const client = getRedisClient();
+    if (client.status !== 'ready') return;
+    await client.del(key);
+  } catch {
+    // Non-fatal cache delete failure
+  }
 }
 
 export async function cacheInvalidatePattern(pattern: string): Promise<number> {
-  const client = getRedisClient();
-  const fullPattern = `${env.REDIS_KEY_PREFIX}${pattern}`;
-  let cursor = '0';
-  let deleted = 0;
+  try {
+    const client = getRedisClient();
+    if (client.status !== 'ready') return 0;
+    const fullPattern = `${env.REDIS_KEY_PREFIX}${pattern}`;
+    let cursor = '0';
+    let deleted = 0;
 
-  do {
-    const [nextCursor, keys] = await client.scan(cursor, 'MATCH', fullPattern, 'COUNT', 100);
-    cursor = nextCursor;
-    if (keys.length > 0) {
-      const strippedKeys = keys.map((k) =>
-        env.REDIS_KEY_PREFIX && k.startsWith(env.REDIS_KEY_PREFIX)
-          ? k.slice(env.REDIS_KEY_PREFIX.length)
-          : k,
-      );
-      deleted += await client.del(...strippedKeys);
-    }
-  } while (cursor !== '0');
+    do {
+      const [nextCursor, keys] = await client.scan(cursor, 'MATCH', fullPattern, 'COUNT', 100);
+      cursor = nextCursor;
+      if (keys.length > 0) {
+        const strippedKeys = keys.map((k) =>
+          env.REDIS_KEY_PREFIX && k.startsWith(env.REDIS_KEY_PREFIX)
+            ? k.slice(env.REDIS_KEY_PREFIX.length)
+            : k,
+        );
+        deleted += await client.del(...strippedKeys);
+      }
+    } while (cursor !== '0');
 
-  return deleted;
+    return deleted;
+  } catch {
+    return 0;
+  }
 }
 
 export async function checkRedisHealth(): Promise<{

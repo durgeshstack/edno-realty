@@ -9,6 +9,7 @@ import { parseOrThrow } from '../../utils/validate.js';
 
 export const PROJECT_CATEGORIES_TREE_CACHE_KEY = 'project_categories_tree_v2';
 const CACHE_TTL_SECONDS = 300; // 5 minutes
+let memoryTreeCache: { value: ProjectCategoryTreePayload; expiresAt: number } | null = null;
 
 const categoryIdParamSchema = z.object({ id: z.coerce.number().int().positive() });
 const unitTypesQuerySchema = z.object({
@@ -33,9 +34,15 @@ export interface ProjectCategoryTreePayload {
 }
 
 export async function getProjectCategoriesTree(): Promise<ProjectCategoryTreePayload> {
+  if (memoryTreeCache && memoryTreeCache.expiresAt > Date.now()) {
+    return memoryTreeCache.value;
+  }
   try {
     const cached = await cacheGet<ProjectCategoryTreePayload>(PROJECT_CATEGORIES_TREE_CACHE_KEY);
-    if (cached) return cached;
+    if (cached) {
+      memoryTreeCache = { value: cached, expiresAt: Date.now() + CACHE_TTL_SECONDS * 1000 };
+      return cached;
+    }
   } catch {
     // Fallback to DB
   }
@@ -115,6 +122,8 @@ export async function getProjectCategoriesTree(): Promise<ProjectCategoryTreePay
     }),
     field_config: fieldConfig,
   };
+
+  memoryTreeCache = { value: payload, expiresAt: Date.now() + CACHE_TTL_SECONDS * 1000 };
 
   try {
     await cacheSet(PROJECT_CATEGORIES_TREE_CACHE_KEY, payload, CACHE_TTL_SECONDS);

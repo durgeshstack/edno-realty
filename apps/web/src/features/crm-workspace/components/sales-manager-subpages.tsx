@@ -43,7 +43,16 @@ function fmtDateTime(iso: string | null | undefined): string {
 export function SalesManagerLeadsPage() {
   const sp = useSearchParams();
   const qc = useQueryClient();
+  const [searchInput, setSearchInput] = React.useState('');
   const [search, setSearch] = React.useState('');
+
+  React.useEffect(() => {
+    const t = window.setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [searchInput]);
   const [assignment, setAssignment] = React.useState(sp.get('assignment') ?? 'all');
   const [sla, setSla] = React.useState(sp.get('sla') ?? 'all');
   const [page, setPage] = React.useState(1);
@@ -147,7 +156,7 @@ export function SalesManagerLeadsPage() {
 
           <Card className="border-border bg-card shadow-card">
             <CardContent className="flex flex-wrap items-center gap-2.5 p-4">
-              <div className="relative min-w-[200px] flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" /><Input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search lead code, name, mobile..." className="h-9 bg-background pl-8 text-xs" /></div>
+              <div className="relative min-w-[200px] flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" /><Input value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Search lead code, name, mobile..." className="h-9 bg-background pl-8 text-xs" /></div>
               <div className="w-40"><StaticDropdown options={[{ value: 'all', label: 'All Assignment' }, { value: 'assigned', label: 'Assigned' }, { value: 'unassigned', label: 'Unassigned' }]} value={assignment} onChange={(v) => { if (typeof v === 'string') { setAssignment(v); setPage(1); } }} searchable={false} clearable={false} className="h-9 bg-background text-xs" /></div>
               <div className="w-36"><StaticDropdown options={[{ value: 'all', label: 'All SLA' }, { value: 'breached', label: 'Breached' }, { value: 'on_track', label: 'On Track' }]} value={sla} onChange={(v) => { if (typeof v === 'string') { setSla(v); setPage(1); } }} searchable={false} clearable={false} className="h-9 bg-background text-xs" /></div>
               <Button type="button" size="sm" onClick={() => void handleAutoAssign()} disabled={busy || (kpis?.unassigned ?? 0) === 0} className="h-9 gap-1.5 text-xs"><Sparkles className="h-3.5 w-3.5" /> Auto-Assign</Button>
