@@ -100,6 +100,113 @@ async function resolveBuilderId(req: FastifyRequest): Promise<number | null> {
 }
 
 export async function projectConfigurationsRoutes(app: FastifyInstance): Promise<void> {
+  // Builder-scoped paginated list of all variants across builder's projects (for /builder/inventory)
+  app.get(
+    '/builder',
+    { preHandler: [authenticate, requireRoles('builder', 'super_admin')] },
+    async (req: FastifyRequest, reply: FastifyReply) => {
+      const q = parseOrThrow(
+        z.object({
+          search: z.string().trim().max(120).optional(),
+          project_id: z.coerce.number().int().positive().optional(),
+          page: z.coerce.number().int().positive().default(1),
+          limit: z.coerce.number().int().min(1).max(100).default(25),
+        }),
+        req.query ?? {},
+      );
+      const builderId = await resolveBuilderId(req);
+
+      const applyFilters = (qb: ReturnType<typeof db>) => {
+        qb.whereNull('pc.deleted_at').whereNull('p.deleted_at');
+        if (builderId !== null) qb.where('p.builder_id', builderId);
+        if (q.project_id) qb.where('pc.project_id', q.project_id);
+        if (q.search) {
+          const term = `%${q.search}%`;
+          qb.where((sub) => {
+            sub
+              .whereILike('pc.variant_name', term)
+              .orWhereILike('pc.unit_type', term)
+              .orWhereILike('p.name', term)
+              .orWhereILike('p.project_code', term);
+          });
+        }
+      };
+
+      const countQb = db('project_configurations as pc').join('projects as p', 'p.id', 'pc.project_id');
+      applyFilters(countQb);
+      const countRow = await countQb.count<{ count: string }[]>('pc.id as count').first();
+      const total = Number(countRow?.count ?? 0);
+
+      const statsQb = db('project_configurations as pc').join('projects as p', 'p.id', 'pc.project_id');
+      applyFilters(statsQb);
+      const statsRow = await statsQb
+        .select(
+          db.raw('COUNT(*)::int as total_variants'),
+          db.raw('COALESCE(SUM(pc.total_units), 0)::int as total_units'),
+          db.raw('COALESCE(SUM(pc.available_units), 0)::int as available_units'),
+        )
+        .first();
+
+      const listQb = db('project_configurations as pc')
+        .join('projects as p', 'p.id', 'pc.project_id')
+        .leftJoin('cities as c', 'c.id', 'p.city_id');
+      applyFilters(listQb);
+      const rows = await listQb
+        .select(
+          'pc.*',
+          'p.name as project_name',
+          'p.project_code',
+          'p.status as project_status',
+          'p.builder_commission_percent as proj_b_pct',
+          'p.partner_commission_percent as proj_p_pct',
+          'c.name as city_name',
+        )
+        .orderBy('p.name', 'asc')
+        .orderBy('pc.sort_order', 'asc')
+        .orderBy('pc.id', 'asc')
+        .limit(q.limit)
+        .offset((q.page - 1) * q.limit);
+
+      const projectsQb = db('projects').whereNull('deleted_at').orderBy('name', 'asc').select('id', 'name', 'project_code');
+      if (builderId !== null) projectsQb.where('builder_id', builderId);
+      const projects = await projectsQb;
+
+      return sendSuccess(
+        reply,
+        {
+          data: rows.map((r) => ({
+            ...mapRow(
+              r as Record<string, unknown>,
+              nullableNum(r.proj_b_pct),
+              nullableNum(r.proj_p_pct),
+            ),
+            project_name: String(r.project_name ?? ''),
+            project_code: String(r.project_code ?? ''),
+            project_status: String(r.project_status ?? ''),
+            city_name: r.city_name ? String(r.city_name) : null,
+          })),
+          stats: {
+            total_variants: Number(statsRow?.total_variants ?? 0),
+            total_units: Number(statsRow?.total_units ?? 0),
+            available_units: Number(statsRow?.available_units ?? 0),
+          },
+          projects: projects.map((p) => ({
+            id: Number(p.id),
+            name: String(p.name ?? ''),
+            project_code: String(p.project_code ?? ''),
+          })),
+          pagination: {
+            current_page: q.page,
+            per_page: q.limit,
+            total,
+            total_pages: Math.max(1, Math.ceil(total / q.limit)),
+          },
+        },
+        'Builder inventory variants retrieved',
+      );
+    },
+  );
+
   // Public read endpoint for project view & portals
   app.get('/projects/:projectId', async (req: FastifyRequest, reply: FastifyReply) => {
     const { projectId } = parseOrThrow(projectIdParam, req.params);

@@ -43,6 +43,9 @@ import { Label } from '@/components/ui/label';
 import { resolveMediaUrl } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { ProjectConfigurationsTab } from './project-configurations-tab';
+import { useQuery } from '@tanstack/react-query';
+import type { ApiSuccessResponse } from '@real-estate/shared';
+import { apiClient } from '@/lib/api-client';
 import {
   builderProjectsApi,
   type BuilderProjectDetail,
@@ -97,6 +100,17 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
   const projectId = Number(params.id);
 
   const [project, setProject] = React.useState<BuilderProjectDetail | null>(null);
+  const configsCountQuery = useQuery({
+    queryKey: ['project-configurations', projectId],
+    enabled: Number.isInteger(projectId) && projectId > 0,
+    queryFn: async () =>
+      (
+        await apiClient.get<ApiSuccessResponse<Array<{ id: number }>>>(
+          `/project-configurations/projects/${projectId}`,
+        )
+      ).data,
+  });
+  const configsCount = configsCountQuery.data?.length ?? 0;
   const [filtersData, setFiltersData] = React.useState<BuilderProjectFiltersResponse | null>(null);
   const [activeTab, setActiveTab] = React.useState<TabKey>('basic');
   const [loading, setLoading] = React.useState(true);
@@ -460,7 +474,7 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
   }
 
   const hasCoords = project.latitude !== null && project.longitude !== null;
-  const hasUnits = project.units.length > 0;
+  const hasUnits = configsCount > 0 || project.units.length > 0;
   const hasImage = project.media.some((m) => m.media_type === 'image');
 
   return (
@@ -950,7 +964,7 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className={cn('h-4 w-4', hasUnits ? 'text-emerald-600' : 'text-destructive')} />
-              <span>At least 1 initial unit added ({project.units.length} added)</span>
+              <span>At least 1 configuration / variant added ({configsCount} added)</span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className={cn('h-4 w-4', hasImage ? 'text-emerald-600' : 'text-amber-500')} />

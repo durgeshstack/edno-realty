@@ -800,14 +800,23 @@ export async function submitBuilderProject(
     throw new BadRequestError('Project location coordinates (latitude & longitude) are required before submission.');
   }
 
-  const unitCountRow = await db('units')
-    .where({ project_id: projectId })
-    .whereNull('deleted_at')
-    .count('* as cnt')
-    .first();
+  const [configCountRow, unitCountRow] = await Promise.all([
+    db('project_configurations')
+      .where({ project_id: projectId })
+      .whereNull('deleted_at')
+      .count('* as cnt')
+      .first(),
+    db('units')
+      .where({ project_id: projectId })
+      .whereNull('deleted_at')
+      .count('* as cnt')
+      .first(),
+  ]);
 
-  if (num(unitCountRow?.cnt) < 1) {
-    throw new BadRequestError('Add at least 1 unit before submitting the project for approval.');
+  if (num(configCountRow?.cnt) < 1 && num(unitCountRow?.cnt) < 1) {
+    throw new BadRequestError(
+      'Add at least 1 configuration / variant before submitting the project for approval.',
+    );
   }
 
   await withTransaction(async (trx) => {
