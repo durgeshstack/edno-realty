@@ -12,6 +12,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { apiClient } from '@/lib/api-client';
+import { cn } from '@/lib/utils';
 
 export interface ProjectCategoryTree {
   categories: Array<{
@@ -24,9 +25,9 @@ export interface ProjectCategoryTree {
   field_config: FieldConfigMap;
 }
 
-const FIELD_META: Record<FieldKey, { label: string; type: 'number' | 'text'; placeholder: string }> = {
+const FIELD_META: Record<FieldKey, { label: string; type: 'number' | 'text' | 'yes_no'; placeholder: string }> = {
   total_floors: { label: 'Total Floors', type: 'number', placeholder: 'e.g. 12' },
-  parking: { label: 'Parking Spaces', type: 'number', placeholder: 'e.g. 250' },
+  parking: { label: 'Parking Available', type: 'yes_no', placeholder: '' },
   amenities: { label: 'Amenities (comma-separated)', type: 'text', placeholder: 'pool, gym, clubhouse' },
   dimensions: { label: 'Dimensions (L × W)', type: 'text', placeholder: 'e.g. 30x50 ft' },
   road_width_ft: { label: 'Road Width (ft)', type: 'number', placeholder: 'e.g. 40' },
@@ -181,6 +182,38 @@ export function ProjectCategoryPicker({
               : Array.isArray(rawVal)
                 ? rawVal.join(', ')
                 : String(rawVal ?? '');
+            if (meta.type === 'yes_no') {
+              const normalized =
+                rawVal === true || String(rawVal ?? '').toLowerCase() === 'yes'
+                  ? 'Yes'
+                  : rawVal === false || String(rawVal ?? '').toLowerCase() === 'no'
+                    ? 'No'
+                    : '';
+              return (
+                <div key={key} className="space-y-1.5">
+                  <Label className="text-xs">
+                    {meta.label} {isReq ? <span className="text-destructive">*</span> : null}
+                  </Label>
+                  <div className="flex gap-2">
+                    {(['Yes', 'No'] as const).map((opt) => (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => onAttributesChange({ ...attributes, [key]: opt })}
+                        className={cn(
+                          'h-9 flex-1 rounded-md border text-xs font-medium transition-colors',
+                          normalized === opt
+                            ? 'border-primary bg-primary text-primary-foreground'
+                            : 'border-input bg-background text-foreground hover:bg-muted',
+                        )}
+                      >
+                        {opt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            }
             return (
               <div key={key} className="space-y-1.5">
                 <Label htmlFor={`attr-${key}`} className="text-xs">

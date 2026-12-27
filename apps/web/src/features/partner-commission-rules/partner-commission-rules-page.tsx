@@ -20,6 +20,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { apiClient, ApiClientError } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
+import { VariantCommissionOverridesCard } from '@/features/builder-commission-rules/variant-commission-overrides-card';
 
 interface PaginationMeta {
   current_page: number;
@@ -495,6 +496,12 @@ export function PartnerCommissionRulesPage({ readOnly }: { readOnly: boolean }) 
                   ) : null}
                 </CardContent>
               </Card>
+
+              <VariantCommissionOverridesCard
+                projectId={selectedProjectId}
+                mode="partner"
+                readOnly={readOnly}
+              />
 
               <Card className="overflow-hidden border-border bg-card shadow-card">
                 <CardHeader className="space-y-3 pb-3">

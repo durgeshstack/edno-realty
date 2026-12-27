@@ -36,6 +36,10 @@ export const projectsApi = {
     );
     return res.data;
   },
+  publish: async (id: number): Promise<ProjectRecord> => {
+    const res = await apiClient.post<ApiSuccessResponse<ProjectRecord>>(`/projects/${id}/publish`);
+    return res.data;
+  },
   archive: async (id: number, reason: string): Promise<ProjectRecord> => {
     const res = await apiClient.post<ApiSuccessResponse<ProjectRecord>>(`/projects/${id}/archive`, {
       reason,

@@ -25,6 +25,7 @@ import {
   type MapLocationValue,
 } from '@/components/common/map-location-picker';
 import { StaticDropdown } from '@/components/common/static-dropdown';
+import { ProjectCategoryPicker } from '@/components/common/project-category-picker';
 import { showFeedbackFromNotice } from '@/components/common/feedback-modal';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
@@ -41,6 +42,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { resolveMediaUrl } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
+import { ProjectConfigurationsTab } from './project-configurations-tab';
 import {
   builderProjectsApi,
   type BuilderProjectDetail,
@@ -62,11 +64,13 @@ const STATUS_BADGE: Record<BuilderProjectStatus, string> = {
 };
 
 const MEDIA_TYPE_OPTIONS: DropdownOption<string>[] = [
-  { value: 'image', label: 'Project Images (JPG, PNG, WEBP · max 5 MB)' },
-  { value: 'floor_plan', label: 'Floor Plans (PDF, JPG, PNG · max 10 MB)' },
-  { value: 'brochure', label: 'Brochures (PDF · max 10 MB)' },
-  { value: 'price_list', label: 'Price Lists (PDF, XLSX · max 10 MB)' },
-  { value: 'video', label: 'Videos (MP4, MOV · max 50 MB)' },
+  { value: 'image', label: 'Project Cover Photo / Images (JPG, PNG, WEBP · max 5 MB)' },
+  { value: 'brochure', label: 'Brochure (PDF · max 10 MB)' },
+  { value: 'stilt_plan', label: 'Stilt Plan (PDF, JPG, PNG, WEBP · max 10 MB)' },
+  { value: 'club_house', label: 'Club House (JPG, PNG, WEBP, PDF · max 10 MB)' },
+  { value: 'floor_plan', label: 'Floor Plan (PDF, JPG, PNG, WEBP · max 10 MB)' },
+  { value: 'price_list', label: 'Price List (PDF, XLSX · max 10 MB)' },
+  { value: 'video', label: 'Video File (MP4, MOV · max 50 MB)' },
 ];
 
 function getDynamicUnitTypeOptions(
@@ -106,6 +110,8 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
   const [editName, setEditName] = React.useState('');
   const [editCityId, setEditCityId] = React.useState('');
   const [editType, setEditType] = React.useState<BuilderProjectType>('residential');
+  const [editSubCategoryIds, setEditSubCategoryIds] = React.useState<number[]>([]);
+  const [editAttributes, setEditAttributes] = React.useState<Record<string, unknown>>({});
   const [editDesc, setEditDesc] = React.useState('');
   const [editRera, setEditRera] = React.useState('');
   const [editFloors, setEditFloors] = React.useState('');
@@ -126,6 +132,9 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
 
   // Media upload modal
   const [mediaType, setMediaType] = React.useState<ProjectMediaType>('image');
+  const [videoLinkUrl, setVideoLinkUrl] = React.useState('');
+  const [videoLinkLabel, setVideoLinkLabel] = React.useState('');
+  const [addingVideoLink, setAddingVideoLink] = React.useState(false);
   const [selectedFiles, setSelectedFiles] = React.useState<File[]>([]);
   const [uploading, setUploading] = React.useState(false);
 
@@ -157,6 +166,8 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
     setEditName(p.name);
     setEditCityId(String(p.city.id));
     setEditType(p.project_type);
+    setEditSubCategoryIds((p.sub_categories ?? []).map((sc) => sc.id));
+    setEditAttributes((p.attributes ?? {}) as Record<string, unknown>);
     setEditDesc(p.description);
     setEditRera(p.rera_number ?? '');
     setEditFloors(p.total_floors !== null ? String(p.total_floors) : '');
@@ -214,6 +225,8 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
         name: editName.trim(),
         city_id: Number(editCityId),
         project_type: editType,
+        sub_category_ids: editSubCategoryIds,
+        attributes: editAttributes,
         location: editMapLoc.location.trim(),
         latitude: editMapLoc.latitude,
         longitude: editMapLoc.longitude,
@@ -263,6 +276,27 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to delete project.');
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleAddVideoLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!project || !videoLinkUrl.trim()) return;
+    setAddingVideoLink(true);
+    setErrorMsg(null);
+    try {
+      await builderProjectsApi.addMediaLink(project.id, {
+        url: videoLinkUrl.trim(),
+        label: videoLinkLabel.trim() || undefined,
+      });
+      setVideoLinkUrl('');
+      setVideoLinkLabel('');
+      showToast('Project video link added.');
+      await loadDetail();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to add video link.');
+    } finally {
+      setAddingVideoLink(false);
     }
   };
 
@@ -499,7 +533,7 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
           [
             { key: 'basic', label: 'Basic Info & Map', icon: MapPin },
             { key: 'media', label: `Media Gallery (${project.media.length}/20)`, icon: ImageIcon },
-            { key: 'units', label: `Units (${project.units.length})`, icon: Layers },
+            { key: 'units', label: 'Configurations / Variants', icon: Layers },
             { key: 'history', label: `Review History (${project.history.length})`, icon: History },
           ] as const
         ).map((tab) => {
@@ -565,20 +599,17 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
                     onChange={(val) => setEditCityId(typeof val === 'string' ? val : '')}
                   />
                 </div>
-                <div className="space-y-1.5">
-                  <Label>Project Type *</Label>
-                  <StaticDropdown<string>
-                    options={[
-                      { value: 'residential', label: 'Residential' },
-                      { value: 'commercial', label: 'Commercial' },
-                    ]}
-                    value={editType}
-                    onChange={(val) =>
-                      setEditType((val === 'commercial' ? 'commercial' : 'residential') as BuilderProjectType)
-                    }
-                  />
-                </div>
               </div>
+
+              <ProjectCategoryPicker
+                selectedSubCategoryIds={editSubCategoryIds}
+                onSubCategoryChange={(ids) => {
+                  setEditSubCategoryIds(ids);
+                  setErrorMsg(null);
+                }}
+                attributes={editAttributes}
+                onAttributesChange={setEditAttributes}
+              />
 
               <MapLocationPicker
                 value={editMapLoc}
@@ -741,6 +772,27 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
                   </Button>
                 </div>
               </form>
+
+              <div className="border-t border-border pt-4">
+                <h3 className="mb-3 text-sm font-semibold">Add Project Video Link (YouTube / Vimeo / URL)</h3>
+                <form onSubmit={(e) => void handleAddVideoLink(e)} className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                  <Input
+                    type="url"
+                    required
+                    value={videoLinkUrl}
+                    onChange={(e) => setVideoLinkUrl(e.target.value)}
+                    placeholder="https://www.youtube.com/watch?v=..."
+                  />
+                  <Input
+                    value={videoLinkLabel}
+                    onChange={(e) => setVideoLinkLabel(e.target.value)}
+                    placeholder="Label (optional, e.g. Project Walkthrough)"
+                  />
+                  <Button type="submit" variant="outline" disabled={addingVideoLink || !videoLinkUrl.trim()}>
+                    {addingVideoLink ? 'Saving...' : 'Add Video Link'}
+                  </Button>
+                </form>
+              </div>
             </Card>
           ) : null}
 
@@ -753,8 +805,20 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
               {project.media.map((m) => (
                 <Card key={m.id} className="overflow-hidden">
                   <div className="relative flex h-40 items-center justify-center bg-muted">
-                    {m.media_type === 'image' ? (
-                      <img src={resolveMediaUrl(m.url)} alt={m.file_name ?? 'Project image'} className="h-full w-full object-cover" />
+                    {m.media_type === 'image' ||
+                    m.mime_type?.startsWith('image/') ||
+                    (/\.(jpe?g|png|webp)$/i.test(m.file_name || m.url || '') &&
+                      m.media_type !== 'video_link') ? (
+                      <img src={resolveMediaUrl(m.url)} alt={m.file_name ?? 'Project media'} className="h-full w-full object-contain" />
+                    ) : m.media_type === 'video_link' ? (
+                      <a
+                        href={m.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3 text-center text-xs font-semibold text-primary underline"
+                      >
+                        Open Video Link
+                      </a>
                     ) : (
                       <FileText className="h-10 w-10 text-muted-foreground" />
                     )}
@@ -803,88 +867,13 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
         </div>
       ) : null}
 
-      {/* Tab 3: Units */}
+      {/* Tab 3: Configurations / Variants */}
       {activeTab === 'units' ? (
-        <Card className="space-y-4 p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-semibold">Project Units ({project.units.length})</h2>
-              {!canEditUnits ? (
-                <p className="text-xs text-muted-foreground">
-                  Post-publish unit additions or price/status updates must go through Inventory verification (BB-03).
-                </p>
-              ) : null}
-            </div>
-            {canEditUnits ? (
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" onClick={() => setBulkModalOpen(true)}>
-                  Bulk Add Units
-                </Button>
-                <Button size="sm" onClick={openAddUnitModal}>
-                  <Plus className="mr-1.5 h-3.5 w-3.5" /> Add Unit
-                </Button>
-              </div>
-            ) : null}
-          </div>
-
-          {project.units.length === 0 ? (
-            <p className="py-6 text-center text-xs text-muted-foreground">
-              No units added yet. Add at least 1 unit before submitting for approval.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-border text-muted-foreground">
-                  <tr>
-                    <th className="py-2 pr-3">Unit #</th>
-                    <th className="py-2 pr-3">Floor</th>
-                    <th className="py-2 pr-3">Type</th>
-                    <th className="py-2 pr-3">Area (sqft)</th>
-                    <th className="py-2 pr-3">Price</th>
-                    <th className="py-2 pr-3">Status</th>
-                    {canEditUnits ? <th className="py-2 text-right">Actions</th> : null}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {project.units.map((u) => (
-                    <tr key={u.id}>
-                      <td className="py-2.5 pr-3 font-mono font-medium">{u.unit_number}</td>
-                      <td className="py-2.5 pr-3">{u.floor || '—'}</td>
-                      <td className="py-2.5 pr-3">{u.unit_type}</td>
-                      <td className="py-2.5 pr-3 tabular-nums">{u.area_sqft}</td>
-                      <td className="py-2.5 pr-3 font-medium tabular-nums">{formatInr(u.price)}</td>
-                      <td className="py-2.5 pr-3 capitalize">{u.status.replace('_', ' ')}</td>
-                      {canEditUnits ? (
-                        <td className="py-2.5 text-right">
-                          <div className="inline-flex gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7"
-                              onClick={() => openEditUnitModal(u)}
-                              aria-label="Edit unit"
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7 text-destructive"
-                              onClick={() => void handleDeleteUnit(u.id)}
-                              aria-label="Delete unit"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        </td>
-                      ) : null}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
+        <ProjectConfigurationsTab
+          projectId={project.id}
+          canEdit={canEditProject}
+          unitTypeSuggestions={project.unit_types ?? []}
+        />
       ) : null}
 
       {/* Tab 4: Review History */}

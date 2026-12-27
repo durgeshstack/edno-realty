@@ -93,13 +93,13 @@ export function DiscoveryHeader({
           </button>
           <a
             href="#ecosystem"
-            className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+            className="whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             For Builders
           </a>
           <a
             href="#ecosystem"
-            className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+            className="whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             For Partners
           </a>

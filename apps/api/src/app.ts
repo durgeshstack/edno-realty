@@ -40,6 +40,7 @@ import { builderBookingsRoutes } from './modules/builder-bookings/builder-bookin
 import { builderCommissionRoutes } from './modules/builder-commission/builder-commission.routes.js';
 import { builderCommissionRulesRoutes } from './modules/builder-commission-rules/builder-commission-rules.routes.js';
 import { partnerCommissionRulesRoutes } from './modules/partner-commission-rules/partner-commission-rules.routes.js';
+import { projectConfigurationsRoutes } from './modules/project-configurations/project-configurations.routes.js';
 import { builderDashboardRoutes } from './modules/builder-dashboard/builder-dashboard.routes.js';
 import { builderInventoryRoutes } from './modules/builder-inventory/builder-inventory.routes.js';
 import { builderNotificationsRoutes } from './modules/builder-notifications/builder-notifications.routes.js';
@@ -294,6 +295,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
   await app.register(partnerCommissionRulesRoutes, {
     prefix: `${env.API_PREFIX}/partner-commission-rules`,
+  });
+  await app.register(projectConfigurationsRoutes, {
+    prefix: `${env.API_PREFIX}/project-configurations`,
   });
   await app.register(builderDashboardRoutes, { prefix: `${env.API_PREFIX}/builder/dashboard` });
   await app.register(builderInventoryRoutes, { prefix: `${env.API_PREFIX}/builder/inventory` });

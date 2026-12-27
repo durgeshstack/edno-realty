@@ -96,7 +96,7 @@ export function ProjectGallery({ projectName, media }: ProjectGalleryProps) {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div
           className={cn(
-            'group relative h-[320px] overflow-hidden rounded-xl border border-border bg-portal-surface-low shadow-card sm:h-[420px] md:h-[440px]',
+            'group relative overflow-hidden rounded-xl border border-border bg-black/90 shadow-card',
             sideThumbnails.length > 1 ? 'lg:col-span-9' : 'lg:col-span-12',
           )}
         >
@@ -117,7 +117,7 @@ export function ProjectGallery({ projectName, media }: ProjectGalleryProps) {
               <img
                 src={resolveMediaUrl(currentSlide.signed_url || currentSlide.url)}
                 alt={currentSlide.label || currentSlide.file_name || projectName}
-                className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02]"
+                className="block h-auto w-full max-h-[75vh] transition-transform duration-500 ease-out group-hover:scale-[1.01]"
               />
             </button>
           ) : null}
@@ -256,7 +256,7 @@ export function ProjectGallery({ projectName, media }: ProjectGalleryProps) {
               <img
                 src={resolveMediaUrl(currentLightboxImage.signed_url || currentLightboxImage.url)}
                 alt={currentLightboxImage.label || projectName}
-                className="max-h-full max-w-full object-contain"
+                className="h-full w-full object-contain"
               />
             ) : null}
 

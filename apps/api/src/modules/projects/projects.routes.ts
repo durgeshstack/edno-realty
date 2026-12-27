@@ -710,6 +710,83 @@ export async function projectsRoutes(app: FastifyInstance): Promise<void> {
     return sendSuccess(reply, unpublishedProject, 'Project unpublished');
   });
 
+  app.post('/:id/publish', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id } = parseOrThrow(idParamSchema, request.params);
+    const actorId = getActorId(request);
+    const actorName = getActorName(request);
+
+    await withTransaction(async (trx) => {
+      const target = await trx('projects').where({ id }).whereNull('deleted_at').first();
+      if (!target) throw new NotFoundError('Project not found');
+      if (!['draft', 'unpublished', 'auto_unpublished'].includes(String(target.status))) {
+        throw new ConflictError('Only draft or unpublished projects can be published directly');
+      }
+
+      const commPct =
+        target.builder_commission_percent !== null && target.builder_commission_percent !== undefined
+          ? Number(target.builder_commission_percent)
+          : null;
+      if (commPct === null || !Number.isFinite(commPct) || commPct <= 0) {
+        throw new ValidationError(
+          'Default Builder Commission (%) must be set (> 0%) before publishing this project.',
+        );
+      }
+
+      const fromStatus = String(target.status);
+      await trx('projects').where({ id }).update({
+        status: 'published',
+        approved_by: actorId,
+        approved_at: trx.fn.now(),
+        reviewed_by: actorName,
+        reviewed_at: trx.fn.now(),
+        published_at: trx.fn.now(),
+        unpublished_reason: null,
+        updated_at: trx.fn.now(),
+      });
+      await trx('project_review_history').insert({
+        project_id: id,
+        from_status: fromStatus,
+        to_status: 'published',
+        action: 'published',
+        actor_type: 'super_admin',
+        actor_name: actorName,
+        internal_notes: 'Re-published directly by Super Admin',
+      });
+      await trx('audit_logs').insert({
+        user_type: 'user',
+        user_id: actorId,
+        entity_type: 'project',
+        entity_id: id,
+        action: 'publish',
+        old_value: JSON.stringify({ status: fromStatus }),
+        new_value: JSON.stringify({ status: 'published', summary: `Re-published project "${target.name}"` }),
+        ip_address: request.ip,
+        user_agent: request.headers['user-agent'] ?? null,
+      });
+    });
+
+    await invalidateDashboard();
+    const payload = await listProjectsPayload(null);
+    const publishedProject = payload.projects.find((p) => p.id === id);
+    if (publishedProject?.builder.id) {
+      const b = await db('builders').where({ id: publishedProject.builder.id }).select('name', 'login_email', 'contact_email').first();
+      const to = b?.login_email || b?.contact_email;
+      if (to) {
+        await emailService.queueEmailSafe({
+          to: String(to),
+          ...emailTemplates.projectStatusUpdate({
+            builderName: String(b?.name ?? publishedProject.builder.name),
+            projectName: publishedProject.name,
+            projectCode: publishedProject.project_code,
+            status: 'approved',
+          }),
+          metadata: { projectId: id, action: 'published' },
+        });
+      }
+    }
+    return sendSuccess(reply, publishedProject, 'Project published');
+  });
+
   app.post('/:id/archive', { preHandler: sharedPreHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = parseOrThrow(idParamSchema, request.params);
     const { reason } = parseOrThrow(reasonSchema, request.body);

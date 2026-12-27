@@ -3,10 +3,18 @@ import { z } from 'zod';
 export const PROJECT_MEDIA_TYPES = [
   'image',
   'video',
+  'video_link',
   'floor_plan',
+  'stilt_plan',
+  'club_house',
   'brochure',
   'price_list',
 ] as const;
+
+export const addBuilderProjectMediaLinkSchema = z.object({
+  url: z.string().trim().url('Please enter a valid video URL (e.g. YouTube/Vimeo/MP4 link)').max(1000),
+  label: z.string().trim().max(120).optional(),
+});
 
 export type ProjectMediaType = (typeof PROJECT_MEDIA_TYPES)[number];
 

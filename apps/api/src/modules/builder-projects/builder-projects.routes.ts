@@ -6,6 +6,7 @@ import { authenticate, requireRoles } from '../../middleware/auth.middleware.js'
 import { sendSuccess } from '../../utils/response.js';
 import { parseOrThrow } from '../../utils/validate.js';
 import {
+  addBuilderProjectMediaLinkSchema,
   bulkUnitsSchema,
   createBuilderProjectSchema,
   listBuilderProjectsQuerySchema,
@@ -16,6 +17,7 @@ import {
   updateUnitSchema,
 } from './builder-projects.schema.js';
 import {
+  addBuilderProjectMediaLink,
   addBuilderProjectUnit,
   bulkAddBuilderProjectUnits,
   createBuilderProject,
@@ -168,6 +170,18 @@ export async function builderProjectsRoutes(app: FastifyInstance): Promise<void>
       },
     );
     return sendSuccess(reply, data, undefined, HTTP_STATUS.CREATED);
+  });
+
+  app.post('/:id/media-link', async (request, reply) => {
+    const scope = await resolveBuilderScope(request.authUser!);
+    const { id } = parseOrThrow(projectIdParamsSchema, request.params);
+    const body = parseOrThrow(addBuilderProjectMediaLinkSchema, request.body ?? {});
+    const data = await addBuilderProjectMediaLink(scope, id, body, {
+      ipAddress: request.ip,
+      userAgent: request.headers['user-agent'],
+      requestId: request.id,
+    });
+    return sendSuccess(reply, data, 'Video link added', HTTP_STATUS.CREATED);
   });
 
   app.get('/:id/media/:mediaId/file', async (request, reply) => {

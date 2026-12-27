@@ -74,6 +74,7 @@ export function ProjectDetailPage({
   const approveProjectAsync = useProjectsStore((s) => s.approveProjectAsync);
   const rejectProjectAsync = useProjectsStore((s) => s.rejectProjectAsync);
   const unpublishProjectAsync = useProjectsStore((s) => s.unpublishProjectAsync);
+  const publishProjectAsync = useProjectsStore((s) => s.publishProjectAsync);
   const archiveProjectAsync = useProjectsStore((s) => s.archiveProjectAsync);
   const saveInternalNotesAsync = useProjectsStore((s) => s.saveInternalNotesAsync);
 
@@ -196,6 +197,18 @@ export function ProjectDetailPage({
             {project.status === 'published' ? (
               <Button variant="outline" size="sm" onClick={() => setUnpublishOpen(true)}>
                 <EyeOff className="mr-1.5 h-4 w-4" /> Unpublish
+              </Button>
+            ) : ['draft', 'unpublished', 'auto_unpublished'].includes(project.status) ? (
+              <Button
+                size="sm"
+                onClick={() => {
+                  void publishProjectAsync(project.id).then((res) => {
+                    if (res.ok) showFeedback('ok', 'Project re-published successfully.');
+                    else showFeedback('error', res.error ?? 'Failed to publish project.');
+                  });
+                }}
+              >
+                <CheckCircle2 className="mr-1.5 h-4 w-4" /> Publish
               </Button>
             ) : null}
             {project.status !== 'archived' && project.status !== 'pending_approval' ? (
