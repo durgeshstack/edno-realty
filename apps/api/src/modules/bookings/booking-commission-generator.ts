@@ -28,12 +28,14 @@ export async function generateCommissionsForConfirmedBooking(
 ): Promise<GenerateBookingCommissionsResult> {
   const booking = await trx('bookings as b')
     .join('projects as p', 'p.id', 'b.project_id')
+    .leftJoin('units as u', 'u.id', 'b.unit_id')
     .leftJoin('leads as l', 'l.id', 'b.lead_id')
     .where('b.id', params.bookingId)
     .select(
       'b.id',
       'b.booking_code',
       'b.project_id',
+      'b.unit_id',
       'b.lead_id',
       'b.booking_date',
       'b.total_value',
@@ -41,6 +43,8 @@ export async function generateCommissionsForConfirmedBooking(
       'b.partner_id as booking_partner_id',
       'p.builder_id',
       'p.builder_commission_percent',
+      'u.builder_commission_percent as unit_commission_percent',
+      'u.builder_commission_flat_amount as unit_commission_flat_amount',
       'l.source_partner_id',
     )
     .first();
@@ -66,28 +70,51 @@ export async function generateCommissionsForConfirmedBooking(
   const agreementValue = toNum(booking.agreement_value);
   const builderBaseAmount = agreementValue > 0 ? agreementValue : totalValue;
 
-  // Resolve effective builder commission % in priority order:
-  // 1. Project-level override in `settings` (`project_comm_override_<projectId>`)
-  // 2. `projects.builder_commission_percent` column
-  // 3. Builder default in `settings` (`builder_comm_<builderId>`)
-  const settingKeys = [`project_comm_override_${projectId}`, `builder_comm_${builderId}`];
-  const settingRows = await trx('settings')
-    .whereIn('key', settingKeys)
-    .select('key', 'value');
-  const settingMap = new Map<string, unknown>(settingRows.map((s) => [String(s.key), s.value]));
-
-  const parsePct = (v: unknown): number | null => {
+  // Resolve effective builder commission in priority order:
+  // 1. Unit flat amount override (`units.builder_commission_flat_amount`)
+  // 2. Unit percent override (`units.builder_commission_percent`)
+  // 3. Project override in `settings` (`project_comm_override_<projectId>`)
+  // 4. `projects.builder_commission_percent` column
+  // 5. Builder default in `settings` (`builder_comm_<builderId>`)
+  const parseNonNeg = (v: unknown): number | null => {
     if (v === null || v === undefined || v === '') return null;
     const n = Number(v);
     return Number.isFinite(n) && n >= 0 ? n : null;
   };
 
-  const rawPct =
-    parsePct(settingMap.get(`project_comm_override_${projectId}`)) ??
-    parsePct(booking.builder_commission_percent) ??
-    parsePct(settingMap.get(`builder_comm_${builderId}`));
-  const builderPct = rawPct !== null ? rawPct : 0;
-  const expectedAmount = round2((builderBaseAmount * builderPct) / 100);
+  const unitFlat = parseNonNeg(booking.unit_commission_flat_amount);
+  const unitPct = parseNonNeg(booking.unit_commission_percent);
+
+  let commissionSource: 'unit_flat_override' | 'unit_percent_override' | 'project_default' =
+    'project_default';
+  let builderPct = 0;
+  let expectedAmount = 0;
+  let rawPct: number | null = null;
+
+  if (unitFlat !== null) {
+    commissionSource = 'unit_flat_override';
+    expectedAmount = round2(unitFlat);
+    builderPct = 0;
+    rawPct = null;
+  } else if (unitPct !== null) {
+    commissionSource = 'unit_percent_override';
+    rawPct = unitPct;
+    builderPct = unitPct;
+    expectedAmount = round2((builderBaseAmount * builderPct) / 100);
+  } else {
+    const settingKeys = [`project_comm_override_${projectId}`, `builder_comm_${builderId}`];
+    const settingRows = await trx('settings')
+      .whereIn('key', settingKeys)
+      .select('key', 'value');
+    const settingMap = new Map<string, unknown>(settingRows.map((s) => [String(s.key), s.value]));
+
+    rawPct =
+      parseNonNeg(settingMap.get(`project_comm_override_${projectId}`)) ??
+      parseNonNeg(booking.builder_commission_percent) ??
+      parseNonNeg(settingMap.get(`builder_comm_${builderId}`));
+    builderPct = rawPct !== null ? rawPct : 0;
+    expectedAmount = round2((builderBaseAmount * builderPct) / 100);
+  }
 
   // 1) Builder commission (always created for confirmed bookings)
   let builderCommissionId: number | null = null;
@@ -102,9 +129,13 @@ export async function generateCommissionsForConfirmedBooking(
     builderCommissionId = toNum(existingBc.id);
   } else {
     const note =
-      rawPct === null
-        ? `Auto-generated on confirmation of ${String(booking.booking_code)} (project builder commission % not configured)`
-        : `Auto-generated on confirmation of ${String(booking.booking_code)} at ${builderPct}%`;
+      commissionSource === 'unit_flat_override'
+        ? `Auto-generated on confirmation of ${String(booking.booking_code)} (unit flat override: ₹${expectedAmount})`
+        : commissionSource === 'unit_percent_override'
+          ? `Auto-generated on confirmation of ${String(booking.booking_code)} at ${builderPct}% (unit override)`
+          : rawPct === null
+            ? `Auto-generated on confirmation of ${String(booking.booking_code)} (project builder commission % not configured)`
+            : `Auto-generated on confirmation of ${String(booking.booking_code)} at ${builderPct}% (project default)`;
 
     const [insertedBc] = await trx('builder_commissions')
       .insert({
@@ -118,6 +149,7 @@ export async function generateCommissionsForConfirmedBooking(
         entry_by: params.entryBy,
         builder_commission_percent: builderPct,
         base_amount_snapshot: builderBaseAmount,
+        commission_source: commissionSource,
         notes: note,
       })
       .returning<{ id: number | string }[]>('id');

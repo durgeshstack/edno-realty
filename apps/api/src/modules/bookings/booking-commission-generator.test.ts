@@ -221,4 +221,51 @@ describe('generateCommissionsForConfirmedBooking', () => {
     expect(res.partner_commission_created).toBe(false);
     expect(state.insertedPc).toHaveLength(0);
   });
+
+  it('uses unit_commission_percent override over project default', async () => {
+    const state: MockState = {
+      bookingRow: {
+        id: 10,
+        booking_code: 'BOOK-UNIT-PCT',
+        project_id: 2,
+        builder_id: 1,
+        booking_date: '2026-12-27',
+        total_value: 5000000,
+        agreement_value: 4000000,
+        builder_commission_percent: 2,
+        unit_commission_percent: 3.5,
+        unit_commission_flat_amount: null,
+        source_partner_id: null,
+      },
+      insertedBc: [],
+      insertedPc: [],
+    };
+    await generateCommissionsForConfirmedBooking(makeTrx(state), { bookingId: 10, entryBy: 1 });
+    expect(state.insertedBc[0]?.expected_amount).toBe(140000);
+    expect(state.insertedBc[0]?.builder_commission_percent).toBe(3.5);
+    expect(state.insertedBc[0]?.commission_source).toBe('unit_percent_override');
+  });
+
+  it('uses unit_commission_flat_amount override with highest priority', async () => {
+    const state: MockState = {
+      bookingRow: {
+        id: 11,
+        booking_code: 'BOOK-UNIT-FLAT',
+        project_id: 2,
+        builder_id: 1,
+        booking_date: '2026-12-27',
+        total_value: 5000000,
+        agreement_value: 4000000,
+        builder_commission_percent: 2,
+        unit_commission_percent: 3.5,
+        unit_commission_flat_amount: 150000,
+        source_partner_id: null,
+      },
+      insertedBc: [],
+      insertedPc: [],
+    };
+    await generateCommissionsForConfirmedBooking(makeTrx(state), { bookingId: 11, entryBy: 1 });
+    expect(state.insertedBc[0]?.expected_amount).toBe(150000);
+    expect(state.insertedBc[0]?.commission_source).toBe('unit_flat_override');
+  });
 });
