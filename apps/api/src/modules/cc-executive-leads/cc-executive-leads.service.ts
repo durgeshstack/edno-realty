@@ -10,6 +10,7 @@ import {
 } from '../../core/errors/index.js';
 import { cacheInvalidatePattern } from '../../core/redis/index.js';
 import { logAudit } from '../audit/audit.service.js';
+import { findCallCenterUsersInCity } from '../admin-users/user-cities.helper.js';
 import type { CceScope } from '../cc-executive-dashboard/cc-executive-dashboard.service.js';
 import {
   computeFollowupDue,
@@ -83,18 +84,24 @@ export class CcExecutiveLeadsService {
     }
   }
 
+  private getScopeCityIds(scope: CceScope): number[] {
+    return scope.cityIds && scope.cityIds.length > 0 ? scope.cityIds : [scope.cityId];
+  }
+
   async assertOwnLead(leadId: number, scope: CceScope, trx: Knex = this.database) {
     const lead = await trx('leads').where({ id: leadId }).whereNull('deleted_at').first();
     if (!lead) throw new NotFoundError('Lead not found');
-    if (Number(lead.city_id) !== scope.cityId || Number(lead.current_assigned_to) !== scope.execId) {
+    const cityIds = this.getScopeCityIds(scope);
+    if (!cityIds.includes(Number(lead.city_id)) || Number(lead.current_assigned_to) !== scope.execId) {
       throw new ForbiddenError('You do not have access to this lead');
     }
     return lead;
   }
 
   async listPoolLeads(scope: CceScope, query: CceLeadsListQuery) {
+    const cityIds = this.getScopeCityIds(scope);
     const applyPoolFilters = (qb: Knex.QueryBuilder) => {
-      qb.where('l.city_id', scope.cityId)
+      qb.whereIn('l.city_id', cityIds)
         .where('l.assignment_queue', 'call_center')
         .whereNull('l.current_assigned_to')
         .where('l.duplicate_status', '!=', 'pending_review')
@@ -180,8 +187,9 @@ export class CcExecutiveLeadsService {
         .first();
 
       if (!lead) throw new NotFoundError('Lead not found');
-      if (Number(lead.city_id) !== scope.cityId || String(lead.assignment_queue) !== 'call_center') {
-        throw new ForbiddenError('This lead is not available in your city call center pool.');
+      const cityIds = this.getScopeCityIds(scope);
+      if (!cityIds.includes(Number(lead.city_id)) || String(lead.assignment_queue) !== 'call_center') {
+        throw new ForbiddenError('This lead is not available in your assigned city call center pool.');
       }
       if (String(lead.duplicate_status) === 'pending_review') {
         throw new ConflictError('This lead is pending duplicate review and cannot be picked yet.');
@@ -259,7 +267,7 @@ export class CcExecutiveLeadsService {
 
     const applyFilters = (qb: Knex.QueryBuilder) => {
       qb.where('l.current_assigned_to', scope.execId)
-        .where('l.city_id', scope.cityId)
+        .whereIn('l.city_id', this.getScopeCityIds(scope))
         .where('l.assignment_queue', 'call_center')
         .whereNull('l.deleted_at');
 
@@ -312,7 +320,7 @@ export class CcExecutiveLeadsService {
       .leftJoin(latestAssign, 'la.lead_id', 'l.id')
       .leftJoin(nextFu, 'nf.lead_id', 'l.id')
       .where('l.current_assigned_to', scope.execId)
-      .where('l.city_id', scope.cityId)
+      .whereIn('l.city_id', this.getScopeCityIds(scope))
       .where('l.assignment_queue', 'call_center')
       .whereNull('l.deleted_at')
       .select(
@@ -427,7 +435,7 @@ export class CcExecutiveLeadsService {
     const projectRows = await this.database('leads as l')
       .join('projects as p', 'p.id', 'l.project_id')
       .where('l.current_assigned_to', scope.execId)
-      .where('l.city_id', scope.cityId)
+      .whereIn('l.city_id', this.getScopeCityIds(scope))
       .whereNull('l.deleted_at')
       .distinct('p.id', 'p.name')
       .orderBy('p.name', 'asc');
@@ -680,14 +688,11 @@ export class CcExecutiveLeadsService {
 
       // Notify Call Center Manager (fallback City Admin → Super Admin) when customer requests a site visit
       if (input.outcome === 'connected' && input.sub_outcome === 'site_visit_requested') {
-        const managers = await trx('users')
-          .where({ city_id: scope.cityId, role_slug: 'call_center_manager', status: 'active' })
-          .whereNull('deleted_at')
-          .pluck<{ id: number | string }[]>('id');
-        let notifyIds = managers.map((id) => Number(id));
+        const leadCityId = Number(lead.city_id);
+        let notifyIds = await findCallCenterUsersInCity(trx, leadCityId, ['call_center_manager']);
         if (notifyIds.length === 0) {
           const cityAdmins = await trx('users')
-            .where({ city_id: scope.cityId, role_slug: 'city_admin', status: 'active' })
+            .where({ city_id: leadCityId, role_slug: 'city_admin', status: 'active' })
             .whereNull('deleted_at')
             .pluck<{ id: number | string }[]>('id');
           notifyIds = cityAdmins.map((id) => Number(id));
@@ -1114,6 +1119,157 @@ export class CcExecutiveLeadsService {
       contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       buffer,
     };
+  }
+
+  async listSalesExecutivesForLead(leadId: number, scope: CceScope) {
+    const lead = await this.assertOwnLead(leadId, scope);
+    const leadCityId = Number(lead.city_id);
+
+    const rows = await this.database('users')
+      .where({ city_id: leadCityId, role_slug: 'sales_executive', status: 'active' })
+      .whereNull('deleted_at')
+      .orderBy('first_name', 'asc')
+      .select('id', 'employee_code', 'first_name', 'last_name', 'email');
+
+    return rows.map((r) => ({
+      id: num(r.id),
+      employee_code: String(r.employee_code ?? ''),
+      name: fullName(r.first_name, r.last_name, 'Sales Executive'),
+      email: String(r.email ?? ''),
+    }));
+  }
+
+  async transferToSales(
+    leadId: number,
+    input: { sales_executive_id: number; reason?: string; notes?: string },
+    scope: CceScope,
+    meta: AuditMeta,
+  ) {
+    const res = await withTransaction(async (trx) => {
+      const lead = await this.assertOwnLead(leadId, scope, trx);
+      if (String(lead.assignment_queue) === 'sales') {
+        throw new ConflictError('Lead is already in the sales queue.');
+      }
+      if (CCE_CALL_BLOCKED_TERMINAL_STATUSES.has(String(lead.status))) {
+        throw new ValidationError(`Cannot transfer a lead in terminal status '${String(lead.status)}'.`);
+      }
+
+      const leadCityId = Number(lead.city_id);
+      const salesExec = await trx('users')
+        .where({
+          id: input.sales_executive_id,
+          city_id: leadCityId,
+          role_slug: 'sales_executive',
+          status: 'active',
+        })
+        .whereNull('deleted_at')
+        .first();
+
+      if (!salesExec) {
+        throw new ValidationError('Selected Sales Executive is not active in this lead’s city.');
+      }
+
+      const seName = fullName(salesExec.first_name, salesExec.last_name, 'Sales Executive');
+      const reasonText = (input.reason || input.notes || 'Qualified and transferred to Sales Executive').trim();
+
+      await trx('leads').where({ id: leadId }).update({
+        assignment_queue: 'sales',
+        current_assigned_to: input.sales_executive_id,
+        updated_at: trx.fn.now(),
+      });
+
+      await trx('lead_assignments').insert({
+        lead_id: leadId,
+        assigned_to: input.sales_executive_id,
+        assigned_by: scope.execId,
+        assignment_type: 'cce_to_sales_transfer',
+        action_deadline: new Date(Date.now() + 2 * 60 * 60 * 1000),
+        sla_breached: false,
+      });
+
+      await trx('lead_status_history').insert({
+        lead_id: leadId,
+        from_status: String(lead.status),
+        to_status: String(lead.status),
+        changed_by: scope.execId,
+        notes: `Transferred to Sales Executive ${seName} by ${scope.name}. ${reasonText}`,
+      });
+
+      await logAudit(
+        {
+          user_type: 'user',
+          user_id: scope.execId,
+          entity_type: 'lead',
+          entity_id: leadId,
+          entity_label: String(lead.lead_code),
+          city_id: leadCityId,
+          action: 'cce_to_sales_transfer',
+          old_value: { assignment_queue: 'call_center', current_assigned_to: scope.execId },
+          new_value: {
+            assignment_queue: 'sales',
+            current_assigned_to: input.sales_executive_id,
+            sales_executive_name: seName,
+            reason: reasonText,
+          },
+          ip_address: meta.ipAddress,
+          user_agent: meta.userAgent,
+        },
+        trx,
+      );
+
+      // Notify assigned SE, Sales Manager(s), and City Admin(s) of the lead's city
+      const [salesManagers, cityAdmins] = await Promise.all([
+        trx('users')
+          .where({ city_id: leadCityId, role_slug: 'sales_manager', status: 'active' })
+          .whereNull('deleted_at')
+          .pluck<{ id: number | string }[]>('id'),
+        trx('users')
+          .where({ city_id: leadCityId, role_slug: 'city_admin', status: 'active' })
+          .whereNull('deleted_at')
+          .pluck<{ id: number | string }[]>('id'),
+      ]);
+
+      const recipientIds = Array.from(
+        new Set([
+          input.sales_executive_id,
+          ...salesManagers.map((id) => Number(id)),
+          ...cityAdmins.map((id) => Number(id)),
+        ]),
+      );
+
+      if (recipientIds.length > 0) {
+        await trx('notifications').insert(
+          recipientIds.map((uid) => ({
+            user_id: uid,
+            recipient_type: 'user',
+            recipient_id: uid,
+            channel: 'in_app',
+            type: 'lead_transferred_to_sales',
+            title: `Lead transferred to Sales (${String(lead.lead_code)})`,
+            message: `${scope.name} transferred lead ${String(lead.lead_code)} directly to ${seName}.`,
+            reference_type: 'lead',
+            reference_id: leadId,
+            data: JSON.stringify({
+              lead_code: String(lead.lead_code),
+              sales_executive_id: input.sales_executive_id,
+              sales_executive_name: seName,
+            }),
+          })),
+        );
+      }
+
+      return {
+        id: leadId,
+        lead_code: String(lead.lead_code),
+        assignment_queue: 'sales',
+        assigned_to: input.sales_executive_id,
+        assigned_name: seName,
+        message: `Lead ${String(lead.lead_code)} transferred to ${seName}.`,
+      };
+    });
+
+    await this.invalidateCache(scope.execId);
+    return res;
   }
 }
 

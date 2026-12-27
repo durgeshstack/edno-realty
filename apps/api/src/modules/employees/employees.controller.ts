@@ -6,7 +6,8 @@ import {
   updateEmployeeSchema,
   updateEmployeeStatusSchema,
 } from '@real-estate/validation';
-import { UnauthorizedError } from '../../core/errors/index.js';
+import { CALL_CENTER_SYSTEM_ROLES } from '@real-estate/shared';
+import { ForbiddenError, UnauthorizedError } from '../../core/errors/index.js';
 import { sendCreated, sendSuccess } from '../../utils/response.js';
 import { parseOrThrow } from '../../utils/validate.js';
 import { employeesService, type EmployeeActor, type EmployeesService } from './employees.service.js';
@@ -44,6 +45,15 @@ export class EmployeesController {
 
   create = async (request: FastifyRequest, reply: FastifyReply) => {
     const actor = getActor(request);
+    const rawRole = (request.body as Record<string, unknown> | null | undefined)?.role;
+    if (
+      typeof rawRole === 'string' &&
+      CALL_CENTER_SYSTEM_ROLES.includes(rawRole as (typeof CALL_CENTER_SYSTEM_ROLES)[number])
+    ) {
+      throw new ForbiddenError(
+        'Call Center roles are system roles managed exclusively by Super Admin',
+      );
+    }
     const input = parseOrThrow(createEmployeeSchema, request.body);
     const data = await this.service.create(actor, input);
     return sendCreated(reply, data, 'Employee created and invite sent');

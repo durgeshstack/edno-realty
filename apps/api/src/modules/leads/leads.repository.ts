@@ -96,7 +96,11 @@ export class LeadsRepository {
     cityId: number,
     query: LeadListQueryInput,
   ): Knex.QueryBuilder {
-    qb.where('l.city_id', cityId).whereNull('l.deleted_at');
+    // Leads in 'call_center' queue are strictly hidden from City Admin and Sales roles
+    // until transferred to 'sales' queue by a Call Center Executive.
+    qb.where('l.city_id', cityId)
+      .where('l.assignment_queue', 'sales')
+      .whereNull('l.deleted_at');
 
     if (!query.show_terminal && query.status === 'all') {
       qb.whereNotIn('l.status', [...LEAD_TERMINAL_STATUSES]);
@@ -259,6 +263,7 @@ export class LeadsRepository {
       .leftJoin('leads as dup', 'dup.id', 'l.duplicate_of_lead_id')
       .where('l.id', leadId)
       .where('l.city_id', cityId)
+      .where('l.assignment_queue', 'sales')
       .whereNull('l.deleted_at')
       .select(
         'l.id',
@@ -757,22 +762,23 @@ export class LeadsRepository {
   }> {
     const [totalRow, statusRows, sourceRows, slaRow, dupRow] = await Promise.all([
       this.database('leads')
-        .where({ city_id: cityId })
+        .where({ city_id: cityId, assignment_queue: 'sales' })
         .whereNull('deleted_at')
         .count('* as cnt')
         .first(),
       this.database('leads')
-        .where({ city_id: cityId })
+        .where({ city_id: cityId, assignment_queue: 'sales' })
         .whereNull('deleted_at')
         .groupBy('status')
         .select('status', this.database.raw('COUNT(*)::int as cnt')),
       this.database('leads')
-        .where({ city_id: cityId })
+        .where({ city_id: cityId, assignment_queue: 'sales' })
         .whereNull('deleted_at')
         .groupBy('source')
         .select('source', this.database.raw('COUNT(*)::int as cnt')),
       this.database('leads as l')
         .where('l.city_id', cityId)
+        .where('l.assignment_queue', 'sales')
         .whereNull('l.deleted_at')
         .whereExists((sub) => {
           sub

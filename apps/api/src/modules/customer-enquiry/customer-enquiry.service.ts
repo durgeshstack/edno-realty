@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import { HTTP_STATUS } from '@real-estate/shared';
 import { withTransaction } from '../../core/database/index.js';
+import { findCallCenterUsersInCity } from '../admin-users/user-cities.helper.js';
+import { assignLeadRoundRobinCce } from '../leads/round-robin-assign.helper.js';
 import { emailService, emailTemplates } from '../../core/email/index.js';
 import {
   AppError,
@@ -547,33 +549,15 @@ async function verifyOtpCore(params: {
     const adminIds = await findCityAdminUserIds(trx, meta.city_id);
 
     if (duplicateStatus === 'none') {
-      const poolStaff = await trx('users')
-        .where({ city_id: meta.city_id, status: 'active' })
-        .whereIn('role_slug', ['call_center_executive', 'call_center_manager'])
-        .whereNull('deleted_at')
-        .pluck<{ id: number | string }[]>('id');
-      let poolRecipients = Array.from(new Set(poolStaff.map((id) => Number(id))));
-      if (poolRecipients.length === 0) {
-        poolRecipients = adminIds;
-      }
-      if (poolRecipients.length === 0) {
-        const superAdmins = await trx('users')
-          .where({ role_slug: 'super_admin', status: 'active' })
-          .whereNull('deleted_at')
-          .pluck<{ id: number | string }[]>('id');
-        poolRecipients = superAdmins.map((id) => Number(id));
-      }
-      if (poolRecipients.length > 0) {
-        await insertCustomerNotifications(trx, {
-          userIds: poolRecipients,
-          type: 'lead_pool_new',
-          title: `New lead in pool (${leadCode})`,
-          message: `${meta.name} enquired about ${meta.project_name}. Pick it from the Lead Pool to start follow-up.`,
-          referenceType: 'lead',
-          referenceId: leadId,
-          data: { lead_code: leadCode },
-        });
-      }
+      await assignLeadRoundRobinCce(trx, {
+        leadId,
+        leadCode,
+        cityId: meta.city_id,
+        projectName: meta.project_name,
+        customerName: meta.name,
+        ipAddress: params.ip,
+        userAgent: params.userAgent,
+      });
     }
 
     if (duplicateStatus === 'pending_review' || siteVisitId) {
@@ -589,15 +573,18 @@ async function verifyOtpCore(params: {
         });
       }
       if (siteVisitId && siteVisitCode) {
-        const cityManagers = await trx('users')
-          .where({ city_id: meta.city_id, status: 'active' })
-          .whereIn('role_slug', ['call_center_manager', 'sales_manager'])
-          .whereNull('deleted_at')
-          .pluck<{ id: number | string }[]>('id');
+        const [ccManagers, salesManagers] = await Promise.all([
+          findCallCenterUsersInCity(trx, meta.city_id, ['call_center_manager']),
+          trx('users')
+            .where({ city_id: meta.city_id, role_slug: 'sales_manager', status: 'active' })
+            .whereNull('deleted_at')
+            .pluck<{ id: number | string }[]>('id'),
+        ]);
         let recipients = Array.from(
           new Set([
             ...adminIds,
-            ...cityManagers.map((id) => Number(id)),
+            ...ccManagers,
+            ...salesManagers.map((id) => Number(id)),
           ]),
         );
         // Fallback to Super Admin if the city has no active CRM staff yet

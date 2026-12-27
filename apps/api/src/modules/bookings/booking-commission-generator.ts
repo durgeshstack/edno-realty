@@ -38,6 +38,7 @@ export async function generateCommissionsForConfirmedBooking(
       'b.booking_date',
       'b.total_value',
       'b.agreement_value',
+      'b.partner_id as booking_partner_id',
       'p.builder_id',
       'p.builder_commission_percent',
       'l.source_partner_id',
@@ -56,15 +57,36 @@ export async function generateCommissionsForConfirmedBooking(
   const bookingId = toNum(booking.id);
   const projectId = toNum(booking.project_id);
   const builderId = toNum(booking.builder_id);
-  const partnerId = booking.source_partner_id ? toNum(booking.source_partner_id) : null;
+  const partnerId = booking.source_partner_id
+    ? toNum(booking.source_partner_id)
+    : booking.booking_partner_id
+      ? toNum(booking.booking_partner_id)
+      : null;
   const totalValue = toNum(booking.total_value);
   const agreementValue = toNum(booking.agreement_value);
   const builderBaseAmount = agreementValue > 0 ? agreementValue : totalValue;
+
+  // Resolve effective builder commission % in priority order:
+  // 1. Project-level override in `settings` (`project_comm_override_<projectId>`)
+  // 2. `projects.builder_commission_percent` column
+  // 3. Builder default in `settings` (`builder_comm_<builderId>`)
+  const settingKeys = [`project_comm_override_${projectId}`, `builder_comm_${builderId}`];
+  const settingRows = await trx('settings')
+    .whereIn('key', settingKeys)
+    .select('key', 'value');
+  const settingMap = new Map<string, unknown>(settingRows.map((s) => [String(s.key), s.value]));
+
+  const parsePct = (v: unknown): number | null => {
+    if (v === null || v === undefined || v === '') return null;
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  };
+
   const rawPct =
-    booking.builder_commission_percent === null || booking.builder_commission_percent === undefined
-      ? null
-      : toNum(booking.builder_commission_percent);
-  const builderPct = rawPct !== null && rawPct >= 0 ? rawPct : 0;
+    parsePct(settingMap.get(`project_comm_override_${projectId}`)) ??
+    parsePct(booking.builder_commission_percent) ??
+    parsePct(settingMap.get(`builder_comm_${builderId}`));
+  const builderPct = rawPct !== null ? rawPct : 0;
   const expectedAmount = round2((builderBaseAmount * builderPct) / 100);
 
   // 1) Builder commission (always created for confirmed bookings)
@@ -133,9 +155,9 @@ export async function generateCommissionsForConfirmedBooking(
           qb.whereNull('effective_to').orWhere('effective_to', '>=', bookingDate);
         })
         .where((qb) => {
-          qb.whereRaw('LOWER(partner_category) = ?', [partnerCategory]).orWhereRaw(
-            "LOWER(partner_category) = 'any'",
-          );
+          qb.whereRaw('LOWER(partner_category) = ?', [partnerCategory])
+            .orWhereRaw("LOWER(partner_category) = 'any'")
+            .orWhereNull('partner_category');
         })
         .orderByRaw('CASE WHEN LOWER(partner_category) = ? THEN 0 ELSE 1 END ASC', [partnerCategory])
         .orderBy('effective_from', 'desc')

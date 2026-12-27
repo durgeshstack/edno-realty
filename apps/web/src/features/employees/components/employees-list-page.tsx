@@ -50,9 +50,6 @@ import {
 
 const ROLE_FILTER_OPTIONS: DropdownOption<string>[] = [
   { value: 'all', label: 'All Roles' },
-  { value: 'call_center', label: 'Call Center Team (All)' },
-  { value: 'call_center_manager', label: 'Call Center Manager' },
-  { value: 'call_center_executive', label: 'Call Center Executive' },
   { value: 'sales', label: 'Sales Team (All)' },
   { value: 'sales_manager', label: 'Sales Manager' },
   { value: 'sales_executive', label: 'Sales Executive' },
@@ -60,9 +57,6 @@ const ROLE_FILTER_OPTIONS: DropdownOption<string>[] = [
 
 function roleMatchesFilter(roleSlug: EmployeeRoleSlug, filter: string): boolean {
   if (filter === 'all') return true;
-  if (filter === 'call_center') {
-    return roleSlug === 'call_center_manager' || roleSlug === 'call_center_executive';
-  }
   if (filter === 'sales') {
     return roleSlug === 'sales_manager' || roleSlug === 'sales_executive';
   }
@@ -78,7 +72,7 @@ const STATUS_FILTER_OPTIONS: DropdownOption<string>[] = [
 ];
 
 function getRoleBadgeClass(roleSlug: EmployeeRoleSlug): string {
-  if (roleSlug === 'call_center_manager' || roleSlug === 'sales_manager') {
+  if (roleSlug === 'sales_manager') {
     return 'border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300';
   }
   return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
@@ -595,9 +589,7 @@ export function EmployeesListPage({
               if (!prev) return prev;
               const alreadyExists = prev.data.some((row) => row.id === created.id);
               const nextRows = alreadyExists ? prev.data : [created, ...prev.data];
-              const isMgr =
-                created.role.slug === 'call_center_manager' ||
-                created.role.slug === 'sales_manager';
+              const isMgr = created.role.slug === 'sales_manager';
               const nextManagers =
                 isMgr && !prev.managers.some((m) => m.id === created.id)
                   ? [

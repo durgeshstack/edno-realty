@@ -1,13 +1,14 @@
 import { z } from 'zod';
-import { CITY_ADMIN_EMPLOYEE_ROLES } from '@real-estate/shared';
+import { CALL_CENTER_SYSTEM_ROLES, CITY_ADMIN_EMPLOYEE_ROLES } from '@real-estate/shared';
 import { indianMobileSchema } from './common.js';
 
 export const employeeRoleSchema = z.enum(CITY_ADMIN_EMPLOYEE_ROLES);
+export const callCenterSystemRoleSchema = z.enum(CALL_CENTER_SYSTEM_ROLES);
 
 export const employeeListQuerySchema = z.object({
   search: z.string().trim().max(120).optional(),
   role: z
-    .enum([...CITY_ADMIN_EMPLOYEE_ROLES, 'call_center', 'sales', 'all'])
+    .enum([...CITY_ADMIN_EMPLOYEE_ROLES, 'sales', 'all'])
     .optional()
     .default('all'),
   status: z
@@ -61,3 +62,42 @@ export const startImpersonationSchema = z.object({
 });
 
 export type StartImpersonationInput = z.infer<typeof startImpersonationSchema>;
+
+const cityIdsArraySchema = z
+  .array(z.coerce.number().int().positive())
+  .min(1, 'At least one city must be assigned')
+  .transform((ids) => Array.from(new Set(ids)));
+
+export const createCallCenterUserSchema = z
+  .object({
+    first_name: z.string().trim().min(2, 'First name must be at least 2 characters').max(100),
+    last_name: z.string().trim().max(100).optional().default(''),
+    email: z.string().trim().email('Valid email is required').max(255),
+    mobile: indianMobileSchema,
+    role: callCenterSystemRoleSchema,
+    city_ids: cityIdsArraySchema,
+    manager_id: z.coerce.number().int().positive().nullable().optional().default(null),
+    invite_expiry_hours: z.coerce.number().int().min(24).max(168).optional().default(48),
+  })
+  .superRefine((data, ctx) => {
+    if (data.role === 'call_center_executive' && !data.manager_id) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['manager_id'],
+        message: 'A Call Center Manager is required for Call Center Executive',
+      });
+    }
+  });
+
+export type CreateCallCenterUserInput = z.infer<typeof createCallCenterUserSchema>;
+
+export const updateCallCenterUserSchema = z.object({
+  first_name: z.string().trim().min(2, 'First name must be at least 2 characters').max(100),
+  last_name: z.string().trim().max(100).optional().default(''),
+  email: z.string().trim().email('Valid email is required').max(255),
+  mobile: indianMobileSchema,
+  city_ids: cityIdsArraySchema,
+  manager_id: z.coerce.number().int().positive().nullable().optional(),
+});
+
+export type UpdateCallCenterUserInput = z.infer<typeof updateCallCenterUserSchema>;

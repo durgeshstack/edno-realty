@@ -48,7 +48,7 @@ export class EmployeesRepository {
   async listManagersInCity(cityId: number): Promise<EmployeeManagerRef[]> {
     const rows = await this.database('users')
       .where({ city_id: cityId, role_category: 'internal' })
-      .whereIn('role_slug', ['call_center_manager', 'sales_manager'])
+      .whereIn('role_slug', ['sales_manager'])
       .whereNull('deleted_at')
       .whereNot('status', 'deleted')
       .select('id', 'first_name', 'last_name', 'role_slug')
@@ -148,9 +148,7 @@ export class EmployeesRepository {
       if (!query.show_deleted) {
         qb.whereNull('u.deleted_at');
       }
-      if (query.role === 'call_center') {
-        qb.whereIn('u.role_slug', ['call_center_manager', 'call_center_executive']);
-      } else if (query.role === 'sales') {
+      if (query.role === 'sales') {
         qb.whereIn('u.role_slug', ['sales_manager', 'sales_executive']);
       } else if (query.role !== 'all') {
         qb.andWhere('u.role_slug', query.role);
@@ -287,7 +285,7 @@ export class EmployeesRepository {
   ): Promise<EmployeePerformanceMetrics> {
     const sinceTs = new Date(Date.now() - 30 * 86_400_000).toISOString();
 
-    const isManager = roleSlug === 'sales_manager' || roleSlug === 'call_center_manager';
+    const isManager = roleSlug === 'sales_manager';
     let targetIds = [employeeId];
     let teamSize: number | undefined;
 

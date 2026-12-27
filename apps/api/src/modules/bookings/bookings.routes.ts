@@ -737,10 +737,10 @@ export async function bookingsRoutes(app: FastifyInstance): Promise<void> {
     await withTransaction(async (trx) => {
       const bk = await trx('bookings').where({ id }).first();
       if (!bk) throw new NotFoundError('Booking not found');
-      if (request.authUser?.role === 'city_admin' && String(bk.status) !== 'builder_confirmed') {
-        throw new ValidationError('Booking must be builder_confirmed before CRM verification');
+      if (String(bk.status) !== 'builder_confirmed') {
+        throw new ValidationError('Booking must be builder_confirmed before final admin confirmation');
       }
-      const nextStatus = bk.status === 'builder_confirmed' ? 'confirmed' : 'crm_verified';
+      const nextStatus = 'confirmed';
       await trx('bookings').where({ id }).update({
         status: nextStatus,
         crm_verified_at: trx.fn.now(),

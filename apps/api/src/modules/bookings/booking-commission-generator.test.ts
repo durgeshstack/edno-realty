@@ -9,6 +9,7 @@ interface MockState {
   partnerRow?: Record<string, unknown>;
   ruleRow?: Record<string, unknown>;
   slabRow?: Record<string, unknown>;
+  settingsRows?: Array<{ key: string; value: unknown }>;
   insertedBc: Array<Record<string, unknown>>;
   insertedPc: Array<Record<string, unknown>>;
 }
@@ -25,6 +26,13 @@ function makeTrx(state: MockState): Knex.Transaction {
         first: vi.fn(async () => state.bookingRow),
       };
       return chain;
+    }
+    if (table === 'settings') {
+      return {
+        whereIn: () => ({
+          select: vi.fn(async () => state.settingsRows ?? []),
+        }),
+      };
     }
     if (table === 'builder_commissions') {
       return {

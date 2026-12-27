@@ -493,6 +493,9 @@ export async function commissionRulesRoutes(app: FastifyInstance): Promise<void>
     const { id } = parseOrThrow(idParamSchema, request.params);
     const { builder_commission_percent } = parseOrThrow(projectOverrideSchema, request.body);
     await upsertSetting(`project_comm_override_${id}`, builder_commission_percent, 'number', getActorId(request));
+    await db('projects')
+      .where({ id })
+      .update({ builder_commission_percent, updated_at: db.fn.now() });
     return sendSuccess(reply, await listCommissionRulesPayload(), 'Project override saved');
   });
 }

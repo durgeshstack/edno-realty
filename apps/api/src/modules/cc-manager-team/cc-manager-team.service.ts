@@ -54,8 +54,13 @@ export class CcManagerTeamService {
   private async assertTeamExecutive(executiveId: number, scope: CcmScope) {
     const exec = await this.repo.findExecutiveRaw(executiveId);
     if (!exec) throw new NotFoundError('Team member not found');
-    if (Number(exec.city_id) !== scope.cityId) {
-      throw new ForbiddenError('Cannot access executives outside your city');
+    const scopeCityIds = scope.cityIds && scope.cityIds.length > 0 ? scope.cityIds : [scope.cityId];
+    if (
+      exec.city_id !== null &&
+      exec.city_id !== undefined &&
+      !scopeCityIds.includes(Number(exec.city_id))
+    ) {
+      throw new ForbiddenError('Cannot access executives outside your assigned cities');
     }
     if (
       String(exec.role_slug) !== 'call_center_executive' ||
