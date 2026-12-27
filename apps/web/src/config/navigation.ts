@@ -1,14 +1,19 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   BarChart3,
+  BookOpen,
   Building2,
   Calendar,
   CheckCircle2,
+  CreditCard,
+  FileText,
   FolderKanban,
+  Landmark,
   LayoutDashboard,
   MapPin,
   Package,
   Phone,
+  RotateCcw,
   ScrollText,
   Settings,
   ShieldCheck,
@@ -79,6 +84,8 @@ export function getRoleDashboardPath(role?: string | null): string {
       return '/partner/dashboard';
     case 'builder':
       return '/builder/dashboard';
+    case 'accountant':
+      return '/accountant/dashboard';
     default:
       return '/dashboard';
   }
@@ -555,15 +562,9 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
           },
           { id: 'roles', label: 'Roles & Permissions', href: '/super-admin/roles', icon: ShieldCheck },
           {
-            id: 'city-admins',
-            label: 'City Admins',
-            href: '/super-admin/users/city-admins',
-            icon: Users,
-          },
-          {
-            id: 'external-users',
-            label: 'External Users',
-            href: '/super-admin/users/external',
+            id: 'sa-users',
+            label: 'Users',
+            href: '/super-admin/users',
             icon: Users,
           },
         ],
@@ -641,6 +642,148 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
     footerItems: [
       { id: 'sa-profile', label: 'Profile', href: '/super-admin/profile', icon: User },
       { id: 'sa-logout', label: 'Logout', icon: ShieldCheck, action: 'logout' },
+    ],
+  };
+}
+
+/**
+ * Accountant Portal sidebar configuration.
+ */
+export function getAccountantSidebarConfig(subtitle = 'Finance Portal'): SidebarConfig {
+  return {
+    header: {
+      title: 'Accountant',
+      subtitle,
+      icon: Wallet,
+    },
+    sections: [
+      {
+        id: 'acc-main',
+        items: [
+          {
+            id: 'acc-dashboard',
+            label: 'Dashboard',
+            href: '/accountant/dashboard',
+            icon: LayoutDashboard,
+          },
+        ],
+      },
+      {
+        id: 'acc-commission',
+        label: 'Commission',
+        items: [
+          {
+            id: 'acc-builder-commission',
+            label: 'Builder Commission',
+            href: '/accountant/builder-commissions',
+            icon: Wallet,
+          },
+          {
+            id: 'acc-partner-commission',
+            label: 'Partner Commission',
+            href: '/accountant/partner-commissions',
+            icon: Handshake,
+          },
+          {
+            id: 'acc-partner-payouts',
+            label: 'Partner Payouts',
+            href: '/accountant/partner-payouts',
+            icon: Banknote,
+          },
+          {
+            id: 'acc-clawbacks',
+            label: 'Clawbacks',
+            href: '/accountant/clawbacks',
+            icon: RotateCcw,
+          },
+        ],
+      },
+      {
+        id: 'acc-finance-erp',
+        label: 'Finance ERP',
+        items: [
+          {
+            id: 'acc-invoices',
+            label: 'Invoices',
+            href: '/accountant/invoices',
+            icon: FileText,
+          },
+          {
+            id: 'acc-expenses',
+            label: 'Expenses',
+            href: '/accountant/expenses',
+            icon: CreditCard,
+          },
+          {
+            id: 'acc-gst-tds',
+            label: 'GST / TDS',
+            href: '/accountant/gst-tds',
+            icon: Landmark,
+          },
+          {
+            id: 'acc-bank-transactions',
+            label: 'Bank Transactions',
+            href: '/accountant/bank-transactions',
+            icon: Building2,
+          },
+          {
+            id: 'acc-journal-entries',
+            label: 'Journal Entries (view)',
+            href: '/accountant/journal-entries',
+            icon: BookOpen,
+          },
+        ],
+      },
+      {
+        id: 'acc-reports',
+        label: 'Reports',
+        items: [
+          {
+            id: 'acc-reports-center',
+            label: 'Reports Center',
+            href: '/accountant/reports',
+            icon: BarChart3,
+            children: [
+              { id: 'acc-rep-trial-balance', label: 'Trial Balance', href: '/accountant/reports/trial-balance' },
+              { id: 'acc-rep-balance-sheet', label: 'Balance Sheet', href: '/accountant/reports/balance-sheet' },
+              { id: 'acc-rep-profit-loss', label: 'Profit & Loss', href: '/accountant/reports/profit-loss' },
+              { id: 'acc-rep-party-ledger', label: 'Party Ledger', href: '/accountant/reports/party-ledger' },
+              { id: 'acc-rep-receivable-aging', label: 'Receivable Aging', href: '/accountant/reports/receivable-aging' },
+              { id: 'acc-rep-payable-aging', label: 'Payable Aging', href: '/accountant/reports/payable-aging' },
+              { id: 'acc-rep-gst', label: 'GST Reports', href: '/accountant/reports/gst-reports' },
+              { id: 'acc-rep-tds', label: 'TDS Reports', href: '/accountant/reports/tds-reports' },
+              { id: 'acc-rep-builder-comm', label: 'Builder Commission Report', href: '/accountant/reports/builder-commission' },
+              { id: 'acc-rep-partner-payout', label: 'Partner Payout Report', href: '/accountant/reports/partner-payout' },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'acc-admin',
+        label: 'Admin',
+        items: [
+          {
+            id: 'acc-account',
+            label: 'Account',
+            href: '/accountant/account',
+            icon: User,
+            children: [
+              { id: 'acc-account-profile', label: 'Profile', href: '/accountant/account/profile' },
+              { id: 'acc-account-security', label: 'Security', href: '/accountant/account/security' },
+              { id: 'acc-account-notifications', label: 'Notifications', href: '/accountant/account/notifications' },
+            ],
+          },
+        ],
+      },
+    ],
+    footerItems: [
+      {
+        id: 'acc-footer-notifications',
+        label: 'Notifications',
+        href: '/accountant/account/notifications',
+        icon: Bell,
+      },
+      { id: 'acc-logout', label: 'Logout', icon: ShieldCheck, action: 'logout' },
     ],
   };
 }
