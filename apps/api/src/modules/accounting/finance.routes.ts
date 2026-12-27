@@ -342,7 +342,7 @@ async function fetchFinanceState() {
 }
 
 export async function financeRoutes(app: FastifyInstance): Promise<void> {
-  const preHandler = [authenticate, requireRoles('super_admin')];
+  const preHandler = [authenticate, requireRoles('super_admin', 'accountant')];
 
   app.get('/state', { preHandler }, async (_req, reply) => {
     return sendSuccess(reply, await fetchFinanceState(), 'Finance ledger state retrieved');
@@ -579,6 +579,135 @@ export async function financeRoutes(app: FastifyInstance): Promise<void> {
       });
     });
     return sendSuccess(reply, await fetchFinanceState(), 'Manual recovery invoice logged');
+  });
+
+  app.get('/clawbacks', { preHandler }, async (_request: FastifyRequest, reply: FastifyReply) => {
+    const rows = await db('commission_clawbacks as cb')
+      .leftJoin('partners as p', 'p.id', 'cb.partner_id')
+      .leftJoin('bookings as bk', 'bk.id', 'cb.booking_id')
+      .orderBy('cb.created_at', 'desc')
+      .select(
+        'cb.id',
+        'cb.partner_commission_id',
+        'cb.partner_id',
+        'cb.booking_id',
+        'cb.amount',
+        'cb.clawback_amount',
+        'cb.recovered_amount',
+        'cb.outstanding_amount',
+        'cb.reason',
+        'cb.status',
+        'cb.applied_to_payout_id',
+        'cb.manual_invoice_number',
+        'cb.manual_notes',
+        'cb.applied_at',
+        'cb.created_at',
+        'p.name as partner_name',
+        'bk.booking_code',
+      );
+    const items = rows.map((r) => ({
+      id: Number(r.id),
+      partner_commission_id: Number(r.partner_commission_id),
+      partner_id: Number(r.partner_id),
+      partner_name: String(r.partner_name ?? ''),
+      booking_id: Number(r.booking_id),
+      booking_code: String(r.booking_code ?? ''),
+      clawback_amount: Number(r.clawback_amount ?? r.amount ?? 0),
+      recovered_amount: Number(r.recovered_amount ?? 0),
+      outstanding_amount: Number(r.outstanding_amount ?? r.amount ?? 0),
+      reason: String(r.reason ?? ''),
+      status: String(r.status),
+      applied_to_payout_id: r.applied_to_payout_id ? Number(r.applied_to_payout_id) : null,
+      manual_invoice_number: r.manual_invoice_number ? String(r.manual_invoice_number) : null,
+      manual_notes: r.manual_notes ? String(r.manual_notes) : null,
+      applied_at: r.applied_at ? String(r.applied_at) : null,
+      created_at: r.created_at ? String(r.created_at) : null,
+    }));
+    const kpis = {
+      total_count: items.length,
+      pending_count: items.filter((i) => i.status === 'pending').length,
+      recovered_total: items.reduce((s, i) => s + i.recovered_amount, 0),
+      outstanding_total: items.reduce((s, i) => s + i.outstanding_amount, 0),
+    };
+    return sendSuccess(reply, { data: items, kpis }, 'Clawbacks retrieved');
+  });
+
+  app.post('/clawbacks/:id/verify', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id } = parseOrThrow(idParamSchema, request.params);
+    const actorId = getActorId(request);
+    await withTransaction(async (trx) => {
+      const cb = await trx('commission_clawbacks').where({ id }).first();
+      if (!cb) throw new NotFoundError('Clawback not found');
+      const note = `${cb.manual_notes ? `${String(cb.manual_notes)} | ` : ''}Verified by user #${actorId} on ${new Date().toISOString().slice(0, 10)}`;
+      await trx('commission_clawbacks').where({ id }).update({
+        manual_notes: note,
+        updated_at: trx.fn.now(),
+      });
+      await trx('audit_logs').insert({
+        user_type: 'user',
+        user_id: actorId,
+        entity_type: 'commission_clawback',
+        entity_id: id,
+        action: 'verify',
+        old_value: JSON.stringify({ status: cb.status }),
+        new_value: JSON.stringify({ verified: true, verified_by: actorId }),
+      });
+    });
+    return sendSuccess(reply, await fetchFinanceState(), 'Clawback verified');
+  });
+
+  app.post('/clawbacks/:id/recover', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id } = parseOrThrow(idParamSchema, request.params);
+    const actorId = getActorId(request);
+    await withTransaction(async (trx) => {
+      const cb = await trx('commission_clawbacks').where({ id }).first();
+      if (!cb) throw new NotFoundError('Clawback not found');
+      const totalAmt = Number(cb.clawback_amount ?? cb.amount ?? 0);
+      await trx('commission_clawbacks').where({ id }).update({
+        status: 'resolved',
+        recovered_amount: totalAmt,
+        outstanding_amount: 0,
+        applied_at: trx.fn.now(),
+        updated_at: trx.fn.now(),
+      });
+      await trx('audit_logs').insert({
+        user_type: 'user',
+        user_id: actorId,
+        entity_type: 'commission_clawback',
+        entity_id: id,
+        action: 'recover',
+        old_value: JSON.stringify({ status: cb.status, outstanding_amount: cb.outstanding_amount }),
+        new_value: JSON.stringify({ status: 'resolved', recovered_amount: totalAmt, outstanding_amount: 0 }),
+      });
+    });
+    return sendSuccess(reply, await fetchFinanceState(), 'Clawback marked as recovered');
+  });
+
+  app.post('/clawbacks/:id/waive', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+    const { id } = parseOrThrow(idParamSchema, request.params);
+    const { reason } = parseOrThrow(z.object({ reason: z.string().trim().min(10).max(500) }), request.body);
+    const actorId = getActorId(request);
+    await withTransaction(async (trx) => {
+      const cb = await trx('commission_clawbacks').where({ id }).first();
+      if (!cb) throw new NotFoundError('Clawback not found');
+      const note = `${cb.manual_notes ? `${String(cb.manual_notes)} | ` : ''}Waived: ${reason}`;
+      await trx('commission_clawbacks').where({ id }).update({
+        status: 'resolved',
+        outstanding_amount: 0,
+        manual_notes: note,
+        updated_at: trx.fn.now(),
+      });
+      await trx('audit_logs').insert({
+        user_type: 'user',
+        user_id: actorId,
+        entity_type: 'commission_clawback',
+        entity_id: id,
+        action: 'waive',
+        old_value: JSON.stringify({ status: cb.status, outstanding_amount: cb.outstanding_amount }),
+        new_value: JSON.stringify({ status: 'resolved', waived: true, reason }),
+      });
+    });
+    return sendSuccess(reply, await fetchFinanceState(), 'Clawback waived');
   });
 
   app.put('/settings', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {

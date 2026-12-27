@@ -82,7 +82,16 @@ function fmtDateTime(iso: string | null): string {
 
 export function SuperAdminLeadsPage(): React.JSX.Element {
   const qc = useQueryClient();
+  const [searchInput, setSearchInput] = React.useState('');
   const [search, setSearch] = React.useState('');
+
+  React.useEffect(() => {
+    const t = window.setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [searchInput]);
   const [cityId, setCityId] = React.useState('all');
   const [queue, setQueue] = React.useState('all');
   const [status, setStatus] = React.useState('all');
@@ -97,6 +106,7 @@ export function SuperAdminLeadsPage(): React.JSX.Element {
 
   const filtersQuery = useQuery({
     queryKey: ['sa-leads', 'filters'],
+    staleTime: 5 * 60 * 1000,
     queryFn: async () =>
       (
         await apiClient.get<
@@ -137,6 +147,7 @@ export function SuperAdminLeadsPage(): React.JSX.Element {
 
   const employeesQuery = useQuery({
     queryKey: ['sa-leads', 'employees'],
+    staleTime: 5 * 60 * 1000,
     queryFn: async () =>
       (
         await apiClient.get<
@@ -247,11 +258,8 @@ export function SuperAdminLeadsPage(): React.JSX.Element {
           <div className="relative min-w-[200px] flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search lead code, customer, mobile, project..."
               className="h-9 bg-background pl-9 text-sm"
             />

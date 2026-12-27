@@ -118,7 +118,7 @@ describe('External Users (RESPONSIBILITY-06)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /continue/i }));
     fireEvent.change(screen.getByLabelText(/new password/i), { target: { value: 'Strong@123' } });
-    fireEvent.change(screen.getByLabelText(/confirm password/i), { target: { value: 'Strong@123' } });
+    fireEvent.change(screen.getByLabelText(/^confirm password$/i), { target: { value: 'Strong@123' } });
     fireEvent.click(screen.getByRole('button', { name: /set password & activate/i }));
 
     await waitFor(() => {

@@ -82,8 +82,8 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
     queryKey: ['customer-account', 'me'],
     queryFn: fetchCustomerMe,
     retry: false,
-    staleTime: 60 * 1000,
-    refetchOnMount: 'always',
+    staleTime: 5 * 60 * 1000,
+    refetchOnMount: false,
   });
 
   const authenticated = Boolean(meQuery.data?.customer);
