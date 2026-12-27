@@ -459,6 +459,12 @@ export function getBuilderSidebarConfig(builderName = 'Builder Portal'): Sidebar
             href: '/builder/commissions',
             icon: Wallet,
           },
+          {
+            id: 'builder-commission-rule',
+            label: 'Commission Rule',
+            href: '/builder/commission-rules',
+            icon: ScrollText,
+          },
         ],
       },
       {
@@ -545,6 +551,12 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
             label: 'Commission Rules',
             href: '/super-admin/commission-rules',
             icon: Wallet,
+          },
+          {
+            id: 'sa-builder-commission-rules',
+            label: 'Builder Commission Rule',
+            href: '/super-admin/builder-commission-rules',
+            icon: ScrollText,
           },
           {
             id: 'sa-campaign-bonuses',
@@ -677,6 +689,12 @@ export function getAccountantSidebarConfig(subtitle = 'Finance Portal'): Sidebar
             label: 'Builder Commission',
             href: '/accountant/builder-commissions',
             icon: Wallet,
+          },
+          {
+            id: 'acc-builder-commission-rule',
+            label: 'Builder Commission Rule',
+            href: '/accountant/builder-commission-rules',
+            icon: ScrollText,
           },
           {
             id: 'acc-partner-commission',

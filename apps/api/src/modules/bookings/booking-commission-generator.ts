@@ -73,9 +73,7 @@ export async function generateCommissionsForConfirmedBooking(
   // Resolve effective builder commission in priority order:
   // 1. Unit flat amount override (`units.builder_commission_flat_amount`)
   // 2. Unit percent override (`units.builder_commission_percent`)
-  // 3. Project override in `settings` (`project_comm_override_<projectId>`)
-  // 4. `projects.builder_commission_percent` column
-  // 5. Builder default in `settings` (`builder_comm_<builderId>`)
+  // 3. Project default (`projects.builder_commission_percent`)
   const parseNonNeg = (v: unknown): number | null => {
     if (v === null || v === undefined || v === '') return null;
     const n = Number(v);
@@ -102,16 +100,7 @@ export async function generateCommissionsForConfirmedBooking(
     builderPct = unitPct;
     expectedAmount = round2((builderBaseAmount * builderPct) / 100);
   } else {
-    const settingKeys = [`project_comm_override_${projectId}`, `builder_comm_${builderId}`];
-    const settingRows = await trx('settings')
-      .whereIn('key', settingKeys)
-      .select('key', 'value');
-    const settingMap = new Map<string, unknown>(settingRows.map((s) => [String(s.key), s.value]));
-
-    rawPct =
-      parseNonNeg(settingMap.get(`project_comm_override_${projectId}`)) ??
-      parseNonNeg(booking.builder_commission_percent) ??
-      parseNonNeg(settingMap.get(`builder_comm_${builderId}`));
+    rawPct = parseNonNeg(booking.builder_commission_percent);
     builderPct = rawPct !== null ? rawPct : 0;
     expectedAmount = round2((builderBaseAmount * builderPct) / 100);
   }

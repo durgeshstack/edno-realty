@@ -12,7 +12,6 @@ import {
   MoreVertical,
   Plus,
   Power,
-  Settings,
 } from 'lucide-react';
 import type { DropdownOption, SortDirection } from '@real-estate/shared';
 import { SearchInput } from '@/components/common/search-input';
@@ -302,13 +301,6 @@ export function CommissionRulesListPage({
                 <Gift className="mr-1.5 h-4 w-4" /> Campaigns
               </Link>
             </Button>
-            {!viewOnly ? (
-              <Button variant="outline" size="sm" asChild>
-                <Link href="/super-admin/commission-rules/settings">
-                  <Settings className="mr-1.5 h-4 w-4" /> Settings
-                </Link>
-              </Button>
-            ) : null}
             <Button
               variant="outline"
               size="sm"

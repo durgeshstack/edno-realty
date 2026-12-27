@@ -38,6 +38,7 @@ import { partnerSecurityRoutes } from './modules/partner-security/partner-securi
 import { partnerNotificationsRoutes } from './modules/partner-notifications/partner-notifications.routes.js';
 import { builderBookingsRoutes } from './modules/builder-bookings/builder-bookings.routes.js';
 import { builderCommissionRoutes } from './modules/builder-commission/builder-commission.routes.js';
+import { builderCommissionRulesRoutes } from './modules/builder-commission-rules/builder-commission-rules.routes.js';
 import { builderDashboardRoutes } from './modules/builder-dashboard/builder-dashboard.routes.js';
 import { builderInventoryRoutes } from './modules/builder-inventory/builder-inventory.routes.js';
 import { builderNotificationsRoutes } from './modules/builder-notifications/builder-notifications.routes.js';
@@ -283,6 +284,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(partnerNotificationsRoutes, { prefix: `${env.API_PREFIX}/partner/notifications` });
   await app.register(builderBookingsRoutes, { prefix: `${env.API_PREFIX}/builder/bookings` });
   await app.register(builderCommissionRoutes, { prefix: `${env.API_PREFIX}/builder/commission` });
+  await app.register(builderCommissionRulesRoutes, {
+    prefix: `${env.API_PREFIX}/builder-commission-rules`,
+  });
   await app.register(builderDashboardRoutes, { prefix: `${env.API_PREFIX}/builder/dashboard` });
   await app.register(builderInventoryRoutes, { prefix: `${env.API_PREFIX}/builder/inventory` });
   await app.register(builderNotificationsRoutes, { prefix: `${env.API_PREFIX}/builder/notifications` });

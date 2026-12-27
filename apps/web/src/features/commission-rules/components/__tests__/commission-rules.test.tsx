@@ -13,7 +13,6 @@ import { CampaignBonusesPage } from '../campaign-bonuses-page';
 import { CommissionRuleDetailPage } from '../commission-rule-detail-page';
 import { CommissionRuleEditorPage } from '../commission-rule-editor-page';
 import { CommissionRulesListPage } from '../commission-rules-list-page';
-import { CommissionSettingsPage } from '../commission-settings-page';
 
 const mockPush = vi.fn();
 
@@ -208,13 +207,9 @@ describe('Commission rules UI screens', () => {
     expect(screen.getByText(/4\.00%/)).toBeInTheDocument();
   });
 
-  it('renders CampaignBonusesPage and CommissionSettingsPage', () => {
-    const { rerender } = render(<CampaignBonusesPage />);
+  it('renders CampaignBonusesPage', () => {
+    render(<CampaignBonusesPage />);
     expect(screen.getByText('Campaign Bonuses')).toBeInTheDocument();
     expect(screen.getByText('December Festive Push')).toBeInTheDocument();
-
-    rerender(<CommissionSettingsPage />);
-    expect(screen.getByText('Commission Settings & Builder Rates')).toBeInTheDocument();
-    expect(screen.getByText('Global Defaults')).toBeInTheDocument();
   });
 });
