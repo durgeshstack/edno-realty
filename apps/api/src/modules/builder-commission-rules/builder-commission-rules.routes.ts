@@ -636,4 +636,130 @@ export async function builderCommissionRulesRoutes(app: FastifyInstance): Promis
       );
     },
   );
+
+  // Recalculate ONLY pending_rate / missing_rate builder_commissions rows (never overwrites calculated rows)
+  app.post(
+    '/recalculate-pending',
+    { preHandler: writeHandlers },
+    async (req: FastifyRequest, reply: FastifyReply) => {
+      const bodySchema = z.object({
+        project_id: z.coerce.number().int().positive().optional(),
+      });
+      const { project_id } = parseOrThrow(bodySchema, req.body ?? {});
+      const actor = await getActorMeta(req);
+
+      const summary = await withTransaction(async (trx) => {
+        const qb = trx('builder_commissions as bc')
+          .join('bookings as b', 'b.id', 'bc.booking_id')
+          .join('projects as p', 'p.id', 'bc.project_id')
+          .leftJoin('units as u', 'u.id', 'b.unit_id')
+          .where((w) => {
+            w.where('bc.status', 'pending_rate').orWhere('bc.commission_source', 'missing_rate');
+          })
+          .select(
+            'bc.id',
+            'bc.booking_id',
+            'bc.project_id',
+            'bc.base_amount_snapshot',
+            'b.booking_code',
+            'p.name as project_name',
+            'p.city_id',
+            'p.builder_commission_percent as project_pct',
+            'u.builder_commission_percent as unit_pct',
+            'u.builder_commission_flat_amount as unit_flat',
+          );
+
+        if (project_id) {
+          qb.where('bc.project_id', project_id);
+        }
+
+        const rows = await qb;
+        let recalculated = 0;
+        let skipped = 0;
+
+        for (const r of rows) {
+          const base = num(r.base_amount_snapshot);
+          const unitFlat = nullableNum(r.unit_flat);
+          const unitPct = nullableNum(r.unit_pct);
+          const projectPct = nullableNum(r.project_pct);
+
+          let source: 'unit_flat_override' | 'unit_percent_override' | 'project_default' | null = null;
+          let expectedAmount = 0;
+          let pct = 0;
+
+          if (unitFlat !== null && unitFlat >= 0) {
+            source = 'unit_flat_override';
+            expectedAmount = Math.round(unitFlat * 100) / 100;
+            pct = 0;
+          } else if (unitPct !== null && unitPct >= 0) {
+            source = 'unit_percent_override';
+            pct = unitPct;
+            expectedAmount = Math.round(((base * pct) / 100) * 100) / 100;
+          } else if (projectPct !== null && projectPct >= 0) {
+            source = 'project_default';
+            pct = projectPct;
+            expectedAmount = Math.round(((base * pct) / 100) * 100) / 100;
+          }
+
+          if (!source) {
+            skipped += 1;
+            continue;
+          }
+
+          const note =
+            source === 'unit_flat_override'
+              ? `Recalculated for ${String(r.booking_code)} by ${actor.name} (unit flat override: ₹${expectedAmount})`
+              : source === 'unit_percent_override'
+                ? `Recalculated for ${String(r.booking_code)} by ${actor.name} at ${pct}% (unit override)`
+                : `Recalculated for ${String(r.booking_code)} by ${actor.name} at ${pct}% (project default)`;
+
+          await trx('builder_commissions')
+            .where({ id: r.id })
+            .update({
+              expected_amount: expectedAmount,
+              builder_commission_percent: pct,
+              commission_source: source,
+              status: 'pending',
+              notes: note,
+              updated_at: trx.fn.now(),
+            });
+
+          await logAudit(
+            {
+              user_type: 'user',
+              user_id: actor.userId,
+              entity_type: 'builder_commission_rule',
+              entity_id: Number(r.project_id),
+              entity_label: `${String(r.project_name)} — Recalculate ${String(r.booking_code)}`,
+              city_id: r.city_id ? Number(r.city_id) : null,
+              action: 'recalculate_pending',
+              old_value: { status: 'pending_rate', expected_amount: 0, booking_code: String(r.booking_code) },
+              new_value: {
+                status: 'pending',
+                commission_source: source,
+                builder_commission_percent: pct,
+                expected_amount: expectedAmount,
+                actor_name: actor.name,
+                actor_role: actor.role,
+                summary: note,
+              },
+              ip_address: actor.ipAddress,
+              user_agent: actor.userAgent,
+            },
+            trx,
+          );
+
+          recalculated += 1;
+        }
+
+        return { checked: rows.length, recalculated, skipped };
+      });
+
+      return sendSuccess(
+        reply,
+        summary,
+        `Recalculated ${summary.recalculated} pending-rate commission(s)`,
+      );
+    },
+  );
 }

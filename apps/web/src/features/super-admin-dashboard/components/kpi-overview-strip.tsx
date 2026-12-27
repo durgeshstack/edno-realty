@@ -55,7 +55,7 @@ function buildKpiCards(summary: KpiSummaryPayload): KpiCardViewModel[] {
       subLabel: 'internal',
       metaText: `${formatNumber(summary.employees.active)} active`,
       deltaPercent: summary.employees.delta_percent,
-      href: '/super-admin/employees',
+      href: '/super-admin/users',
       icon: UserCheck,
     },
     {

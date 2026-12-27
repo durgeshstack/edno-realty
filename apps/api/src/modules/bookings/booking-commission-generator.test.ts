@@ -129,7 +129,9 @@ describe('generateCommissionsForConfirmedBooking', () => {
     await generateCommissionsForConfirmedBooking(makeTrx(state), { bookingId: 2, entryBy: 6 });
     expect(state.insertedBc[0]?.base_amount_snapshot).toBe(5000000);
     expect(state.insertedBc[0]?.expected_amount).toBe(0);
-    expect(String(state.insertedBc[0]?.notes)).toContain('not configured');
+    expect(state.insertedBc[0]?.status).toBe('pending_rate');
+    expect(state.insertedBc[0]?.commission_source).toBe('missing_rate');
+    expect(String(state.insertedBc[0]?.notes)).toContain('pending rate');
   });
 
   it('is idempotent when builder_commissions already exists', async () => {
@@ -156,7 +158,7 @@ describe('generateCommissionsForConfirmedBooking', () => {
     expect(state.insertedBc).toHaveLength(0);
   });
 
-  it('creates both builder and partner commissions with bonuses for partner-referred booking', async () => {
+  it('creates both builder and partner commissions using project default partner %', async () => {
     const state: MockState = {
       bookingRow: {
         id: 3,
@@ -168,21 +170,8 @@ describe('generateCommissionsForConfirmedBooking', () => {
         agreement_value: 4000000,
         builder_id: 1,
         builder_commission_percent: 3,
+        partner_commission_percent: 1.5,
         source_partner_id: 9,
-      },
-      partnerRow: { id: 9, category: 'gold' },
-      ruleRow: {
-        id: 7,
-        rule_code: 'RULE-01',
-        commission_base_type: 'agreement_value',
-        evaluation_period: 'monthly',
-        slab_calculation_type: 'all_units',
-      },
-      slabRow: {
-        id: 12,
-        rate_percent: 1.5,
-        flat_bonus_amount: 10000,
-        extra_rate_percent: 0.25,
       },
       insertedBc: [],
       insertedPc: [],
@@ -190,14 +179,40 @@ describe('generateCommissionsForConfirmedBooking', () => {
     const res = await generateCommissionsForConfirmedBooking(makeTrx(state), { bookingId: 3, entryBy: 6 });
     expect(res.builder_commission_created).toBe(true);
     expect(res.partner_commission_created).toBe(true);
+    expect(state.insertedPc[0]?.commission_rule_id).toBeNull();
+    expect(state.insertedPc[0]?.commission_source).toBe('project_default');
     expect(state.insertedPc[0]?.base_commission_amount).toBe(60000);
-    expect(state.insertedPc[0]?.extra_rate_bonus_amount).toBe(10000);
-    expect(state.insertedPc[0]?.flat_bonus_amount).toBe(10000);
-    expect(state.insertedPc[0]?.total_amount).toBe(80000);
+    expect(state.insertedPc[0]?.total_amount).toBe(60000);
     expect(state.insertedPc[0]?.builder_commission_id).toBe(101);
   });
 
-  it('skips partner_commissions safely when no active rule exists', async () => {
+  it('uses unit flat override for partner commission with highest priority', async () => {
+    const state: MockState = {
+      bookingRow: {
+        id: 31,
+        booking_code: 'BOOK-2026-0031',
+        project_id: 2,
+        lead_id: 10,
+        booking_date: '2026-12-27',
+        total_value: 4500000,
+        agreement_value: 4000000,
+        builder_id: 1,
+        builder_commission_percent: 3,
+        partner_commission_percent: 1.5,
+        unit_partner_commission_percent: 2,
+        unit_partner_commission_flat_amount: 75000,
+        source_partner_id: 9,
+      },
+      insertedBc: [],
+      insertedPc: [],
+    };
+    const res = await generateCommissionsForConfirmedBooking(makeTrx(state), { bookingId: 31, entryBy: 6 });
+    expect(res.partner_commission_created).toBe(true);
+    expect(state.insertedPc[0]?.commission_source).toBe('unit_flat_override');
+    expect(state.insertedPc[0]?.total_amount).toBe(75000);
+  });
+
+  it('creates pending_rate partner_commissions when no unit or project partner rate is configured', async () => {
     const state: MockState = {
       bookingRow: {
         id: 4,
@@ -209,17 +224,46 @@ describe('generateCommissionsForConfirmedBooking', () => {
         agreement_value: 4000000,
         builder_id: 1,
         builder_commission_percent: 3,
+        partner_commission_percent: null,
         source_partner_id: 9,
       },
-      partnerRow: { id: 9, category: 'silver' },
-      ruleRow: undefined,
       insertedBc: [],
       insertedPc: [],
     };
     const res = await generateCommissionsForConfirmedBooking(makeTrx(state), { bookingId: 4, entryBy: 6 });
     expect(res.builder_commission_created).toBe(true);
-    expect(res.partner_commission_created).toBe(false);
-    expect(state.insertedPc).toHaveLength(0);
+    expect(res.partner_commission_created).toBe(true);
+    expect(state.insertedPc[0]?.status).toBe('pending_rate');
+    expect(state.insertedPc[0]?.commission_source).toBe('missing_rate');
+    expect(state.insertedPc[0]?.total_amount).toBe(0);
+  });
+
+  it('holds partner_commissions as pending_rate when partner commission exceeds builder commission', async () => {
+    const state: MockState = {
+      bookingRow: {
+        id: 5,
+        booking_code: 'BOOK-2026-0005',
+        project_id: 2,
+        lead_id: 12,
+        booking_date: '2026-12-27',
+        total_value: 4500000,
+        agreement_value: 4000000,
+        builder_id: 1,
+        builder_commission_percent: 2,
+        partner_commission_percent: 3.5,
+        source_partner_id: 9,
+      },
+      insertedBc: [],
+      insertedPc: [],
+    };
+    const res = await generateCommissionsForConfirmedBooking(makeTrx(state), { bookingId: 5, entryBy: 6 });
+    expect(res.builder_commission_created).toBe(true);
+    expect(res.partner_commission_created).toBe(true);
+    expect(state.insertedPc[0]?.status).toBe('pending_rate');
+    expect(state.insertedPc[0]?.commission_source).toBe('exceeds_builder_rate');
+    expect(state.insertedPc[0]?.total_amount).toBe(0);
+    const snap = JSON.parse(String(state.insertedPc[0]?.calculation_snapshot)) as Record<string, unknown>;
+    expect(String(snap.reason)).toContain('exceeds Builder commission');
   });
 
   it('uses unit_commission_percent override over project default', async () => {

@@ -154,7 +154,7 @@ export function EmployeePerformanceCard({ employees }: EmployeePerformanceCardPr
             return (
               <Link
                 key={employee.id}
-                href={`/super-admin/users/${encodeRouteId(Number(employee.id))}`}
+                href="/super-admin/users"
                 className="-mx-2 flex flex-col gap-2.5 rounded-lg px-2 py-3.5 transition-colors first:mt-2 hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex min-w-0 items-center gap-3">

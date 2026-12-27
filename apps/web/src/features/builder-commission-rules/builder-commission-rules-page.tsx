@@ -144,6 +144,7 @@ export function BuilderCommissionRulesPage({ readOnly }: { readOnly: boolean }) 
   const [unitDrafts, setUnitDrafts] = React.useState<Record<number, { pct: string; flat: string }>>({});
   const [savingDefault, setSavingDefault] = React.useState(false);
   const [savingUnitId, setSavingUnitId] = React.useState<number | null>(null);
+  const [recalculating, setRecalculating] = React.useState(false);
 
   React.useEffect(() => {
     const t = window.setTimeout(() => {
@@ -257,6 +258,30 @@ export function BuilderCommissionRulesPage({ readOnly }: { readOnly: boolean }) 
     setUnitDrafts(nextDrafts);
   }, [unitsQuery.data]);
 
+  const handleRecalculatePending = async () => {
+    if (readOnly) return;
+    setRecalculating(true);
+    try {
+      const res = await apiClient.post<
+        ApiSuccessResponse<{ checked: number; recalculated: number; skipped: number }>
+      >('/builder-commission-rules/recalculate-pending', {
+        project_id: selectedProjectId ?? undefined,
+      });
+      await qc.invalidateQueries({ queryKey: ['bcr'] });
+      feedbackModal.success({
+        title: 'Recalculation Complete',
+        description: `Checked ${res.data.checked} pending-rate row(s): ${res.data.recalculated} updated, ${res.data.skipped} skipped.`,
+      });
+    } catch (err) {
+      feedbackModal.error({
+        title: 'Recalculation Failed',
+        description: err instanceof ApiClientError ? err.message : 'Unable to recalculate pending rates.',
+      });
+    } finally {
+      setRecalculating(false);
+    }
+  };
+
   const handleSaveDefault = async () => {
     if (!selectedProjectId || readOnly) return;
     const trimmed = defaultInput.trim();
@@ -340,6 +365,19 @@ export function BuilderCommissionRulesPage({ readOnly }: { readOnly: boolean }) 
               <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-3 py-1 text-[11px] font-medium text-muted-foreground">
                 <Lock className="h-3 w-3" /> Read-Only
               </span>
+            ) : null}
+            {!readOnly ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={recalculating}
+                className="h-9 gap-1.5 text-xs"
+                onClick={() => void handleRecalculatePending()}
+              >
+                <RefreshCw className={cn('h-3.5 w-3.5', recalculating && 'animate-spin')} />
+                Recalculate Pending
+              </Button>
             ) : null}
             <Button
               type="button"

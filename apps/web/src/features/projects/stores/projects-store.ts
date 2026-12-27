@@ -32,6 +32,7 @@ interface ProjectsStoreState {
   approveProjectAsync: (
     projectId: number,
     internalNotes?: string,
+    builderCommissionPercent?: number,
   ) => Promise<ProjectMutationResult>;
   rejectProjectAsync: (projectId: number, reason: string) => Promise<ProjectMutationResult>;
   unpublishProjectAsync: (projectId: number, reason: string) => Promise<ProjectMutationResult>;
@@ -113,9 +114,9 @@ export const useProjectsStore = create<ProjectsStoreState>((set, get) => ({
     }
   },
 
-  approveProjectAsync: async (projectId, internalNotes) => {
+  approveProjectAsync: async (projectId, internalNotes, builderCommissionPercent) => {
     try {
-      await projectsApi.approve(projectId, internalNotes);
+      await projectsApi.approve(projectId, internalNotes, builderCommissionPercent);
       await get().loadProjects(true);
       return { ok: true };
     } catch (err) {

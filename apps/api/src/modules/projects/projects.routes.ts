@@ -30,6 +30,7 @@ const reasonSchema = z.object({
 
 const approveSchema = z.object({
   internal_notes: z.string().trim().max(2000).optional(),
+  builder_commission_percent: z.coerce.number().gt(0, 'Commission % must be greater than 0').max(100).optional(),
 });
 
 const notesSchema = z.object({
@@ -454,9 +455,9 @@ export async function projectsRoutes(app: FastifyInstance): Promise<void> {
     return sendCreated(reply, payload.projects.find((p) => p.id === createdId), 'Project created');
   });
 
-  app.post('/:id/approve', { preHandler: sharedPreHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+  app.post('/:id/approve', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = parseOrThrow(idParamSchema, request.params);
-    const { internal_notes } = parseOrThrow(approveSchema, request.body ?? {});
+    const { internal_notes, builder_commission_percent } = parseOrThrow(approveSchema, request.body ?? {});
     const actorId = getActorId(request);
     const actorName = getActorName(request);
     const cityId = await resolveCityScope(request);
@@ -468,8 +469,20 @@ export async function projectsRoutes(app: FastifyInstance): Promise<void> {
       if (target.status !== 'pending_approval') {
         throw new ConflictError('Only pending_approval projects can be approved');
       }
+      const existingPct =
+        target.builder_commission_percent !== null && target.builder_commission_percent !== undefined
+          ? Number(target.builder_commission_percent)
+          : null;
+      const effectivePct = builder_commission_percent ?? existingPct;
+      if (effectivePct === null || !Number.isFinite(effectivePct) || effectivePct <= 0) {
+        throw new ValidationError(
+          'Default Builder Commission (%) greater than 0 is required before approving a project.',
+        );
+      }
+
       await trx('projects').where({ id }).update({
         status: 'published',
+        builder_commission_percent: effectivePct,
         approved_by: actorId,
         approved_at: trx.fn.now(),
         reviewed_by: actorName,
@@ -494,11 +507,36 @@ export async function projectsRoutes(app: FastifyInstance): Promise<void> {
         entity_type: 'project',
         entity_id: id,
         action: 'approve',
-        old_value: JSON.stringify({ status: target.status }),
-        new_value: JSON.stringify({ status: 'published', summary: `Approved project "${target.name}"` }),
+        old_value: JSON.stringify({ status: target.status, builder_commission_percent: existingPct }),
+        new_value: JSON.stringify({
+          status: 'published',
+          builder_commission_percent: effectivePct,
+          summary: `Approved project "${target.name}" with ${effectivePct}% default builder commission`,
+        }),
         ip_address: request.ip,
         user_agent: request.headers['user-agent'] ?? null,
       });
+      if (builder_commission_percent !== undefined && builder_commission_percent !== existingPct) {
+        await trx('audit_logs').insert({
+          user_type: 'user',
+          user_id: actorId,
+          entity_type: 'builder_commission_rule',
+          entity_id: id,
+          entity_label: `${String(target.name)} — Project Default (Approval)`,
+          city_id: target.city_id ? Number(target.city_id) : null,
+          action: existingPct === null ? 'create_default' : 'update_default',
+          old_value: JSON.stringify({ builder_commission_percent: existingPct }),
+          new_value: JSON.stringify({
+            builder_commission_percent: effectivePct,
+            actor_name: actorName,
+            actor_role: 'super_admin',
+            actor_id: actorId,
+            summary: `${actorName} (super_admin) set default commission to ${effectivePct}% during project approval`,
+          }),
+          ip_address: request.ip,
+          user_agent: request.headers['user-agent'] ?? null,
+        });
+      }
     });
 
     await invalidateDashboard();
@@ -530,7 +568,7 @@ export async function projectsRoutes(app: FastifyInstance): Promise<void> {
     return sendSuccess(reply, approvedProject, 'Project approved');
   });
 
-  app.post('/:id/reject', { preHandler: sharedPreHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+  app.post('/:id/reject', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = parseOrThrow(idParamSchema, request.params);
     const { reason } = parseOrThrow(reasonSchema, request.body);
     const actorId = getActorId(request);

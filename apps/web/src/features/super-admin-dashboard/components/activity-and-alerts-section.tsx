@@ -108,7 +108,7 @@ export function AlertsWidget({ alerts }: AlertsWidgetProps) {
       count: alerts.builder_commission_pending,
       title: `${alerts.builder_commission_pending} builder commissions pending`,
       actionLabel: 'Inspect',
-      href: '/super-admin/builder-commissions?status=pending',
+      href: '/super-admin/finance/builder-commissions?status=pending',
     },
     {
       id: 'payouts_pending',
@@ -116,7 +116,7 @@ export function AlertsWidget({ alerts }: AlertsWidgetProps) {
       count: alerts.payouts_pending,
       title: `${alerts.payouts_pending} payouts pending`,
       actionLabel: 'Process',
-      href: '/super-admin/payouts?status=pending',
+      href: '/super-admin/finance/payouts?status=pending',
     },
     {
       id: 'sla_breached_leads',
