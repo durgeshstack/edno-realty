@@ -122,10 +122,16 @@ export function NotificationBell(): React.JSX.Element {
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" size="icon" aria-label="Notifications" className="relative">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Notifications"
+          className="relative overflow-visible"
+        >
           <Bell className="h-4 w-4" />
           {unreadCount > 0 ? (
-            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+            <span className="pointer-events-none absolute right-0.5 top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-none text-white ring-2 ring-background">
               {unreadCount > 99 ? '99+' : unreadCount}
             </span>
           ) : null}

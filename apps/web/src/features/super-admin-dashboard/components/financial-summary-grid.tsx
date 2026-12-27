@@ -35,13 +35,13 @@ export function CommissionCard({ commission }: CommissionCardProps) {
           </p>
           <div className="mt-1.5 flex items-center justify-between text-xs">
             <Link
-              href="/super-admin/builder-commissions?status=pending"
+              href="/super-admin/finance/builder-commissions?status=pending"
               className="text-warning hover:underline"
             >
               Pending: <span className="font-semibold tabular-nums">{formatINR(builder.pending_total)}</span>
             </Link>
             <Link
-              href="/super-admin/builder-commissions?status=received"
+              href="/super-admin/finance/builder-commissions?status=received"
               className="inline-flex items-center gap-0.5 text-muted-foreground hover:text-foreground"
             >
               Details <ArrowRight className="h-3 w-3" />
@@ -62,7 +62,7 @@ export function CommissionCard({ commission }: CommissionCardProps) {
               Paid: <span className="font-semibold tabular-nums">{formatINR(partner.paid_total)}</span>
             </span>
             <Link
-              href="/super-admin/partner-commissions?status=payable"
+              href="/super-admin/finance/payouts?status=payable"
               className="inline-flex items-center gap-0.5 text-muted-foreground hover:text-foreground"
             >
               Payables <ArrowRight className="h-3 w-3" />

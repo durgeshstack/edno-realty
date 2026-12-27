@@ -57,7 +57,7 @@ interface ApproveProjectModalProps {
   project: ProjectRecord | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onConfirm: () => void;
+  onConfirm: (builderCommissionPercent: number) => void;
 }
 
 export function ApproveProjectModal({
@@ -66,6 +66,16 @@ export function ApproveProjectModal({
   onOpenChange,
   onConfirm,
 }: ApproveProjectModalProps): React.JSX.Element {
+  const [commissionPct, setCommissionPct] = React.useState('');
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (open) {
+      setCommissionPct('');
+      setError(null);
+    }
+  }, [open, project?.id]);
+
   if (!project) return <></>;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -76,22 +86,46 @@ export function ApproveProjectModal({
             &ldquo;{project.name}&rdquo; · {project.project_code}
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-foreground">
-          <p className="font-semibold">Once approved:</p>
-          <ul className="space-y-1.5 text-muted-foreground">
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              Project will be visible on the customer portal
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              Partners in {project.city.name} can submit leads for this project
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              Inventory ({project.units.total} units) becomes bookable
-            </li>
-          </ul>
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-foreground">
+              Default Builder Commission (%) <span className="text-destructive">*</span>
+            </label>
+            <input
+              type="number"
+              step="0.01"
+              min="0.01"
+              max="100"
+              value={commissionPct}
+              onChange={(e) => {
+                setCommissionPct(e.target.value);
+                setError(null);
+              }}
+              placeholder="e.g. 3.5"
+              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            />
+            <p className="text-[11px] text-muted-foreground">
+              Required before publishing so no booking is confirmed without a commission rule.
+            </p>
+            {error ? <p className="text-[11px] text-destructive">{error}</p> : null}
+          </div>
+          <div className="space-y-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-foreground">
+            <p className="font-semibold">Once approved:</p>
+            <ul className="space-y-1.5 text-muted-foreground">
+              <li className="flex items-center gap-2">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                Project will be visible on the customer portal
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                Partners in {project.city.name} can submit leads for this project
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                Inventory ({project.units.total} units) becomes bookable
+              </li>
+            </ul>
+          </div>
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
@@ -100,7 +134,12 @@ export function ApproveProjectModal({
           <Button
             type="button"
             onClick={() => {
-              onConfirm();
+              const parsed = Number(commissionPct);
+              if (!commissionPct.trim() || !Number.isFinite(parsed) || parsed <= 0 || parsed > 100) {
+                setError('Enter a valid commission percentage between 0.01 and 100.');
+                return;
+              }
+              onConfirm(parsed);
               onOpenChange(false);
             }}
           >

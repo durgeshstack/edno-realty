@@ -53,9 +53,9 @@ import {
 } from '../api/property-detail.api';
 import type { ProjectMediaItem, PropertyDetailData } from '../types/property-detail.types';
 import { buildProjectDetailHref } from '../utils/slug';
-import { AvailableUnitsTable } from './available-units-table';
 import { ProjectGallery } from './project-gallery';
 import { ProjectMapPreview } from './project-map-preview';
+import { ProjectVariantsSection } from './project-variants-section';
 import { ShareProjectModal } from './share-project-modal';
 
 interface PropertyDetailPageProps {
@@ -185,9 +185,33 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
   const detail = detailQuery.data;
   const media = mediaQuery.data?.media ?? [];
   const documents = React.useMemo(
-    () => media.filter((m) => m.media_type !== 'image' && m.media_type !== 'video'),
+    () =>
+      media.filter(
+        (m) => m.media_type !== 'image' && m.media_type !== 'video' && m.media_type !== 'video_link',
+      ),
     [media],
   );
+  const videoLinks = React.useMemo(
+    () => media.filter((m) => m.media_type === 'video_link'),
+    [media],
+  );
+
+  const getYouTubeEmbedUrl = (rawUrl: string): string | null => {
+    try {
+      const u = new URL(rawUrl);
+      if (u.hostname.includes('youtu.be')) {
+        const vid = u.pathname.replace(/^\//, '').split('/')[0];
+        return vid ? `https://www.youtube.com/embed/${vid}` : null;
+      }
+      if (u.hostname.includes('youtube.com')) {
+        const vid = u.searchParams.get('v') || u.pathname.split('/embed/')[1]?.split('/')[0];
+        return vid ? `https://www.youtube.com/embed/${vid}` : null;
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  };
   const similarProjects = similarQuery.data?.projects ?? [];
 
   const openEnquiry = (actionLabel: 'Enquire Now' | 'Request Site Visit') => {
@@ -555,9 +579,8 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                     </span>
                   </div>
 
-                  <AvailableUnitsTable
+                  <ProjectVariantsSection
                     projectId={detail.id}
-                    unitTypesAvailable={detail.unit_types_available}
                     onEnquire={() => openEnquiry('Enquire Now')}
                   />
 
@@ -579,7 +602,7 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                         Architectural Blueprints
                       </span>
                       <h2 className="text-2xl font-bold tracking-tight text-foreground">
-                        Floor Plans &amp; Brochures
+                        Floor Plans, Stilt Plan, Club House &amp; Brochures
                       </h2>
                     </div>
 
@@ -631,6 +654,50 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                           </div>
                         </div>
                       ))}
+                    </div>
+                  </section>
+                ) : null}
+
+                {/* Project Video Links */}
+                {videoLinks.length > 0 ? (
+                  <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-6 shadow-card-inner">
+                    <div>
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-gold-bronze">
+                        Walkthrough &amp; Showcase
+                      </span>
+                      <h2 className="text-2xl font-bold tracking-tight text-foreground">
+                        Project Video
+                      </h2>
+                    </div>
+                    <div className="space-y-4">
+                      {videoLinks.map((vl) => {
+                        const embedUrl = getYouTubeEmbedUrl(vl.url);
+                        return (
+                          <div key={vl.id} className="space-y-2 rounded-xl border border-border bg-portal-surface-low/50 p-3">
+                            {embedUrl ? (
+                              <div className="aspect-video w-full overflow-hidden rounded-lg bg-black">
+                                <iframe
+                                  src={embedUrl}
+                                  title={vl.label || vl.file_name || 'Project video'}
+                                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                  allowFullScreen
+                                  className="h-full w-full"
+                                />
+                              </div>
+                            ) : null}
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="truncate text-sm font-semibold text-foreground">
+                                {vl.label || vl.file_name || 'Project Video Link'}
+                              </span>
+                              <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+                                <a href={vl.url} target="_blank" rel="noopener noreferrer">
+                                  Watch Video <ExternalLink className="h-3.5 w-3.5" />
+                                </a>
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </section>
                 ) : null}
@@ -1203,12 +1270,20 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
           </DialogHeader>
           {activeDoc ? (
             <div className="space-y-3">
-              <div className="h-[65vh] overflow-hidden rounded-xl border border-border bg-portal-surface-low">
-                <iframe
-                  src={resolveMediaUrl(activeDoc.signed_url || activeDoc.url)}
-                  title={activeDoc.label || 'Document preview'}
-                  className="h-full w-full"
-                />
+              <div className="flex h-[65vh] items-center justify-center overflow-hidden rounded-xl border border-border bg-portal-surface-low">
+                {/\.(jpe?g|png|webp)$/i.test(activeDoc.file_name || activeDoc.url || '') ? (
+                  <img
+                    src={resolveMediaUrl(activeDoc.signed_url || activeDoc.url)}
+                    alt={activeDoc.label || activeDoc.file_name || 'Project media'}
+                    className="h-full w-full object-contain"
+                  />
+                ) : (
+                  <iframe
+                    src={resolveMediaUrl(activeDoc.signed_url || activeDoc.url)}
+                    title={activeDoc.label || 'Document preview'}
+                    className="h-full w-full"
+                  />
+                )}
               </div>
               <div className="flex justify-end gap-2">
                 <Button asChild variant="outline" size="sm">

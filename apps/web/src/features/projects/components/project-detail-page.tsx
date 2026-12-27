@@ -28,6 +28,7 @@ import { formatINR, formatISTDateTime, formatRelativeTime } from '../data/mock-p
 import { useProjectsStore } from '../stores/projects-store';
 import type { ArchiveBlockedDetails, ProjectMediaType, ProjectUnitStatus } from '../types';
 import { ProjectBuilderCommissionCard } from '@/features/commission-rules/components/project-builder-commission-card';
+import { ProjectConfigurationsTab } from '@/features/builder-projects/components/project-configurations-tab';
 import {
   ApproveProjectModal,
   ArchiveBlockedModal,
@@ -74,6 +75,7 @@ export function ProjectDetailPage({
   const approveProjectAsync = useProjectsStore((s) => s.approveProjectAsync);
   const rejectProjectAsync = useProjectsStore((s) => s.rejectProjectAsync);
   const unpublishProjectAsync = useProjectsStore((s) => s.unpublishProjectAsync);
+  const publishProjectAsync = useProjectsStore((s) => s.publishProjectAsync);
   const archiveProjectAsync = useProjectsStore((s) => s.archiveProjectAsync);
   const saveInternalNotesAsync = useProjectsStore((s) => s.saveInternalNotesAsync);
 
@@ -169,7 +171,7 @@ export function ProjectDetailPage({
   const tabs: Array<{ key: TabKey; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { key: 'basic', label: 'Basic Info', icon: Building2 },
     { key: 'media', label: `Media (${project.media.length})`, icon: ImageIcon },
-    { key: 'units', label: `Units (${project.units.total})`, icon: Layers },
+    { key: 'units', label: 'Configurations / Variants', icon: Layers },
     { key: 'history', label: `History (${projectHistory.length})`, icon: History },
   ];
 
@@ -196,6 +198,18 @@ export function ProjectDetailPage({
             {project.status === 'published' ? (
               <Button variant="outline" size="sm" onClick={() => setUnpublishOpen(true)}>
                 <EyeOff className="mr-1.5 h-4 w-4" /> Unpublish
+              </Button>
+            ) : ['draft', 'unpublished', 'auto_unpublished'].includes(project.status) ? (
+              <Button
+                size="sm"
+                onClick={() => {
+                  void publishProjectAsync(project.id).then((res) => {
+                    if (res.ok) showFeedback('ok', 'Project re-published successfully.');
+                    else showFeedback('error', res.error ?? 'Failed to publish project.');
+                  });
+                }}
+              >
+                <CheckCircle2 className="mr-1.5 h-4 w-4" /> Publish
               </Button>
             ) : null}
             {project.status !== 'archived' && project.status !== 'pending_approval' ? (
@@ -428,78 +442,9 @@ export function ProjectDetailPage({
         </Card>
       ) : null}
 
-      {/* Tab: Units */}
+      {/* Tab: Configurations / Variants */}
       {activeTab === 'units' ? (
-        <div className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-4">
-            <Card className="p-4">
-              <p className="text-xs text-muted-foreground">Total Units</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
-                {project.units.total}
-              </p>
-            </Card>
-            <Card className="p-4">
-              <p className="text-xs text-muted-foreground">Available</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
-                {project.units.by_status.available}
-              </p>
-            </Card>
-            <Card className="p-4">
-              <p className="text-xs text-muted-foreground">On Hold</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-amber-600 dark:text-amber-400">
-                {project.units.by_status.on_hold}
-              </p>
-            </Card>
-            <Card className="p-4">
-              <p className="text-xs text-muted-foreground">Blocked</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-rose-600 dark:text-rose-400">
-                {project.units.by_status.blocked}
-              </p>
-            </Card>
-          </div>
-
-          <Card className="overflow-hidden">
-            {project.units.sample.length === 0 ? (
-              <p className="p-8 text-center text-sm text-muted-foreground">No units added.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-border bg-muted/40 text-xs text-muted-foreground">
-                    <tr>
-                      <th className="px-4 py-2.5 font-medium">Unit #</th>
-                      <th className="px-4 py-2.5 font-medium">Floor</th>
-                      <th className="px-4 py-2.5 font-medium">Type</th>
-                      <th className="px-4 py-2.5 font-medium">Area (sqft)</th>
-                      <th className="px-4 py-2.5 font-medium">Price</th>
-                      <th className="px-4 py-2.5 font-medium">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {project.units.sample.map((u) => (
-                      <tr key={u.id}>
-                        <td className="px-4 py-2.5 font-mono font-medium">{u.unit_number}</td>
-                        <td className="px-4 py-2.5">{u.floor}</td>
-                        <td className="px-4 py-2.5">{u.unit_type}</td>
-                        <td className="px-4 py-2.5 tabular-nums">{u.area_sqft}</td>
-                        <td className="px-4 py-2.5 tabular-nums">{formatINR(u.price)}</td>
-                        <td className="px-4 py-2.5">
-                          <span
-                            className={cn(
-                              'inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize',
-                              UNIT_BADGE[u.status],
-                            )}
-                          >
-                            {u.status.replace('_', ' ')}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card>
-        </div>
+        <ProjectConfigurationsTab projectId={project.id} canEdit={false} />
       ) : null}
 
       {/* Tab: History */}
@@ -560,8 +505,8 @@ export function ProjectDetailPage({
         project={project}
         open={approveOpen}
         onOpenChange={setApproveOpen}
-        onConfirm={() => {
-          void approveProjectAsync(project.id, notes).then((res) => {
+        onConfirm={(builderCommissionPercent) => {
+          void approveProjectAsync(project.id, notes, builderCommissionPercent).then((res) => {
             if (res.ok) {
               showFeedback('ok', 'Project approved and published. Builder and city partners notified.');
             } else {

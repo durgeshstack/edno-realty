@@ -32,9 +32,11 @@ interface ProjectsStoreState {
   approveProjectAsync: (
     projectId: number,
     internalNotes?: string,
+    builderCommissionPercent?: number,
   ) => Promise<ProjectMutationResult>;
   rejectProjectAsync: (projectId: number, reason: string) => Promise<ProjectMutationResult>;
   unpublishProjectAsync: (projectId: number, reason: string) => Promise<ProjectMutationResult>;
+  publishProjectAsync: (projectId: number) => Promise<ProjectMutationResult>;
   archiveProjectAsync: (projectId: number, reason: string) => Promise<ProjectMutationResult>;
   saveInternalNotesAsync: (projectId: number, notes: string) => Promise<ProjectMutationResult>;
 
@@ -113,9 +115,9 @@ export const useProjectsStore = create<ProjectsStoreState>((set, get) => ({
     }
   },
 
-  approveProjectAsync: async (projectId, internalNotes) => {
+  approveProjectAsync: async (projectId, internalNotes, builderCommissionPercent) => {
     try {
-      await projectsApi.approve(projectId, internalNotes);
+      await projectsApi.approve(projectId, internalNotes, builderCommissionPercent);
       await get().loadProjects(true);
       return { ok: true };
     } catch (err) {
@@ -136,6 +138,16 @@ export const useProjectsStore = create<ProjectsStoreState>((set, get) => ({
   unpublishProjectAsync: async (projectId, reason) => {
     try {
       await projectsApi.unpublish(projectId, reason);
+      await get().loadProjects(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: getApiError(err).message };
+    }
+  },
+
+  publishProjectAsync: async (projectId) => {
+    try {
+      await projectsApi.publish(projectId);
       await get().loadProjects(true);
       return { ok: true };
     } catch (err) {

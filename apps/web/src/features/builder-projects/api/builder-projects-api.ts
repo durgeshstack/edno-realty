@@ -9,7 +9,15 @@ export type BuilderProjectStatus =
   | 'archived';
 
 export type BuilderProjectType = 'residential' | 'commercial' | 'industrial';
-export type ProjectMediaType = 'image' | 'video' | 'floor_plan' | 'brochure' | 'price_list';
+export type ProjectMediaType =
+  | 'image'
+  | 'video'
+  | 'video_link'
+  | 'floor_plan'
+  | 'stilt_plan'
+  | 'club_house'
+  | 'brochure'
+  | 'price_list';
 export type InitialUnitStatus = 'available' | 'on_hold' | 'blocked';
 
 export interface BuilderProjectListItem {
@@ -74,6 +82,7 @@ export interface BuilderProjectDetail {
   city: { id: number; name: string };
   categories?: Array<{ id: number; code: string; name: string }>;
   sub_categories?: Array<{ id: number; code: string; name: string }>;
+  attributes?: Record<string, unknown>;
   unit_types?: string[];
   location: string;
   latitude: number | null;
@@ -224,6 +233,14 @@ export const builderProjectsApi = {
     const res = await apiClient.post<
       ApiSuccessResponse<{ uploaded: BuilderProjectMediaItem[]; auto_unpublished: boolean }>
     >(`/builder/projects/${id}/media`, form);
+    return res.data;
+  },
+
+  addMediaLink: async (id: number, payload: { url: string; label?: string }) => {
+    const res = await apiClient.post<ApiSuccessResponse<BuilderProjectMediaItem>>(
+      `/builder/projects/${id}/media-link`,
+      payload,
+    );
     return res.data;
   },
 

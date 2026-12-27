@@ -28,12 +28,14 @@ export async function generateCommissionsForConfirmedBooking(
 ): Promise<GenerateBookingCommissionsResult> {
   const booking = await trx('bookings as b')
     .join('projects as p', 'p.id', 'b.project_id')
+    .leftJoin('units as u', 'u.id', 'b.unit_id')
     .leftJoin('leads as l', 'l.id', 'b.lead_id')
     .where('b.id', params.bookingId)
     .select(
       'b.id',
       'b.booking_code',
       'b.project_id',
+      'b.unit_id',
       'b.lead_id',
       'b.booking_date',
       'b.total_value',
@@ -41,6 +43,11 @@ export async function generateCommissionsForConfirmedBooking(
       'b.partner_id as booking_partner_id',
       'p.builder_id',
       'p.builder_commission_percent',
+      'p.partner_commission_percent',
+      'u.builder_commission_percent as unit_commission_percent',
+      'u.builder_commission_flat_amount as unit_commission_flat_amount',
+      'u.partner_commission_percent as unit_partner_commission_percent',
+      'u.partner_commission_flat_amount as unit_partner_commission_flat_amount',
       'l.source_partner_id',
     )
     .first();
@@ -66,28 +73,50 @@ export async function generateCommissionsForConfirmedBooking(
   const agreementValue = toNum(booking.agreement_value);
   const builderBaseAmount = agreementValue > 0 ? agreementValue : totalValue;
 
-  // Resolve effective builder commission % in priority order:
-  // 1. Project-level override in `settings` (`project_comm_override_<projectId>`)
-  // 2. `projects.builder_commission_percent` column
-  // 3. Builder default in `settings` (`builder_comm_<builderId>`)
-  const settingKeys = [`project_comm_override_${projectId}`, `builder_comm_${builderId}`];
-  const settingRows = await trx('settings')
-    .whereIn('key', settingKeys)
-    .select('key', 'value');
-  const settingMap = new Map<string, unknown>(settingRows.map((s) => [String(s.key), s.value]));
-
-  const parsePct = (v: unknown): number | null => {
+  // Resolve effective builder commission in priority order:
+  // 1. Unit flat amount override (`units.builder_commission_flat_amount`)
+  // 2. Unit percent override (`units.builder_commission_percent`)
+  // 3. Project default (`projects.builder_commission_percent`)
+  const parseNonNeg = (v: unknown): number | null => {
     if (v === null || v === undefined || v === '') return null;
     const n = Number(v);
     return Number.isFinite(n) && n >= 0 ? n : null;
   };
 
-  const rawPct =
-    parsePct(settingMap.get(`project_comm_override_${projectId}`)) ??
-    parsePct(booking.builder_commission_percent) ??
-    parsePct(settingMap.get(`builder_comm_${builderId}`));
-  const builderPct = rawPct !== null ? rawPct : 0;
-  const expectedAmount = round2((builderBaseAmount * builderPct) / 100);
+  const unitFlat = parseNonNeg(booking.unit_commission_flat_amount);
+  const unitPct = parseNonNeg(booking.unit_commission_percent);
+
+  let commissionSource:
+    | 'unit_flat_override'
+    | 'unit_percent_override'
+    | 'project_default'
+    | 'missing_rate' = 'project_default';
+  let builderPct = 0;
+  let expectedAmount = 0;
+  let rawPct: number | null = null;
+
+  if (unitFlat !== null) {
+    commissionSource = 'unit_flat_override';
+    expectedAmount = round2(unitFlat);
+    builderPct = 0;
+    rawPct = null;
+  } else if (unitPct !== null) {
+    commissionSource = 'unit_percent_override';
+    rawPct = unitPct;
+    builderPct = unitPct;
+    expectedAmount = round2((builderBaseAmount * builderPct) / 100);
+  } else {
+    rawPct = parseNonNeg(booking.builder_commission_percent);
+    if (rawPct === null) {
+      commissionSource = 'missing_rate';
+      builderPct = 0;
+      expectedAmount = 0;
+    } else {
+      commissionSource = 'project_default';
+      builderPct = rawPct;
+      expectedAmount = round2((builderBaseAmount * builderPct) / 100);
+    }
+  }
 
   // 1) Builder commission (always created for confirmed bookings)
   let builderCommissionId: number | null = null;
@@ -101,10 +130,15 @@ export async function generateCommissionsForConfirmedBooking(
   if (existingBc?.id) {
     builderCommissionId = toNum(existingBc.id);
   } else {
+    const bcStatus = commissionSource === 'missing_rate' ? 'pending_rate' : 'pending';
     const note =
-      rawPct === null
-        ? `Auto-generated on confirmation of ${String(booking.booking_code)} (project builder commission % not configured)`
-        : `Auto-generated on confirmation of ${String(booking.booking_code)} at ${builderPct}%`;
+      commissionSource === 'unit_flat_override'
+        ? `Auto-generated on confirmation of ${String(booking.booking_code)} (unit flat override: ₹${expectedAmount})`
+        : commissionSource === 'unit_percent_override'
+          ? `Auto-generated on confirmation of ${String(booking.booking_code)} at ${builderPct}% (unit override)`
+          : commissionSource === 'missing_rate'
+            ? `Auto-generated on confirmation of ${String(booking.booking_code)} — pending rate (no unit or project default % configured; recalculate once rule is set)`
+            : `Auto-generated on confirmation of ${String(booking.booking_code)} at ${builderPct}% (project default)`;
 
     const [insertedBc] = await trx('builder_commissions')
       .insert({
@@ -114,10 +148,11 @@ export async function generateCommissionsForConfirmedBooking(
         type: 'receivable',
         expected_amount: expectedAmount,
         received_amount: 0,
-        status: 'pending',
+        status: bcStatus,
         entry_by: params.entryBy,
         builder_commission_percent: builderPct,
         base_amount_snapshot: builderBaseAmount,
+        commission_source: commissionSource,
         notes: note,
       })
       .returning<{ id: number | string }[]>('id');
@@ -126,7 +161,7 @@ export async function generateCommissionsForConfirmedBooking(
     builderCommissionCreated = builderCommissionId !== null;
   }
 
-  // 2) Partner commission (only when lead was referred by a partner)
+  // 2) Partner commission (simplified Project/Unit rule — ONLY when lead/booking is partner-referred)
   let partnerCommissionId: number | null = null;
   let partnerCommissionCreated = false;
 
@@ -139,108 +174,103 @@ export async function generateCommissionsForConfirmedBooking(
     if (existingPc?.id) {
       partnerCommissionId = toNum(existingPc.id);
     } else {
-      const partner = await trx('partners')
-        .where({ id: partnerId })
-        .select('id', 'category')
-        .first();
-      const partnerCategory = String(partner?.category ?? 'any').toLowerCase();
-      const bookingDate = booking.booking_date
-        ? new Date(String(booking.booking_date)).toISOString().slice(0, 10)
-        : new Date().toISOString().slice(0, 10);
+      const unitPartnerFlat = parseNonNeg(booking.unit_partner_commission_flat_amount);
+      const unitPartnerPct = parseNonNeg(booking.unit_partner_commission_percent);
+      const projectPartnerPct = parseNonNeg(booking.partner_commission_percent);
 
-      const rule = await trx('commission_rules')
-        .where({ project_id: projectId, is_active: true })
-        .where('effective_from', '<=', bookingDate)
-        .where((qb) => {
-          qb.whereNull('effective_to').orWhere('effective_to', '>=', bookingDate);
-        })
-        .where((qb) => {
-          qb.whereRaw('LOWER(partner_category) = ?', [partnerCategory])
-            .orWhereRaw("LOWER(partner_category) = 'any'")
-            .orWhereNull('partner_category');
-        })
-        .orderByRaw('CASE WHEN LOWER(partner_category) = ? THEN 0 ELSE 1 END ASC', [partnerCategory])
-        .orderBy('effective_from', 'desc')
-        .orderBy('id', 'desc')
-        .first();
+      let pSource:
+        | 'unit_flat_override'
+        | 'unit_percent_override'
+        | 'project_default'
+        | 'missing_rate'
+        | 'exceeds_builder_rate' = 'missing_rate';
+      let ratePercent = 0;
+      let flatBonus = 0;
+      let baseCommAmount = 0;
+      let totalAmount = 0;
+      let pcStatus: 'calculated' | 'pending_rate' = 'calculated';
+      let attemptedPartnerAmount: number | null = null;
+      let pcReason: string | null = null;
 
-      if (!rule) {
-        logger.info(
-          { bookingId, projectId, partnerId },
-          'No active commission rule found for partner-referred booking; skipped partner_commissions insert',
-        );
+      if (unitPartnerFlat !== null) {
+        pSource = 'unit_flat_override';
+        flatBonus = round2(unitPartnerFlat);
+        totalAmount = flatBonus;
+      } else if (unitPartnerPct !== null) {
+        pSource = 'unit_percent_override';
+        ratePercent = unitPartnerPct;
+        baseCommAmount = round2((builderBaseAmount * ratePercent) / 100);
+        totalAmount = baseCommAmount;
+      } else if (projectPartnerPct !== null) {
+        pSource = 'project_default';
+        ratePercent = projectPartnerPct;
+        baseCommAmount = round2((builderBaseAmount * ratePercent) / 100);
+        totalAmount = baseCommAmount;
       } else {
-        const slab = await trx('commission_slabs')
-          .where({ commission_rule_id: rule.id })
-          .orderBy('min_units', 'asc')
-          .first();
-
-        if (!slab) {
-          logger.info(
-            { bookingId, ruleId: rule.id },
-            'Active commission rule has no slabs; skipped partner_commissions insert',
-          );
-        } else {
-          const baseType = String(rule.commission_base_type ?? rule.commission_base ?? 'agreement_value');
-          const partnerBaseAmount =
-            baseType === 'total_value'
-              ? totalValue
-              : baseType === 'custom'
-                ? toNum(rule.custom_commission_base, builderBaseAmount)
-                : agreementValue > 0
-                  ? agreementValue
-                  : totalValue;
-
-          const ratePercent = toNum(slab.rate_percent);
-          const extraRatePct = toNum(slab.extra_rate_percent);
-          const flatBonus = toNum(slab.flat_bonus_amount) || toNum(slab.bonus_amount);
-          const baseCommAmount = round2((partnerBaseAmount * ratePercent) / 100);
-          const extraRateBonusAmount = round2((partnerBaseAmount * extraRatePct) / 100);
-          const bonusTotal = round2(flatBonus + extraRateBonusAmount);
-          const totalAmount = round2(baseCommAmount + bonusTotal);
-
-          const [insertedPc] = await trx('partner_commissions')
-            .insert({
-              partner_id: partnerId,
-              booking_id: bookingId,
-              commission_rule_id: rule.id,
-              builder_commission_id: builderCommissionId,
-              base_amount: partnerBaseAmount,
-              applicable_rate: ratePercent,
-              calculated_amount: baseCommAmount,
-              bonus_amount: bonusTotal,
-              total_amount: totalAmount,
-              base_commission_amount: baseCommAmount,
-              flat_bonus_amount: flatBonus,
-              extra_rate_bonus_amount: extraRateBonusAmount,
-              campaign_bonus_amount: 0,
-              commission_base_type_snapshot: baseType,
-              commission_base_amount_snapshot: partnerBaseAmount,
-              rate_percent_snapshot: ratePercent,
-              flat_bonus_snapshot: flatBonus,
-              extra_rate_bonus_snapshot: extraRatePct,
-              evaluation_period_snapshot: String(rule.evaluation_period ?? rule.slab_period ?? 'monthly'),
-              slab_calculation_type_snapshot: String(rule.slab_calculation_type ?? 'all_units'),
-              calculation_snapshot: JSON.stringify({
-                booking_code: String(booking.booking_code),
-                rule_code: String(rule.rule_code),
-                slab_id: toNum(slab.id),
-                base_type: baseType,
-                base_amount: partnerBaseAmount,
-                rate_percent: ratePercent,
-                flat_bonus_amount: flatBonus,
-                extra_rate_percent: extraRatePct,
-                total_amount: totalAmount,
-              }),
-              status: 'calculated',
-              calculated_at: new Date(),
-            })
-            .returning<{ id: number | string }[]>('id');
-
-          partnerCommissionId = insertedPc?.id ? toNum(insertedPc.id) : null;
-          partnerCommissionCreated = partnerCommissionId !== null;
-        }
+        // Scenario 1: Partner referred booking with no configured rate -> mark pending_rate
+        pSource = 'missing_rate';
+        pcStatus = 'pending_rate';
+        pcReason = 'Partner commission rule not configured for this project/unit';
       }
+
+      // Scenario 2: Booking-time margin guard -> hold as pending_rate if partner > builder
+      if (pcStatus === 'calculated' && totalAmount > expectedAmount) {
+        attemptedPartnerAmount = totalAmount;
+        pcReason = `Partner commission (₹${totalAmount}) exceeds Builder commission (₹${expectedAmount})`;
+        logger.warn(
+          { bookingId, projectId, partnerId, totalAmount, expectedAmount },
+          'Partner commission exceeds builder commission; held as pending_rate',
+        );
+        pSource = 'exceeds_builder_rate';
+        pcStatus = 'pending_rate';
+        baseCommAmount = 0;
+        flatBonus = 0;
+        totalAmount = 0;
+      }
+
+      const [insertedPc] = await trx('partner_commissions')
+        .insert({
+          partner_id: partnerId,
+          booking_id: bookingId,
+          commission_rule_id: null,
+          builder_commission_id: builderCommissionId,
+          commission_source: pSource,
+          base_amount: builderBaseAmount,
+          applicable_rate: ratePercent,
+          calculated_amount: baseCommAmount,
+          bonus_amount: flatBonus,
+          total_amount: totalAmount,
+          base_commission_amount: baseCommAmount,
+          flat_bonus_amount: flatBonus,
+          extra_rate_bonus_amount: 0,
+          campaign_bonus_amount: 0,
+          commission_base_type_snapshot: agreementValue > 0 ? 'agreement_value' : 'total_value',
+          commission_base_amount_snapshot: builderBaseAmount,
+          rate_percent_snapshot: ratePercent,
+          flat_bonus_snapshot: flatBonus,
+          extra_rate_bonus_snapshot: 0,
+          evaluation_period_snapshot: 'per_booking',
+          slab_calculation_type_snapshot: 'flat_project_unit',
+          calculation_snapshot: JSON.stringify({
+            booking_code: String(booking.booking_code),
+            commission_source: pSource,
+            base_amount: builderBaseAmount,
+            rate_percent: ratePercent,
+            flat_amount: flatBonus,
+            total_amount: totalAmount,
+            builder_expected_amount: expectedAmount,
+            ...(attemptedPartnerAmount !== null
+              ? { attempted_partner_amount: attemptedPartnerAmount }
+              : {}),
+            ...(pcReason ? { reason: pcReason } : {}),
+          }),
+          status: pcStatus,
+          calculated_at: pcStatus === 'calculated' ? new Date() : null,
+        })
+        .returning<{ id: number | string }[]>('id');
+
+      partnerCommissionId = insertedPc?.id ? toNum(insertedPc.id) : null;
+      partnerCommissionCreated = partnerCommissionId !== null;
     }
   }
 

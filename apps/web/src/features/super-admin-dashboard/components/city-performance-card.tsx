@@ -66,7 +66,7 @@ export function CityPerformanceCard({ rows, onExport }: CityPerformanceCardProps
         sortable: true,
         cell: (row) => (
           <Link
-            href={`/super-admin/reports/city?city_id=${encodeRouteId(Number(row.id))}`}
+            href={`/super-admin/cities/${encodeRouteId(Number(row.id))}`}
             className="inline-flex items-center gap-2 font-medium text-foreground hover:text-primary hover:underline"
           >
             <span className="h-2 w-2 rounded-full bg-primary" />
@@ -237,7 +237,7 @@ export function CityPerformanceCard({ rows, onExport }: CityPerformanceCardProps
               {showAll ? 'Show top 5' : 'Show all'}
             </Button>
           ) : (
-            <Link href="/super-admin/reports/city" className="font-medium text-primary hover:underline">
+            <Link href="/super-admin/finance/reports" className="font-medium text-primary hover:underline">
               Show all
             </Link>
           )}

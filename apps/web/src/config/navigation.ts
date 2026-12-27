@@ -98,8 +98,6 @@ export const NAVIGATION_ITEMS: NavItem[] = [
   { id: 'overview', label: 'Overview', href: '/dashboard', icon: LayoutDashboard },
   { id: 'super-admin', label: 'Super Admin', href: '/super-admin/dashboard', icon: ShieldCheck },
   { id: 'city-admin', label: 'City Admin', href: '/city-admin/dashboard', icon: Building2 },
-  { id: 'foundation', label: 'UI Foundation', href: '/foundation', icon: Layers },
-  { id: 'settings', label: 'Settings', href: '/settings', icon: Settings },
 ];
 
 /**
@@ -366,6 +364,12 @@ export function getPartnerSidebarConfig(partnerName = 'Partner Portal', partnerC
             icon: Wallet,
           },
           {
+            id: 'partner-commission-rule',
+            label: 'Commission Rule',
+            href: '/partner/commission-rules',
+            icon: ScrollText,
+          },
+          {
             id: 'partner-payouts',
             label: 'My Payouts',
             href: '/partner/payouts',
@@ -459,6 +463,12 @@ export function getBuilderSidebarConfig(builderName = 'Builder Portal'): Sidebar
             href: '/builder/commissions',
             icon: Wallet,
           },
+          {
+            id: 'builder-commission-rule',
+            label: 'Commission Rule',
+            href: '/builder/commission-rules',
+            icon: ScrollText,
+          },
         ],
       },
       {
@@ -541,10 +551,16 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
             icon: CheckCircle2,
           },
           {
-            id: 'sa-commission-rules',
-            label: 'Commission Rules',
-            href: '/super-admin/commission-rules',
-            icon: Wallet,
+            id: 'sa-builder-commission-rules',
+            label: 'Builder Commission Rule',
+            href: '/super-admin/builder-commission-rules',
+            icon: ScrollText,
+          },
+          {
+            id: 'sa-partner-commission-rules',
+            label: 'Partner Commission Rule',
+            href: '/super-admin/partner-commission-rules',
+            icon: Handshake,
           },
           {
             id: 'sa-campaign-bonuses',
@@ -553,6 +569,7 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
             icon: Banknote,
           },
           { id: 'sa-leads', label: 'Leads', href: '/super-admin/leads', icon: UserPlus },
+          { id: 'sa-customers', label: 'Customers', href: '/super-admin/customers', icon: Users },
           { id: 'partners', label: 'Partners', href: '/super-admin/partners', icon: Users },
           {
             id: 'partner-approvals',
@@ -679,10 +696,22 @@ export function getAccountantSidebarConfig(subtitle = 'Finance Portal'): Sidebar
             icon: Wallet,
           },
           {
+            id: 'acc-builder-commission-rule',
+            label: 'Builder Commission Rule',
+            href: '/accountant/builder-commission-rules',
+            icon: ScrollText,
+          },
+          {
             id: 'acc-partner-commission',
             label: 'Partner Commission',
             href: '/accountant/partner-commissions',
             icon: Handshake,
+          },
+          {
+            id: 'acc-partner-commission-rule',
+            label: 'Partner Commission Rule',
+            href: '/accountant/partner-commission-rules',
+            icon: ScrollText,
           },
           {
             id: 'acc-partner-payouts',

@@ -60,10 +60,25 @@ const MEDIA_RULES: Record<
     maxBytes: 50 * 1024 * 1024,
     label: 'MP4, MOV (max 50 MB)',
   },
+  video_link: {
+    mimes: ['text/uri-list'],
+    maxBytes: 0,
+    label: 'Video URL (YouTube / Vimeo / direct link)',
+  },
   floor_plan: {
-    mimes: ['application/pdf', 'image/jpeg', 'image/png'],
+    mimes: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
     maxBytes: 10 * 1024 * 1024,
-    label: 'PDF, JPG, PNG (max 10 MB)',
+    label: 'PDF, JPG, PNG, WEBP (max 10 MB)',
+  },
+  stilt_plan: {
+    mimes: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
+    maxBytes: 10 * 1024 * 1024,
+    label: 'PDF, JPG, PNG, WEBP (max 10 MB)',
+  },
+  club_house: {
+    mimes: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
+    maxBytes: 10 * 1024 * 1024,
+    label: 'JPG, PNG, WEBP, PDF (max 10 MB)',
   },
   brochure: {
     mimes: ['application/pdf'],
@@ -678,6 +693,21 @@ export async function updateBuilderProject(
   if (input.total_floors !== undefined) updatePayload.total_floors = input.total_floors;
   if (input.amenities !== undefined) updatePayload.amenities = input.amenities;
   if (input.parking !== undefined) updatePayload.parking = input.parking;
+  if (input.attributes !== undefined) updatePayload.attributes = JSON.stringify(input.attributes);
+
+  const shouldUpdateCategories = input.sub_category_ids !== undefined;
+  const uniqueSubIds = Array.from(new Set(input.sub_category_ids ?? []));
+  let resolvedCategoryIds: number[] = [];
+  if (shouldUpdateCategories && uniqueSubIds.length > 0) {
+    const subRows = await db('project_sub_categories as sc')
+      .join('project_categories as pc', 'pc.id', 'sc.category_id')
+      .whereIn('sc.id', uniqueSubIds)
+      .select('sc.id', 'pc.id as category_id', 'pc.code as category_code');
+    resolvedCategoryIds = Array.from(new Set(subRows.map((r) => Number(r.category_id))));
+    if (subRows.length > 0) {
+      updatePayload.project_type = String(subRows[0]!.category_code).toLowerCase();
+    }
+  }
 
   if (autoUnpublished) {
     updatePayload.unpublished_by = scope.name;
@@ -687,6 +717,23 @@ export async function updateBuilderProject(
 
   await withTransaction(async (trx) => {
     await trx('projects').where({ id: projectId }).update(updatePayload);
+
+    if (shouldUpdateCategories) {
+      await trx('project_sub_category_map').where({ project_id: projectId }).delete();
+      await trx('project_category_map').where({ project_id: projectId }).delete();
+      if (resolvedCategoryIds.length > 0) {
+        await trx('project_category_map')
+          .insert(resolvedCategoryIds.map((cid) => ({ project_id: projectId, category_id: cid })))
+          .onConflict(['project_id', 'category_id'])
+          .ignore();
+      }
+      if (uniqueSubIds.length > 0) {
+        await trx('project_sub_category_map')
+          .insert(uniqueSubIds.map((sid) => ({ project_id: projectId, sub_category_id: sid })))
+          .onConflict(['project_id', 'sub_category_id'])
+          .ignore();
+      }
+    }
 
     if (autoUnpublished) {
       await trx('project_review_history').insert({
@@ -753,14 +800,23 @@ export async function submitBuilderProject(
     throw new BadRequestError('Project location coordinates (latitude & longitude) are required before submission.');
   }
 
-  const unitCountRow = await db('units')
-    .where({ project_id: projectId })
-    .whereNull('deleted_at')
-    .count('* as cnt')
-    .first();
+  const [configCountRow, unitCountRow] = await Promise.all([
+    db('project_configurations')
+      .where({ project_id: projectId })
+      .whereNull('deleted_at')
+      .count('* as cnt')
+      .first(),
+    db('units')
+      .where({ project_id: projectId })
+      .whereNull('deleted_at')
+      .count('* as cnt')
+      .first(),
+  ]);
 
-  if (num(unitCountRow?.cnt) < 1) {
-    throw new BadRequestError('Add at least 1 unit before submitting the project for approval.');
+  if (num(configCountRow?.cnt) < 1 && num(unitCountRow?.cnt) < 1) {
+    throw new BadRequestError(
+      'Add at least 1 configuration / variant before submitting the project for approval.',
+    );
   }
 
   await withTransaction(async (trx) => {
@@ -975,6 +1031,72 @@ export async function uploadBuilderProjectMedia(
   );
 
   return { uploaded: media, auto_unpublished: autoUnpublished };
+}
+
+export async function addBuilderProjectMediaLink(
+  scope: BuilderScope,
+  projectId: number,
+  input: { url: string; label?: string },
+  meta: RequestAuditMeta,
+) {
+  const project = await db('projects')
+    .where({ id: projectId, builder_id: scope.id })
+    .whereNull('deleted_at')
+    .select('id', 'status')
+    .first();
+  if (!project) throw new NotFoundError('Project not found');
+
+  const countRow = await db('project_media')
+    .where({ project_id: projectId })
+    .count<{ count: string }[]>('id as count')
+    .first();
+  if (num(countRow?.count) >= MAX_MEDIA_PER_PROJECT) {
+    throw new BadRequestError(`Maximum ${MAX_MEDIA_PER_PROJECT} media items allowed per project.`);
+  }
+
+  const maxSortRow = await db('project_media')
+    .where({ project_id: projectId })
+    .max<{ max_sort: string | number }>('sort_order as max_sort')
+    .first();
+  const nextSort = num(maxSortRow?.max_sort) + 1;
+
+  const [inserted] = await db('project_media')
+    .insert({
+      project_id: projectId,
+      media_type: 'video_link',
+      url: input.url.trim(),
+      sort_order: nextSort,
+      is_primary: false,
+      file_id: null,
+      file_name: input.label?.trim() || 'Project Video Link',
+      file_size_bytes: null,
+      mime_type: 'text/uri-list',
+      uploaded_by: scope.id,
+    })
+    .returning('*');
+
+  await db('audit_logs').insert({
+    user_type: 'builder',
+    user_id: scope.id,
+    entity_type: 'project',
+    entity_id: projectId,
+    action: 'project.media_link_add',
+    new_value: JSON.stringify({ media_type: 'video_link', url: input.url.trim() }),
+    ip_address: meta.ipAddress ?? null,
+    user_agent: meta.userAgent ?? null,
+  });
+
+  return {
+    id: Number(inserted?.id),
+    media_type: 'video_link',
+    url: String(inserted?.url ?? input.url),
+    is_primary: false,
+    sort_order: num(inserted?.sort_order),
+    file_name: inserted?.file_name ? String(inserted.file_name) : 'Project Video Link',
+    file_size_bytes: null,
+    mime_type: 'text/uri-list',
+    created_at: toIso(inserted?.created_at),
+  };
 }
 
 export async function deleteBuilderProjectMedia(

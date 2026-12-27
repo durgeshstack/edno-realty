@@ -2,14 +2,24 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { Clock, ListChecks, Package, Plus, Search } from 'lucide-react';
-import type { DropdownOption } from '@real-estate/shared';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  FileText,
+  Pencil,
+  RefreshCw,
+  Search,
+  Video,
+} from 'lucide-react';
+import type { ApiSuccessResponse } from '@real-estate/shared';
 import { StaticDropdown } from '@/components/common/static-dropdown';
-import { showFeedbackFromNotice } from '@/components/common/feedback-modal';
+import { feedbackModal } from '@/components/common/feedback-modal';
+import { EmptyState, ErrorState, LoadingState } from '@/components/common/states';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -20,675 +30,494 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { apiClient, ApiClientError, resolveMediaUrl } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
-import {
-  builderInventoryApi,
-  type BuilderInventoryFiltersResponse,
-  type BuilderInventoryStatsResponse,
-  type BuilderInventoryUnitItem,
-  type ProposableUnitStatus,
-  type UnitStatus,
-} from '../api/builder-inventory-api';
 
-const UNIT_STATUS_BADGE: Record<UnitStatus, string> = {
-  available: 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30 dark:text-emerald-400',
-  on_hold: 'bg-amber-500/15 text-amber-700 border-amber-500/30 dark:text-amber-400',
-  booked: 'bg-blue-500/15 text-blue-700 border-blue-500/30 dark:text-blue-400',
-  sold: 'bg-slate-500/15 text-slate-700 border-slate-500/30 dark:text-slate-300',
-  blocked: 'bg-destructive/15 text-destructive border-destructive/30',
-};
-
-const UNIT_TYPE_OPTIONS: DropdownOption<string>[] = [
-  { value: '1 BHK', label: '1 BHK' },
-  { value: '2 BHK', label: '2 BHK' },
-  { value: '3 BHK', label: '3 BHK' },
-  { value: '4 BHK', label: '4 BHK' },
-  { value: 'Villa', label: 'Villa' },
-  { value: 'Plot', label: 'Plot' },
-  { value: 'Commercial', label: 'Commercial' },
-];
-
-function formatInr(amount: number): string {
-  return `₹${Math.round(amount).toLocaleString('en-IN')}`;
+interface VariantInventoryRow {
+  id: number;
+  project_id: number;
+  project_name: string;
+  project_code: string;
+  project_status: string;
+  city_name: string | null;
+  variant_name: string;
+  unit_type: string | null;
+  total_units: number;
+  available_units: number;
+  area_min_sqft: number | null;
+  area_max_sqft: number | null;
+  price_min: number | null;
+  price_max: number | null;
+  reference_doc_url: string | null;
+  reference_doc_name: string | null;
+  video_link: string | null;
 }
 
-export function BuilderInventoryPage(): React.JSX.Element {
-  const router = useRouter();
-  const searchParams = useSearchParams();
+interface BuilderInventoryVariantsResponse {
+  data: VariantInventoryRow[];
+  stats: {
+    total_variants: number;
+    total_units: number;
+    available_units: number;
+  };
+  projects: Array<{ id: number; name: string; project_code: string }>;
+  pagination: {
+    current_page: number;
+    per_page: number;
+    total: number;
+    total_pages: number;
+  };
+}
 
-  const [projectId, setProjectId] = React.useState(searchParams.get('project_id') || 'all');
-  const [unitStatus, setUnitStatus] = React.useState(searchParams.get('status') || 'all');
-  const [pendingOnly, setPendingOnly] = React.useState(searchParams.get('pending') === 'true');
-  const [search, setSearch] = React.useState(searchParams.get('search') || '');
+function fmtPrice(v: number | null): string {
+  if (v === null || !Number.isFinite(v)) return '';
+  if (v >= 10000000) return `₹${(v / 10000000).toFixed(2).replace(/\.00$/, '')} Cr`;
+  if (v >= 100000) return `₹${(v / 100000).toFixed(2).replace(/\.00$/, '')} L`;
+  return `₹${v.toLocaleString('en-IN')}`;
+}
+
+export function BuilderInventoryPage() {
+  const qc = useQueryClient();
+  const [searchInput, setSearchInput] = React.useState('');
+  const [search, setSearch] = React.useState('');
+  const [projectId, setProjectId] = React.useState('all');
   const [page, setPage] = React.useState(1);
 
-  const [units, setUnits] = React.useState<BuilderInventoryUnitItem[]>([]);
-  const [total, setTotal] = React.useState(0);
-  const [totalPages, setTotalPages] = React.useState(1);
-  const [stats, setStats] = React.useState<BuilderInventoryStatsResponse | null>(null);
-  const [filtersData, setFiltersData] = React.useState<BuilderInventoryFiltersResponse | null>(null);
-  const [loading, setLoading] = React.useState(true);
-  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
-  const [toastMsg, setToastMsg] = React.useState<string | null>(null);
-
-  // Bulk selection
-  const [selectedIds, setSelectedIds] = React.useState<number[]>([]);
-  const [bulkOpen, setBulkOpen] = React.useState(false);
-  const [bulkMode, setBulkMode] = React.useState<'same' | 'per_unit'>('same');
-  const [samePrice, setSamePrice] = React.useState('');
-  const [perUnitPrices, setPerUnitPrices] = React.useState<Record<number, string>>({});
-  const [bulkNotes, setBulkNotes] = React.useState('');
-  const [submittingBulk, setSubmittingBulk] = React.useState(false);
-
-  // Add New Unit modal
-  const [addOpen, setAddOpen] = React.useState(false);
-  const [newProjId, setNewProjId] = React.useState('');
-  const [newUnitNum, setNewUnitNum] = React.useState('');
-  const [newFloor, setNewFloor] = React.useState('');
-  const [newType, setNewType] = React.useState('2 BHK');
-  const [newArea, setNewArea] = React.useState('1000');
-  const [newPrice, setNewPrice] = React.useState('4500000');
-  const [newStatus, setNewStatus] = React.useState<ProposableUnitStatus>('available');
-  const [newNotes, setNewNotes] = React.useState('');
-  const [submittingNew, setSubmittingNew] = React.useState(false);
-  const [modalError, setModalError] = React.useState<string | null>(null);
-
-  const showToast = (msg: string) => {
-    setToastMsg(msg);
-    showFeedbackFromNotice(msg);
-    setTimeout(() => setToastMsg(null), 4000);
-  };
-
-  const loadAll = React.useCallback(async () => {
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      const [listRes, statsRes, filtersRes] = await Promise.all([
-        builderInventoryApi.list({
-          project_id: projectId,
-          status: unitStatus,
-          pending_only: pendingOnly,
-          search,
-          page,
-          limit: 20,
-        }),
-        builderInventoryApi.getStats(),
-        builderInventoryApi.getFilters(),
-      ]);
-      setUnits(listRes.units);
-      setTotal(listRes.pagination.total);
-      setTotalPages(listRes.pagination.total_pages);
-      setStats(statsRes);
-      setFiltersData(filtersRes);
-      if (!newProjId && filtersRes.projects.length > 0) {
-        setNewProjId(String(filtersRes.projects[0]!.id));
-      }
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to load inventory.');
-    } finally {
-      setLoading(false);
-    }
-  }, [newProjId, page, pendingOnly, projectId, search, unitStatus]);
+  const [editing, setEditing] = React.useState<VariantInventoryRow | null>(null);
+  const [variantName, setVariantName] = React.useState('');
+  const [unitType, setUnitType] = React.useState('');
+  const [totalUnits, setTotalUnits] = React.useState('0');
+  const [availableUnits, setAvailableUnits] = React.useState('0');
+  const [areaMin, setAreaMin] = React.useState('');
+  const [areaMax, setAreaMax] = React.useState('');
+  const [priceMin, setPriceMin] = React.useState('');
+  const [priceMax, setPriceMax] = React.useState('');
+  const [videoLink, setVideoLink] = React.useState('');
+  const [saving, setSaving] = React.useState(false);
 
   React.useEffect(() => {
-    void loadAll();
-  }, [loadAll]);
+    const t = window.setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [searchInput]);
 
-  const projectOptions = React.useMemo<DropdownOption<string>[]>(() => {
-    return [
-      { value: 'all', label: 'All Published Projects' },
-      ...(filtersData?.projects.map((p) => ({ value: String(p.id), label: p.name })) ?? []),
-    ];
-  }, [filtersData]);
+  const inventoryQuery = useQuery({
+    queryKey: ['builder-inventory-variants', search, projectId, page],
+    queryFn: async () =>
+      (
+        await apiClient.get<ApiSuccessResponse<BuilderInventoryVariantsResponse>>(
+          '/project-configurations/builder',
+          {
+            params: {
+              search: search || undefined,
+              project_id: projectId !== 'all' ? Number(projectId) : undefined,
+              page,
+              limit: 25,
+            },
+          },
+        )
+      ).data,
+  });
 
-  const statusOptions = React.useMemo<DropdownOption<string>[]>(() => {
-    return [
-      { value: 'all', label: 'All Unit Statuses' },
-      ...(filtersData?.unit_statuses ?? []),
-    ];
-  }, [filtersData]);
-
-  const selectableUnits = React.useMemo(
-    () => units.filter((u) => u.status !== 'booked' && u.status !== 'sold'),
-    [units],
-  );
-
-  const selectedUnits = React.useMemo(
-    () => units.filter((u) => selectedIds.includes(u.id)),
-    [selectedIds, units],
-  );
-
-  const toggleSelect = (id: number) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
+  const openEdit = (row: VariantInventoryRow) => {
+    setEditing(row);
+    setVariantName(row.variant_name);
+    setUnitType(row.unit_type ?? '');
+    setTotalUnits(String(row.total_units));
+    setAvailableUnits(String(row.available_units));
+    setAreaMin(row.area_min_sqft !== null ? String(row.area_min_sqft) : '');
+    setAreaMax(row.area_max_sqft !== null ? String(row.area_max_sqft) : '');
+    setPriceMin(row.price_min !== null ? String(row.price_min) : '');
+    setPriceMax(row.price_max !== null ? String(row.price_max) : '');
+    setVideoLink(row.video_link ?? '');
   };
 
-  const openBulkModal = () => {
-    setModalError(null);
-    setBulkMode('same');
-    setSamePrice('');
-    const initPrices: Record<number, string> = {};
-    for (const u of selectedUnits) {
-      initPrices[u.id] = String(u.price);
-    }
-    setPerUnitPrices(initPrices);
-    setBulkNotes('');
-    setBulkOpen(true);
-  };
-
-  const handleBulkSubmit = async (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setModalError(null);
-    const items = selectedUnits.map((u) => ({
-      unit_id: u.id,
-      new_price: Number(bulkMode === 'same' ? samePrice : perUnitPrices[u.id]),
-    }));
-
-    if (items.some((i) => !Number.isFinite(i.new_price) || i.new_price <= 0)) {
-      setModalError('All selected units must have a valid positive price.');
-      return;
-    }
-
-    setSubmittingBulk(true);
+    if (!editing) return;
+    setSaving(true);
     try {
-      const res = await builderInventoryApi.proposeBulkPriceChange({
-        items,
-        notes: bulkNotes.trim() || undefined,
+      await apiClient.put(
+        `/project-configurations/projects/${editing.project_id}/${editing.id}`,
+        {
+          variant_name: variantName.trim(),
+          unit_type: unitType.trim() || null,
+          total_units: Number(totalUnits) || 0,
+          available_units: Number(availableUnits) || 0,
+          area_min_sqft: areaMin.trim() ? Number(areaMin) : null,
+          area_max_sqft: areaMax.trim() ? Number(areaMax) : null,
+          price_min: priceMin.trim() ? Number(priceMin) : null,
+          price_max: priceMax.trim() ? Number(priceMax) : null,
+          video_link: videoLink.trim() || null,
+        },
+      );
+      setEditing(null);
+      await qc.invalidateQueries({ queryKey: ['builder-inventory-variants'] });
+      await qc.invalidateQueries({ queryKey: ['project-configurations'] });
+      feedbackModal.success({
+        title: 'Variant Updated',
+        description: `"${variantName.trim()}" inventory has been updated.`,
       });
-      setBulkOpen(false);
-      setSelectedIds([]);
-      showToast(res.message);
-      await loadAll();
     } catch (err) {
-      setModalError(err instanceof Error ? err.message : 'Failed to propose bulk price change.');
+      feedbackModal.error({
+        title: 'Update Failed',
+        description: err instanceof ApiClientError ? err.message : 'Unable to update variant.',
+      });
     } finally {
-      setSubmittingBulk(false);
+      setSaving(false);
     }
   };
 
-  const handleNewUnitSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setModalError(null);
-    if (!newProjId) {
-      setModalError('Please select a published project.');
-      return;
-    }
-    setSubmittingNew(true);
-    try {
-      const res = await builderInventoryApi.proposeNewUnit({
-        project_id: Number(newProjId),
-        unit_number: newUnitNum.trim(),
-        floor: newFloor.trim(),
-        unit_type: newType,
-        area_sqft: Number(newArea),
-        price: Number(newPrice),
-        status: newStatus,
-        notes: newNotes.trim() || undefined,
-      });
-      setAddOpen(false);
-      setNewUnitNum('');
-      setNewFloor('');
-      setNewNotes('');
-      showToast(res.message);
-      await loadAll();
-    } catch (err) {
-      setModalError(err instanceof Error ? err.message : 'Failed to propose new unit.');
-    } finally {
-      setSubmittingNew(false);
-    }
-  };
+  const rows = inventoryQuery.data?.data ?? [];
+  const stats = inventoryQuery.data?.stats;
+  const projects = inventoryQuery.data?.projects ?? [];
+  const pg = inventoryQuery.data?.pagination;
+  const bookedCount = Math.max(0, (stats?.total_units ?? 0) - (stats?.available_units ?? 0));
 
   return (
-    <PageContainer className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <PageHeader
-          title="Inventory"
-          description="Propose price changes, status updates, new units, or unit removals on your published projects (admin verification required)."
-        />
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" asChild>
-            <Link href="/builder/inventory/change-requests">
-              <ListChecks className="mr-1.5 h-4 w-4" />
-              Change Requests ({stats?.pending_changes.total ?? 0})
-            </Link>
-          </Button>
+    <PageContainer className="w-full min-w-0 max-w-full space-y-5">
+      <PageHeader
+        title="Inventory (Variants)"
+        description="Manage project configurations / variants, available quantities, and price ranges across all your projects."
+        actions={
           <Button
-            onClick={() => {
-              setModalError(null);
-              setAddOpen(true);
-            }}
-            disabled={!filtersData || filtersData.projects.length === 0}
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void inventoryQuery.refetch()}
+            className="h-9 gap-1.5 text-xs"
           >
-            <Plus className="mr-1.5 h-4 w-4" />
-            Add New Unit
+            <RefreshCw className={cn('h-3.5 w-3.5', inventoryQuery.isFetching && 'animate-spin')} />
+            Refresh
           </Button>
-        </div>
-      </div>
+        }
+      />
 
-      {toastMsg ? (
-        <Card className="border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400">
-          {toastMsg}
+      {/* KPI Strip */}
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <Card className="p-4">
+          <p className="text-xs text-muted-foreground">Total Variants</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums">{stats?.total_variants ?? 0}</p>
         </Card>
-      ) : null}
-
-      {errorMsg ? (
-        <Card className="flex items-center justify-between border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
-          <span>{errorMsg}</span>
-          <Button variant="outline" size="sm" onClick={() => void loadAll()}>
-            Retry
-          </Button>
+        <Card className="p-4">
+          <p className="text-xs text-muted-foreground">Total Units</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums">{stats?.total_units ?? 0}</p>
         </Card>
-      ) : null}
-
-      {/* KPI Mini Cards */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {[
-          { label: 'Total Units', value: stats?.total_units ?? 0 },
-          { label: 'Available', value: stats?.by_status.available ?? 0 },
-          { label: 'Booked', value: stats?.by_status.booked ?? 0 },
-          { label: 'Sold', value: stats?.by_status.sold ?? 0 },
-          { label: 'Blocked', value: stats?.by_status.blocked ?? 0 },
-          { label: 'Pending Changes', value: stats?.pending_changes.total ?? 0 },
-        ].map((k) => (
-          <Card key={k.label} className="p-3">
-            <p className="text-xs text-muted-foreground">{k.label}</p>
-            <p className="mt-1 text-xl font-bold tabular-nums">{k.value}</p>
-          </Card>
-        ))}
+        <Card className="p-4">
+          <p className="text-xs text-muted-foreground">Available</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+            {stats?.available_units ?? 0}
+          </p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-xs text-muted-foreground">Booked / Held</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums text-amber-600 dark:text-amber-400">
+            {bookedCount}
+          </p>
+        </Card>
       </div>
 
       {/* Filters */}
-      <Card className="p-4">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-          <div className="relative">
-            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-muted-foreground" />
+      <Card className="border-border bg-card shadow-card">
+        <CardContent className="flex flex-wrap items-center gap-3 p-4">
+          <div className="relative min-w-[220px] flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Search unit # or project..."
-              className="pl-9"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search variant, unit type, or project..."
+              className="h-9 bg-background pl-9 text-xs"
             />
           </div>
-          <StaticDropdown<string>
-            options={projectOptions}
-            value={projectId}
-            onChange={(val) => {
-              setProjectId(typeof val === 'string' ? val : 'all');
-              setPage(1);
-            }}
-          />
-          <StaticDropdown<string>
-            options={statusOptions}
-            value={unitStatus}
-            onChange={(val) => {
-              setUnitStatus(typeof val === 'string' ? val : 'all');
-              setPage(1);
-            }}
-          />
-          <label className="flex cursor-pointer items-center gap-2 rounded-md border border-input px-3 py-2 text-xs">
-            <input
-              type="checkbox"
-              checked={pendingOnly}
-              onChange={(e) => {
-                setPendingOnly(e.target.checked);
-                setPage(1);
+          <div className="w-56">
+            <StaticDropdown
+              options={[
+                { value: 'all', label: 'All Projects' },
+                ...projects.map((p) => ({
+                  value: String(p.id),
+                  label: `${p.name} (${p.project_code})`,
+                })),
+              ]}
+              value={projectId}
+              onChange={(v) => {
+                if (typeof v === 'string') {
+                  setProjectId(v);
+                  setPage(1);
+                }
               }}
+              placeholder="All Projects"
+              searchable
+              clearable={false}
+              className="h-9 bg-background text-xs"
             />
-            <span>Pending changes only</span>
-          </label>
-        </div>
+          </div>
+        </CardContent>
       </Card>
 
-      {/* Bulk Action Bar */}
-      {selectedIds.length > 0 ? (
-        <Card className="flex items-center justify-between border-primary/40 bg-primary/5 p-3 text-xs">
-          <span className="font-medium">{selectedIds.length} unit(s) selected</span>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => setSelectedIds([])}>
-              Clear
-            </Button>
-            <Button size="sm" onClick={openBulkModal}>
-              Bulk Price Change
-            </Button>
-          </div>
-        </Card>
-      ) : null}
-
-      {/* Table */}
-      {filtersData && filtersData.projects.length === 0 ? (
-        <Card className="space-y-3 p-10 text-center">
-          <Package className="mx-auto h-10 w-10 text-muted-foreground/60" />
-          <p className="text-sm font-medium">No published projects yet</p>
-          <p className="text-xs text-muted-foreground">
-            Publish a project first under Projects before managing post-publish inventory proposals.
-          </p>
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/builder/projects">Create a Project First</Link>
-          </Button>
-        </Card>
-      ) : loading ? (
-        <Card className="p-8 text-center text-sm text-muted-foreground">Loading inventory...</Card>
-      ) : units.length === 0 ? (
-        <Card className="p-8 text-center text-sm text-muted-foreground">
-          No units found matching your filters.
-        </Card>
-      ) : (
-        <Card className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-border bg-muted/40 text-muted-foreground">
-              <tr>
-                <th className="p-3">
-                  <input
-                    type="checkbox"
-                    aria-label="Select all available units"
-                    checked={
-                      selectableUnits.length > 0 &&
-                      selectableUnits.every((u) => selectedIds.includes(u.id))
-                    }
-                    onChange={(e) => {
-                      if (e.target.checked) {
-                        setSelectedIds(selectableUnits.map((u) => u.id));
-                      } else {
-                        setSelectedIds([]);
-                      }
-                    }}
-                  />
-                </th>
-                <th className="p-3">Unit</th>
-                <th className="p-3">Project</th>
-                <th className="p-3">Type</th>
-                <th className="p-3">Area</th>
-                <th className="p-3">Verified Price</th>
-                <th className="p-3">Status</th>
-                <th className="p-3">Pending</th>
-                <th className="p-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {units.map((u) => {
-                const locked = u.status === 'booked' || u.status === 'sold';
-                return (
-                  <tr
-                    key={u.id}
-                    className="cursor-pointer hover:bg-muted/30"
-                    onClick={() => router.push(`/builder/inventory/units/${u.id}`)}
-                  >
-                    <td className="p-3" onClick={(e) => e.stopPropagation()}>
-                      <input
-                        type="checkbox"
-                        disabled={locked}
-                        checked={selectedIds.includes(u.id)}
-                        onChange={() => toggleSelect(u.id)}
-                        aria-label={`Select ${u.unit_number}`}
-                      />
-                    </td>
-                    <td className="p-3 font-mono font-semibold text-foreground">{u.unit_number}</td>
-                    <td className="p-3">{u.project.name}</td>
-                    <td className="p-3">{u.unit_type}</td>
-                    <td className="p-3 tabular-nums">{u.area_sqft} sqft</td>
-                    <td className="p-3 font-medium tabular-nums">{formatInr(u.price)}</td>
-                    <td className="p-3">
-                      <span
-                        className={cn(
-                          'inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize',
-                          UNIT_STATUS_BADGE[u.status],
-                        )}
-                      >
-                        {u.status.replace('_', ' ')}
-                      </span>
-                    </td>
-                    <td className="p-3">
-                      {u.pending_changes.length > 0 ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">
-                          <Clock className="h-3 w-3" />
-                          {u.pending_changes[0]!.change_type.replace('_', ' ')}
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </td>
-                    <td className="p-3 text-right" onClick={(e) => e.stopPropagation()}>
-                      <Button variant="outline" size="sm" asChild>
-                        <Link href={`/builder/inventory/units/${u.id}`}>View</Link>
-                      </Button>
-                    </td>
+      {/* Variants Table */}
+      <Card className="overflow-hidden border-border bg-card shadow-card">
+        <CardContent className="p-0">
+          {inventoryQuery.isLoading ? (
+            <div className="p-6"><LoadingState label="Loading variants..." /></div>
+          ) : inventoryQuery.isError ? (
+            <div className="p-6"><ErrorState onRetry={() => void inventoryQuery.refetch()} /></div>
+          ) : rows.length === 0 ? (
+            <div className="p-8">
+              <EmptyState
+                title="No variants found"
+                description="Open a project and add configurations / variants to manage inventory here."
+              />
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-border bg-muted/40 text-[11px] font-bold uppercase text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-3">Project</th>
+                    <th className="px-4 py-3">Variant</th>
+                    <th className="px-4 py-3">Units (Avail / Total)</th>
+                    <th className="px-4 py-3">Area Range</th>
+                    <th className="px-4 py-3">Price Range</th>
+                    <th className="px-4 py-3">Media</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </Card>
-      )}
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {rows.map((r) => {
+                    const priceLabel =
+                      r.price_min !== null && r.price_max !== null
+                        ? `${fmtPrice(r.price_min)} – ${fmtPrice(r.price_max)}`
+                        : r.price_min !== null
+                          ? `From ${fmtPrice(r.price_min)}`
+                          : r.price_max !== null
+                            ? `Up to ${fmtPrice(r.price_max)}`
+                            : 'On request';
+                    const areaLabel =
+                      r.area_min_sqft !== null && r.area_max_sqft !== null
+                        ? `${r.area_min_sqft} – ${r.area_max_sqft} sqft`
+                        : r.area_min_sqft !== null
+                          ? `${r.area_min_sqft} sqft`
+                          : '—';
+                    return (
+                      <tr key={r.id} className="hover:bg-muted/20">
+                        <td className="px-4 py-3">
+                          <Link
+                            href={`/builder/projects/${r.project_id}`}
+                            className="font-semibold text-foreground hover:text-primary hover:underline"
+                          >
+                            {r.project_name}
+                          </Link>
+                          <p className="text-[11px] text-muted-foreground">
+                            {r.project_code}
+                            {r.city_name ? ` · ${r.city_name}` : ''}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <p className="font-semibold text-foreground">{r.variant_name}</p>
+                          <p className="text-[11px] text-muted-foreground">{r.unit_type || '—'}</p>
+                        </td>
+                        <td className="px-4 py-3 font-mono font-semibold">
+                          <span className="text-emerald-600 dark:text-emerald-400">
+                            {r.available_units}
+                          </span>{' '}
+                          / {r.total_units}
+                        </td>
+                        <td className="px-4 py-3 text-muted-foreground">{areaLabel}</td>
+                        <td className="px-4 py-3 font-semibold text-foreground">{priceLabel}</td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2">
+                            {r.reference_doc_url ? (
+                              <a
+                                href={resolveMediaUrl(r.reference_doc_url)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-primary hover:underline"
+                                title={r.reference_doc_name || 'Reference Doc'}
+                              >
+                                <FileText className="h-3.5 w-3.5" /> Doc
+                              </a>
+                            ) : null}
+                            {r.video_link ? (
+                              <a
+                                href={r.video_link}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-primary hover:underline"
+                              >
+                                <Video className="h-3.5 w-3.5" /> Video
+                                <ExternalLink className="h-2.5 w-2.5" />
+                              </a>
+                            ) : null}
+                            {!r.reference_doc_url && !r.video_link ? (
+                              <span className="text-muted-foreground">—</span>
+                            ) : null}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-7 gap-1 px-2.5 text-[11px]"
+                              onClick={() => openEdit(r)}
+                            >
+                              <Pencil className="h-3 w-3" /> Update
+                            </Button>
+                            <Button asChild type="button" size="sm" variant="ghost" className="h-7 px-2 text-[11px]">
+                              <Link href={`/builder/projects/${r.project_id}`}>Project</Link>
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
 
-      {/* Pagination */}
-      {totalPages > 1 ? (
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
-          <span>
-            Page {page} of {totalPages} ({total} units)
-          </span>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-            >
-              Previous
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            >
-              Next
-            </Button>
-          </div>
-        </div>
-      ) : null}
+          {pg && pg.total > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3 text-xs text-muted-foreground">
+              <span>
+                Page <strong className="text-foreground">{pg.current_page}</strong> of{' '}
+                <strong className="text-foreground">{pg.total_pages}</strong> ({pg.total} total)
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="h-8 gap-1 text-xs"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" /> Prev
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={page >= pg.total_pages}
+                  onClick={() => setPage((p) => Math.min(pg.total_pages, p + 1))}
+                  className="h-8 gap-1 text-xs"
+                >
+                  Next <ChevronRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
 
-      {/* Bulk Price Change Modal */}
-      <Dialog open={bulkOpen} onOpenChange={setBulkOpen}>
-        <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
+      {/* Update Variant Modal */}
+      <Dialog open={Boolean(editing)} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Bulk Price Change ({selectedUnits.length} units)</DialogTitle>
+            <DialogTitle>Update Variant Inventory</DialogTitle>
             <DialogDescription>
-              All proposed price changes will be queued for admin verification.
+              {editing ? `${editing.project_name} · ${editing.variant_name}` : ''}
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={(e) => void handleBulkSubmit(e)} className="space-y-4">
-            {modalError ? (
-              <div className="rounded border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive">
-                {modalError}
-              </div>
-            ) : null}
-
-            <div className="flex gap-4 text-xs">
-              <label className="flex items-center gap-1.5">
-                <input
-                  type="radio"
-                  checked={bulkMode === 'same'}
-                  onChange={() => setBulkMode('same')}
-                />
-                Same price for all
-              </label>
-              <label className="flex items-center gap-1.5">
-                <input
-                  type="radio"
-                  checked={bulkMode === 'per_unit'}
-                  onChange={() => setBulkMode('per_unit')}
-                />
-                Per-unit prices
-              </label>
-            </div>
-
-            {bulkMode === 'same' ? (
-              <div className="space-y-1.5">
-                <Label htmlFor="bulk-same-price">New Price (₹) *</Label>
-                <Input
-                  id="bulk-same-price"
-                  type="number"
-                  min={1}
-                  value={samePrice}
-                  onChange={(e) => setSamePrice(e.target.value)}
-                  required
-                />
-              </div>
-            ) : (
-              <div className="max-h-60 space-y-2 overflow-y-auto">
-                {selectedUnits.map((u) => (
-                  <div key={u.id} className="grid grid-cols-3 items-center gap-2 text-xs">
-                    <span className="font-mono font-medium">{u.unit_number}</span>
-                    <span className="text-muted-foreground">{formatInr(u.price)}</span>
-                    <Input
-                      type="number"
-                      min={1}
-                      value={perUnitPrices[u.id] ?? ''}
-                      onChange={(e) =>
-                        setPerUnitPrices((prev) => ({ ...prev, [u.id]: e.target.value }))
-                      }
-                      required
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <Label htmlFor="bulk-notes">Notes (optional)</Label>
+          <form onSubmit={(e) => void handleSave(e)} className="grid grid-cols-2 gap-3">
+            <div className="col-span-2 space-y-1">
+              <Label className="text-xs">Variant Name *</Label>
               <Input
-                id="bulk-notes"
-                value={bulkNotes}
-                onChange={(e) => setBulkNotes(e.target.value)}
-                placeholder="Reason for price revision..."
+                value={variantName}
+                onChange={(e) => setVariantName(e.target.value)}
+                required
+                className="h-9 text-xs"
               />
             </div>
-
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setBulkOpen(false)}>
+            <div className="col-span-2 space-y-1">
+              <Label className="text-xs">Unit Type</Label>
+              <Input
+                value={unitType}
+                onChange={(e) => setUnitType(e.target.value)}
+                placeholder="e.g. 3 BHK, 1 RK"
+                className="h-9 text-xs"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Total Units *</Label>
+              <Input
+                type="number"
+                min="0"
+                value={totalUnits}
+                onChange={(e) => setTotalUnits(e.target.value)}
+                required
+                className="h-9 text-xs"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Available Units *</Label>
+              <Input
+                type="number"
+                min="0"
+                value={availableUnits}
+                onChange={(e) => setAvailableUnits(e.target.value)}
+                required
+                className="h-9 text-xs"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Area Min (sqft)</Label>
+              <Input
+                type="number"
+                min="0"
+                value={areaMin}
+                onChange={(e) => setAreaMin(e.target.value)}
+                className="h-9 text-xs"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Area Max (sqft)</Label>
+              <Input
+                type="number"
+                min="0"
+                value={areaMax}
+                onChange={(e) => setAreaMax(e.target.value)}
+                className="h-9 text-xs"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Price Min (₹)</Label>
+              <Input
+                type="number"
+                min="0"
+                value={priceMin}
+                onChange={(e) => setPriceMin(e.target.value)}
+                className="h-9 text-xs"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Price Max (₹)</Label>
+              <Input
+                type="number"
+                min="0"
+                value={priceMax}
+                onChange={(e) => setPriceMax(e.target.value)}
+                className="h-9 text-xs"
+              />
+            </div>
+            <div className="col-span-2 space-y-1">
+              <Label className="text-xs">Video Link</Label>
+              <Input
+                type="url"
+                value={videoLink}
+                onChange={(e) => setVideoLink(e.target.value)}
+                placeholder="https://www.youtube.com/watch?v=..."
+                className="h-9 text-xs"
+              />
+            </div>
+            <DialogFooter className="col-span-2 mt-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setEditing(null)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={submittingBulk}>
-                {submittingBulk ? 'Proposing...' : `Propose ${selectedUnits.length} Changes`}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Add New Unit Modal */}
-      <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Propose New Unit</DialogTitle>
-            <DialogDescription>
-              The new unit will be pending admin verification before appearing on the customer portal.
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={(e) => void handleNewUnitSubmit(e)} className="space-y-4">
-            {modalError ? (
-              <div className="rounded border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive">
-                {modalError}
-              </div>
-            ) : null}
-
-            <div className="space-y-1.5">
-              <Label>Published Project *</Label>
-              <StaticDropdown<string>
-                options={filtersData?.projects.map((p) => ({ value: String(p.id), label: p.name })) ?? []}
-                value={newProjId}
-                onChange={(val) => setNewProjId(typeof val === 'string' ? val : '')}
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="new-unit-num">Unit Number *</Label>
-                <Input
-                  id="new-unit-num"
-                  value={newUnitNum}
-                  onChange={(e) => setNewUnitNum(e.target.value)}
-                  placeholder="A-201"
-                  required
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="new-unit-floor">Floor *</Label>
-                <Input
-                  id="new-unit-floor"
-                  value={newFloor}
-                  onChange={(e) => setNewFloor(e.target.value)}
-                  placeholder="2"
-                  required
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Unit Type *</Label>
-                <StaticDropdown<string>
-                  options={UNIT_TYPE_OPTIONS}
-                  value={newType}
-                  onChange={(val) => setNewType(typeof val === 'string' ? val : '2 BHK')}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Status *</Label>
-                <StaticDropdown<string>
-                  options={[
-                    { value: 'available', label: 'Available' },
-                    { value: 'on_hold', label: 'On Hold' },
-                    { value: 'blocked', label: 'Blocked' },
-                  ]}
-                  value={newStatus}
-                  onChange={(val) =>
-                    setNewStatus((typeof val === 'string' ? val : 'available') as ProposableUnitStatus)
-                  }
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="new-unit-area">Area (sqft) *</Label>
-                <Input
-                  id="new-unit-area"
-                  type="number"
-                  min={100}
-                  max={10000}
-                  value={newArea}
-                  onChange={(e) => setNewArea(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="new-unit-price">Price (₹) *</Label>
-                <Input
-                  id="new-unit-price"
-                  type="number"
-                  min={1}
-                  value={newPrice}
-                  onChange={(e) => setNewPrice(e.target.value)}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="new-unit-notes">Notes (optional)</Label>
-              <Input
-                id="new-unit-notes"
-                value={newNotes}
-                onChange={(e) => setNewNotes(e.target.value)}
-                placeholder="Additional tower wing release..."
-              />
-            </div>
-
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setAddOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={submittingNew}>
-                {submittingNew ? 'Proposing...' : 'Propose New Unit'}
+              <Button type="submit" size="sm" disabled={saving}>
+                {saving ? 'Saving...' : 'Save Changes'}
               </Button>
             </DialogFooter>
           </form>

@@ -12,9 +12,14 @@ export const projectsApi = {
     const res = await apiClient.get<ApiSuccessResponse<ProjectsListResponse>>('/projects');
     return res.data;
   },
-  approve: async (id: number, internalNotes?: string): Promise<ProjectRecord> => {
+  approve: async (
+    id: number,
+    internalNotes?: string,
+    builderCommissionPercent?: number,
+  ): Promise<ProjectRecord> => {
     const res = await apiClient.post<ApiSuccessResponse<ProjectRecord>>(`/projects/${id}/approve`, {
       internal_notes: internalNotes,
+      builder_commission_percent: builderCommissionPercent,
     });
     return res.data;
   },
@@ -29,6 +34,10 @@ export const projectsApi = {
       `/projects/${id}/unpublish`,
       { reason },
     );
+    return res.data;
+  },
+  publish: async (id: number): Promise<ProjectRecord> => {
+    const res = await apiClient.post<ApiSuccessResponse<ProjectRecord>>(`/projects/${id}/publish`);
     return res.data;
   },
   archive: async (id: number, reason: string): Promise<ProjectRecord> => {

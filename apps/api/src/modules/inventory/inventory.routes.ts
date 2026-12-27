@@ -184,6 +184,14 @@ async function listInventoryPayload(cityId: number | null = null) {
     unit_type: String(u.unit_type ?? ''),
     area_sqft: Number(u.area_sqft ?? 0),
     price: Number(u.price ?? 0),
+    builder_commission_percent:
+      u.builder_commission_percent !== null && u.builder_commission_percent !== undefined
+        ? Number(u.builder_commission_percent)
+        : null,
+    builder_commission_flat_amount:
+      u.builder_commission_flat_amount !== null && u.builder_commission_flat_amount !== undefined
+        ? Number(u.builder_commission_flat_amount)
+        : null,
     status: String(u.status),
     is_booked: u.status === 'booked' || u.status === 'sold',
     last_verified_at: toIso(u.last_verified_at ?? u.updated_at),
@@ -563,4 +571,173 @@ export async function inventoryRoutes(app: FastifyInstance): Promise<void> {
 
   app.post('/requests/bulk-verify', { preHandler: sharedPreHandler }, handleBulkVerify);
   app.post('/change-requests/bulk-verify', { preHandler: sharedPreHandler }, handleBulkVerify);
+
+  const unitCommissionSchema = z.object({
+    builder_commission_percent: z.coerce.number().min(0).max(100).nullable().optional(),
+    builder_commission_flat_amount: z.coerce.number().min(0).nullable().optional(),
+  });
+
+  const bulkUnitCommissionSchema = z.object({
+    unit_ids: z.array(z.coerce.number().int().positive()).min(1).max(200),
+    builder_commission_percent: z.coerce.number().min(0).max(100).nullable().optional(),
+    builder_commission_flat_amount: z.coerce.number().min(0).nullable().optional(),
+  });
+
+  const projectIdParamSchema = z.object({ projectId: z.coerce.number().int().positive() });
+
+  app.patch(
+    '/units/:id/commission',
+    { preHandler: sharedPreHandler },
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      const { id } = parseOrThrow(idParamSchema, request.params);
+      const input = parseOrThrow(unitCommissionSchema, request.body ?? {});
+      const cityId = await resolveCityScope(request);
+      const actorId = getActorId(request);
+
+      const result = await withTransaction(async (trx) => {
+        const unit = await trx('units as u')
+          .join('projects as p', 'p.id', 'u.project_id')
+          .where('u.id', id)
+          .whereNull('u.deleted_at')
+          .select(
+            'u.id',
+            'u.unit_number',
+            'u.project_id',
+            'u.builder_commission_percent',
+            'u.builder_commission_flat_amount',
+            'p.city_id',
+          )
+          .first();
+
+        if (!unit) throw new NotFoundError('Unit not found');
+        if (cityId !== null && Number(unit.city_id) !== cityId) {
+          throw new ForbiddenError('Cannot update unit outside your city');
+        }
+
+        const nextPct =
+          input.builder_commission_percent !== undefined
+            ? input.builder_commission_percent
+            : unit.builder_commission_percent !== null
+              ? Number(unit.builder_commission_percent)
+              : null;
+        const nextFlat =
+          input.builder_commission_flat_amount !== undefined
+            ? input.builder_commission_flat_amount
+            : unit.builder_commission_flat_amount !== null
+              ? Number(unit.builder_commission_flat_amount)
+              : null;
+
+        await trx('units').where({ id }).update({
+          builder_commission_percent: nextPct,
+          builder_commission_flat_amount: nextFlat,
+          updated_by: actorId,
+          updated_at: trx.fn.now(),
+        });
+
+        await logAudit(
+          {
+            user_type: 'user',
+            user_id: actorId,
+            entity_type: 'unit',
+            entity_id: id,
+            entity_label: String(unit.unit_number),
+            city_id: Number(unit.city_id),
+            action: 'update_commission',
+            old_value: {
+              builder_commission_percent: unit.builder_commission_percent,
+              builder_commission_flat_amount: unit.builder_commission_flat_amount,
+            },
+            new_value: {
+              builder_commission_percent: nextPct,
+              builder_commission_flat_amount: nextFlat,
+            },
+            ip_address: request.ip,
+            user_agent: request.headers['user-agent'] ?? null,
+          },
+          trx,
+        );
+
+        return {
+          id,
+          project_id: Number(unit.project_id),
+          unit_number: String(unit.unit_number),
+          builder_commission_percent: nextPct,
+          builder_commission_flat_amount: nextFlat,
+        };
+      });
+
+      return sendSuccess(reply, result, 'Unit builder commission updated');
+    },
+  );
+
+  app.patch(
+    '/projects/:projectId/units/bulk-commission',
+    { preHandler: sharedPreHandler },
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      const { projectId } = parseOrThrow(projectIdParamSchema, request.params);
+      const input = parseOrThrow(bulkUnitCommissionSchema, request.body ?? {});
+      const cityId = await resolveCityScope(request);
+      const actorId = getActorId(request);
+
+      const updatedCount = await withTransaction(async (trx) => {
+        const project = await trx('projects')
+          .where({ id: projectId })
+          .whereNull('deleted_at')
+          .select('id', 'name', 'city_id')
+          .first();
+
+        if (!project) throw new NotFoundError('Project not found');
+        if (cityId !== null && Number(project.city_id) !== cityId) {
+          throw new ForbiddenError('Cannot update units outside your city');
+        }
+
+        const patch: Record<string, unknown> = {
+          updated_by: actorId,
+          updated_at: trx.fn.now(),
+        };
+        if (input.builder_commission_percent !== undefined) {
+          patch.builder_commission_percent = input.builder_commission_percent;
+        }
+        if (input.builder_commission_flat_amount !== undefined) {
+          patch.builder_commission_flat_amount = input.builder_commission_flat_amount;
+        }
+
+        const count = await trx('units')
+          .where({ project_id: projectId })
+          .whereIn('id', input.unit_ids)
+          .whereNull('deleted_at')
+          .update(patch);
+
+        await logAudit(
+          {
+            user_type: 'user',
+            user_id: actorId,
+            entity_type: 'project',
+            entity_id: projectId,
+            entity_label: String(project.name),
+            city_id: Number(project.city_id),
+            action: 'bulk_update_unit_commission',
+            old_value: null,
+            new_value: {
+              unit_ids: input.unit_ids,
+              updated_count: count,
+              builder_commission_percent: input.builder_commission_percent ?? null,
+              builder_commission_flat_amount: input.builder_commission_flat_amount ?? null,
+            },
+            ip_address: request.ip,
+            user_agent: request.headers['user-agent'] ?? null,
+          },
+          trx,
+        );
+
+        return count;
+      });
+
+      return sendSuccess(
+        reply,
+        { project_id: projectId, updated_count: updatedCount },
+        `Updated commission for ${updatedCount} unit(s)`,
+      );
+    },
+  );
 }
