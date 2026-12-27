@@ -90,6 +90,22 @@ export const ccManagerLeadsController = {
     return sendSuccess(reply, res, res.message);
   },
 
+  async reassignCce(request: FastifyRequest, reply: FastifyReply) {
+    const scope = await getScope(request);
+    const { id } = parseOrThrow(ccmLeadsIdParamSchema, request.params);
+    const raw = (request.body ?? {}) as Record<string, unknown>;
+    const normalized = {
+      assigned_to: raw.target_cce_id ?? raw.assigned_to,
+      reason:
+        typeof raw.reason === 'string' && raw.reason.trim().length >= 10
+          ? raw.reason
+          : 'Reassigned manually by Call Center Manager',
+    };
+    const body = parseOrThrow(ccmLeadReassignSchema, normalized);
+    const res = await ccManagerLeadsService.reassignLead(id, body, scope, getMeta(request));
+    return sendSuccess(reply, res, res.message);
+  },
+
   async bulkAssign(request: FastifyRequest, reply: FastifyReply) {
     const scope = await getScope(request);
     const body = parseOrThrow(ccmLeadBulkAssignSchema, request.body ?? {});

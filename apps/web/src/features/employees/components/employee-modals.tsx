@@ -26,8 +26,6 @@ import { ApiClientError } from '@/lib/api-client';
 import { employeesApi } from '../api/employees-api';
 
 export const EMPLOYEE_ROLE_OPTIONS: DropdownOption<EmployeeRoleSlug>[] = [
-  { value: 'call_center_manager', label: 'Call Center Manager' },
-  { value: 'call_center_executive', label: 'Call Center Executive' },
   { value: 'sales_manager', label: 'Sales Manager' },
   { value: 'sales_executive', label: 'Sales Executive' },
 ];
@@ -37,7 +35,6 @@ function filterManagersForRole(
   role: EmployeeRoleSlug,
 ): DropdownOption<string>[] {
   const filtered = managers.filter((m) => {
-    if (role === 'call_center_executive') return m.role_slug === 'call_center_manager';
     if (role === 'sales_executive') return m.role_slug === 'sales_manager';
     return true;
   });

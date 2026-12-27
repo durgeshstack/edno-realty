@@ -4,6 +4,8 @@ export interface CcmScope {
   employeeCode: string;
   role: string;
   cityId: number;
+  cityIds?: number[];
+  cities?: Array<{ id: number; name: string; stateCode: string | null }>;
   cityName: string;
   stateCode: string | null;
 }

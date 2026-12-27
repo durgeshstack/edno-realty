@@ -346,11 +346,11 @@ export class LeadsService {
 
     return withTransaction(async (trx) => {
       const lead = await trx('leads')
-        .where({ id: leadId, city_id: city.id })
+        .where({ id: leadId, city_id: city.id, assignment_queue: 'sales' })
         .whereNull('deleted_at')
         .first();
       if (!lead) {
-        throw new NotFoundError('Lead not found in your city');
+        throw new NotFoundError('Lead not found in your city sales queue');
       }
       if (isTerminalStatus(String(lead.status))) {
         throw new ConflictError('Cannot assign a lead that is already in a terminal status');
@@ -472,11 +472,11 @@ export class LeadsService {
 
     return withTransaction(async (trx) => {
       const lead = await trx('leads')
-        .where({ id: leadId, city_id: city.id })
+        .where({ id: leadId, city_id: city.id, assignment_queue: 'sales' })
         .whereNull('deleted_at')
         .first();
       if (!lead) {
-        throw new NotFoundError('Lead not found in your city');
+        throw new NotFoundError('Lead not found in your city sales queue');
       }
 
       const fromStatus = String(lead.status) as LeadStatus;
@@ -570,11 +570,11 @@ export class LeadsService {
 
     return withTransaction(async (trx) => {
       const lead = await trx('leads')
-        .where({ id: leadId, city_id: city.id })
+        .where({ id: leadId, city_id: city.id, assignment_queue: 'sales' })
         .whereNull('deleted_at')
         .first();
       if (!lead) {
-        throw new NotFoundError('Lead not found in your city');
+        throw new NotFoundError('Lead not found in your city sales queue');
       }
       if (isTerminalStatus(String(lead.status))) {
         throw new ConflictError('Cannot transfer a lead that is in a terminal status');

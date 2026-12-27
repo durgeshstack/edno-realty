@@ -17,6 +17,7 @@ import {
   Phone,
   RefreshCw,
   Search,
+  Send,
   Tag,
   User,
 } from 'lucide-react';
@@ -42,6 +43,10 @@ import {
   CceStatusModal,
   type CceModalLeadTarget,
 } from './cc-executive-lead-modals';
+import {
+  CceTransferToSalesModal,
+  type CceTransferTarget,
+} from './cce-transfer-to-sales-modal';
 import { CrmShell, type CrmNavItem } from './crm-shell';
 
 const ALLOWED_ROLES = ['call_center_executive'] as const;
@@ -116,6 +121,7 @@ export function CcExecutiveLeadsListPage() {
   const [exporting, setExporting] = React.useState(false);
   const [callTarget, setCallTarget] = React.useState<CceModalLeadTarget | null>(null);
   const [statusTarget, setStatusTarget] = React.useState<CceModalLeadTarget | null>(null);
+  const [transferTarget, setTransferTarget] = React.useState<CceTransferTarget | null>(null);
   const [viewMode, setViewMode] = React.useState<'mine' | 'pool'>(
     searchParams.get('tab') === 'pool' ? 'pool' : 'mine',
   );
@@ -368,7 +374,7 @@ export function CcExecutiveLeadsListPage() {
               className="h-9 gap-2 text-xs font-semibold"
               onClick={() => { setViewMode('pool'); setPage(1); }}
             >
-              Lead Pool (Unassigned)
+              Fallback Pool (Unassigned)
               <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold">
                 {poolQuery.data?.pagination.total ?? 0}
               </span>
@@ -694,6 +700,22 @@ export function CcExecutiveLeadsListPage() {
                                 Status
                               </Button>
                               <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                  setTransferTarget({
+                                    id: lead.id,
+                                    lead_code: lead.lead_code,
+                                    customer_name: lead.customer.name,
+                                  })
+                                }
+                                className="h-7 gap-1 px-2.5 text-[11px]"
+                              >
+                                <Send className="h-3 w-3" />
+                                Transfer
+                              </Button>
+                              <Button
                                 asChild
                                 type="button"
                                 size="sm"
@@ -763,6 +785,18 @@ export function CcExecutiveLeadsListPage() {
           <CceStatusModal
             lead={statusTarget}
             onClose={() => setStatusTarget(null)}
+            onSuccess={async () => {
+              await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ['cce-leads'] }),
+                queryClient.invalidateQueries({ queryKey: ['cce-dash'] }),
+              ]);
+            }}
+          />
+          <CceTransferToSalesModal
+            lead={transferTarget}
+            onOpenChange={(open) => {
+              if (!open) setTransferTarget(null);
+            }}
             onSuccess={async () => {
               await Promise.all([
                 queryClient.invalidateQueries({ queryKey: ['cce-leads'] }),

@@ -55,6 +55,10 @@ export class CcManagerLeadsService {
     }
   }
 
+  private getScopeCityIds(scope: CcmScope): number[] {
+    return scope.cityIds && scope.cityIds.length > 0 ? scope.cityIds : [scope.cityId];
+  }
+
   private async assertLeadAccess(
     leadId: number,
     scope: CcmScope,
@@ -62,8 +66,9 @@ export class CcManagerLeadsService {
   ) {
     const lead = await this.repo.findLeadRaw(leadId);
     if (!lead) throw new NotFoundError('Lead not found');
-    if (Number(lead.city_id) !== scope.cityId) {
-      throw new ForbiddenError('You do not have access to leads outside your city');
+    const cityIds = this.getScopeCityIds(scope);
+    if (!cityIds.includes(Number(lead.city_id))) {
+      throw new ForbiddenError('You do not have access to leads outside your assigned cities');
     }
 
     const teamIds = await this.repo.getTeamExecutiveIds(scope.managerId, scope.cityId);
@@ -92,7 +97,7 @@ export class CcManagerLeadsService {
     if (String(target.role_slug) !== 'call_center_executive') {
       throw new ValidationError('Leads can only be assigned to Call Center Executives');
     }
-    if (Number(target.city_id) !== scope.cityId || Number(target.manager_id) !== scope.managerId) {
+    if (Number(target.manager_id) !== scope.managerId) {
       throw new ForbiddenError('You can only assign leads to executives in your own team');
     }
     return target;
@@ -348,7 +353,7 @@ export class CcManagerLeadsService {
         lead_id: leadId,
         assigned_to: Number(newExec.id),
         assigned_by: scope.managerId,
-        assignment_type: 'reassignment',
+        assignment_type: 'manager_reassign',
         action_deadline: new Date(Date.now() + settings.slaFirstCallMinutes * 60_000),
         reassign_reason: input.reason,
       });

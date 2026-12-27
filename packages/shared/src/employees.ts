@@ -2,9 +2,14 @@
  * Shared City Admin Employee Management contracts (RESPONSIBILITY-CA-02).
  */
 
-export const CITY_ADMIN_EMPLOYEE_ROLES = [
+export const CALL_CENTER_SYSTEM_ROLES = [
   'call_center_manager',
   'call_center_executive',
+] as const;
+
+export type CallCenterSystemRoleSlug = (typeof CALL_CENTER_SYSTEM_ROLES)[number];
+
+export const CITY_ADMIN_EMPLOYEE_ROLES = [
   'sales_manager',
   'sales_executive',
 ] as const;

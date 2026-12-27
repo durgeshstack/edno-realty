@@ -2,6 +2,8 @@
 
 > Complete architecture & business-logic guide covering **Lead Creation → Lead Pool → Call Center → Sales → Site Visit → Dual-Verified Booking → Builder Commission → Partner Commission → Net Revenue**.
 
+![Edno Realty — Lead to Booking & Revenue Flow](./lead-to-booking-and-revenue-flow.jpg)
+
 ---
 
 ## 1. End-to-End Lifecycle Overview
@@ -12,9 +14,9 @@ flowchart TD
     B -- "Yes (duplicate)" --> B1["duplicate_status = 'pending_review'<br/>current_assigned_to = NULL<br/>Held out of Lead Pool"]
     B1 --> B2["Notify City Admin<br/>(Duplicate Queue Review)"]
 
-    B -- "No (unique lead)" --> C["Enters City Call Center Lead Pool<br/>status = 'new'<br/>queue = 'call_center'<br/>current_assigned_to = NULL"]
-    C --> C1["Notify City CCEs & CCM<br/>(type: lead_pool_new)"]
-    C1 --> D["2. CCE Picks Lead (Atomic FOR UPDATE Lock)<br/>status = 'assigned' · 30m SLA<br/>assignment_type = 'pool_claim'"]
+    B -- "No (unique lead)" --> C["Auto Round-Robin Assignment (city_round_robin_cursors FOR UPDATE)<br/>Picks next active CCE covering lead.city_id (via user_cities)<br/>status = 'assigned' · assignment_type = 'auto_round_robin'<br/>(Fallback: unassigned + notify CCM/Super Admin if 0 active CCEs)"]
+    C --> C1["Notify Assigned CCE directly<br/>(Optional: CCM manual reassign -> 'manager_reassign')"]
+    C1 --> D["2. CCE Processes Lead & Logs Outbound Call<br/>(unmasked mobile + Notes >= 10 chars)"]
 
     D --> E["3. CCE Logs Outbound Call<br/>(unmasked mobile + Notes >= 10 chars)"]
     E --> E1{"Outcome / Sub-Outcome"}
@@ -49,9 +51,9 @@ flowchart TD
 | Stage                    | Actor / Role                                         | Portal Route                                                          | Primary DB Changes                                                                                                                        | Next Status                                               |
 | :----------------------- | :--------------------------------------------------- | :-------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------- |
 | **1. Lead Creation**     | Customer (OTP) / Partner / Admin                     | `/`                                                                   | `leads`, `customers`, `lead_status_history`, optional `site_visits` (`requested`)                                                         | `new` (`call_center` pool)                                |
-| **2. Pick from Pool**    | Call Center Executive (`call_center_executive`)      | `/crm/cc-executive/leads` → **Lead Pool** tab                         | `leads` (`FOR UPDATE`), `lead_assignments` (`pool_claim`), `lead_status_history`, `audit_logs`                                            | `assigned` (30m SLA)                                      |
-| **3. Qualify Call**      | Call Center Executive                                | `/crm/cc-executive/leads` → **Call**                                  | `communications`, `leads`, `lead_status_history`, `lead_followups`, `notifications`                                                       | `interested` / `follow_up` / `not_interested` / `invalid` |
-| **4. Transfer to Sales** | CC Manager (`call_center_manager`) or Super Admin    | `/crm/cc-manager/leads` or `/super-admin/leads`                       | `leads` (`assignment_queue = 'sales'`), `lead_assignments`, `notifications`                                                               | `sales` queue                                             |
+| **2. Pick from Pool**    | Call Center Executive (`call_center_executive` · System Role, Multi-City) | `/crm/cc-executive/leads` → **Lead Pool** tab                         | `leads` (`FOR UPDATE`), `lead_assignments` (`pool_claim`), `lead_status_history`, `audit_logs`                                            | `assigned` (30m SLA)                                      |
+| **3. Qualify Call**      | Call Center Executive (`call_center_executive` · System Role, Multi-City) | `/crm/cc-executive/leads` → **Call**                                  | `communications`, `leads`, `lead_status_history`, `lead_followups`, `notifications`                                                       | `interested` / `follow_up` / `not_interested` / `invalid` |
+| **4. Transfer to Sales** | CC Manager (`call_center_manager` · System Role, Multi-City) or Super Admin | `/crm/cc-manager/leads` or `/super-admin/leads`                       | `leads` (`assignment_queue = 'sales'`), `lead_assignments`, `notifications`                                                               | `sales` queue                                             |
 | **5. Site Visit**        | Sales Manager (approve) → Sales Executive (complete) | `/crm/sales-manager/site-visits` → `/crm/sales-executive/site-visits` | `site_visits` (`requested` → scheduled → `completed`), `site_visit_status_history`                                                        | `site_visit_completed`                                    |
 | **6. Ready for Booking** | Sales Executive (`sales_executive`)                  | `/crm/sales-executive/leads` → **Call** / **Status**                  | `leads.status = 'ready_for_booking'`, `lead_status_history`                                                                               | `ready_for_booking`                                       |
 | **7. Create Booking**    | Sales Executive                                      | `/crm/sales-executive/leads` → **Book**                               | `bookings` (`status = 'pending'`), `booking_status_history`                                                                               | `pending`                                                 |

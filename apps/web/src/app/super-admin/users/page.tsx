@@ -7,10 +7,12 @@ import {
   ChevronLeft,
   ChevronRight,
   FileSpreadsheet,
+  Pencil,
   RefreshCw,
   Search,
+  UserPlus,
 } from 'lucide-react';
-import type { ApiSuccessResponse } from '@real-estate/shared';
+import type { ApiSuccessResponse, CallCenterSystemRoleSlug } from '@real-estate/shared';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/states';
@@ -21,6 +23,10 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { apiClient, ApiClientError } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
+import {
+  CallCenterUserModal,
+  type EditableCallCenterUser,
+} from './call-center-user-modal';
 
 interface UnifiedUserRow {
   id: number;
@@ -31,6 +37,8 @@ interface UnifiedUserRow {
   role_slug: string;
   role_name: string;
   city: { id: number; name: string } | null;
+  cities?: Array<{ id: number; name: string }>;
+  manager?: { id: number; name: string } | null;
   status: string;
   last_login_at: string | null;
   is_deleted: boolean;
@@ -80,6 +88,8 @@ export default function SuperAdminUsersPage() {
   const [showDeleted, setShowDeleted] = React.useState(false);
   const [page, setPage] = React.useState(1);
   const [busyId, setBusyId] = React.useState<number | null>(null);
+  const [ccModalOpen, setCcModalOpen] = React.useState(false);
+  const [editingCcUser, setEditingCcUser] = React.useState<EditableCallCenterUser | null>(null);
 
   React.useEffect(() => {
     const t = window.setTimeout(() => {
@@ -144,6 +154,43 @@ export default function SuperAdminUsersPage() {
     }
   };
 
+  const openEditCallCenter = async (row: UnifiedUserRow) => {
+    setBusyId(row.id);
+    try {
+      const res = await apiClient.get<
+        ApiSuccessResponse<{
+          id: number;
+          first_name: string;
+          last_name: string;
+          email: string;
+          mobile: string;
+          role_slug: CallCenterSystemRoleSlug;
+          cities: Array<{ id: number; name: string }>;
+          manager: { id: number; name: string } | null;
+        }>
+      >(`/super-admin/users/call-center/${row.id}`);
+      const d = res.data;
+      setEditingCcUser({
+        id: d.id,
+        first_name: d.first_name,
+        last_name: d.last_name,
+        email: d.email,
+        mobile: d.mobile,
+        role_slug: d.role_slug,
+        city_ids: d.cities.map((c) => c.id),
+        manager_id: d.manager?.id ?? null,
+      });
+      setCcModalOpen(true);
+    } catch (err) {
+      feedbackModal.error({
+        title: 'Unable to Load User',
+        description: err instanceof ApiClientError ? err.message : 'Failed to load user details.',
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleExport = () => {
     const headers = ['Code', 'Name', 'Email', 'Mobile', 'Role', 'City', 'Status', 'Last Login'];
     const lines = [
@@ -179,6 +226,18 @@ export default function SuperAdminUsersPage() {
         description="Unified employee and admin management across all roles."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setEditingCcUser(null);
+                setCcModalOpen(true);
+              }}
+              className="h-9 gap-1.5 text-xs"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              Add Call Center User
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -349,8 +408,28 @@ export default function SuperAdminUsersPage() {
                             {row.role_name}
                           </span>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3">
-                          {row.city?.name ?? <span className="text-muted-foreground">All Cities</span>}
+                        <td className="px-4 py-3">
+                          {row.cities && row.cities.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {row.cities.map((c) => (
+                                <span
+                                  key={c.id}
+                                  className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-foreground"
+                                >
+                                  {c.name}
+                                </span>
+                              ))}
+                            </div>
+                          ) : row.city?.name ? (
+                            row.city.name
+                          ) : (
+                            <span className="text-muted-foreground">All Cities</span>
+                          )}
+                          {row.manager ? (
+                            <p className="mt-1 text-[10px] text-muted-foreground">
+                              Mgr: {row.manager.name}
+                            </p>
+                          ) : null}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">
                           <span
@@ -391,6 +470,20 @@ export default function SuperAdminUsersPage() {
                                 onClick={() => void handleStatusToggle(row, 'inactive')}
                               >
                                 Deactivate
+                              </Button>
+                            ) : null}
+                            {row.role_slug === 'call_center_manager' ||
+                            row.role_slug === 'call_center_executive' ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 gap-1 px-2 text-[11px]"
+                                disabled={busyId === row.id}
+                                onClick={() => void openEditCallCenter(row)}
+                              >
+                                <Pencil className="h-3 w-3" />
+                                Edit
                               </Button>
                             ) : null}
                             {detailHref ? (
@@ -442,6 +535,16 @@ export default function SuperAdminUsersPage() {
           ) : null}
         </CardContent>
       </Card>
+
+      <CallCenterUserModal
+        open={ccModalOpen}
+        onOpenChange={setCcModalOpen}
+        cities={filtersQuery.data?.cities ?? []}
+        editUser={editingCcUser}
+        onSuccess={async () => {
+          await qc.invalidateQueries({ queryKey: ['sa-users'] });
+        }}
+      />
     </PageContainer>
   );
 }

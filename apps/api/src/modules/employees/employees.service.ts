@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { Knex } from 'knex';
 import {
+  CALL_CENTER_SYSTEM_ROLES,
   CITY_ADMIN_EMPLOYEE_ROLES,
   type EmployeeCityRef,
   type EmployeeDetailRecord,
@@ -130,16 +131,44 @@ export class EmployeesService {
     }
 
     const mgrRole = String(manager.role_slug);
-    if (mgrRole !== 'call_center_manager' && mgrRole !== 'sales_manager') {
-      throw new ValidationError('Selected manager must have a Manager role');
+    if (mgrRole !== 'sales_manager') {
+      throw new ValidationError('Selected manager must have a Sales Manager role');
     }
 
-    if (employeeRole === 'call_center_executive' && mgrRole !== 'call_center_manager') {
-      throw new ValidationError('Call Center Executive must report to a Call Center Manager');
-    }
     if (employeeRole === 'sales_executive' && mgrRole !== 'sales_manager') {
       throw new ValidationError('Sales Executive must report to a Sales Manager');
     }
+  }
+
+  private async assertTargetManageableByCityAdmin(
+    trx: Knex.Transaction,
+    cityId: number,
+    employeeId: number,
+  ): Promise<Record<string, unknown>> {
+    const target = await trx('users')
+      .where({ id: employeeId })
+      .whereNull('deleted_at')
+      .first();
+    if (!target) {
+      throw new NotFoundError('Employee not found in your city');
+    }
+    if (
+      CALL_CENTER_SYSTEM_ROLES.includes(
+        String(target.role_slug) as (typeof CALL_CENTER_SYSTEM_ROLES)[number],
+      )
+    ) {
+      throw new ForbiddenError(
+        'Call Center roles are system roles managed exclusively by Super Admin',
+      );
+    }
+    if (
+      Number(target.city_id) !== cityId ||
+      String(target.role_category) !== 'internal' ||
+      !CITY_ADMIN_EMPLOYEE_ROLES.includes(String(target.role_slug) as EmployeeRoleSlug)
+    ) {
+      throw new NotFoundError('Employee not found in your city');
+    }
+    return target;
   }
 
   async list(actorId: number, query: EmployeeListQueryInput): Promise<EmployeeListResponse> {
@@ -330,14 +359,7 @@ export class EmployeesService {
     const cleanEmail = input.email.toLowerCase();
 
     await withTransaction(async (trx) => {
-      const existing = await trx('users')
-        .where({ id: employeeId, city_id: city.id, role_category: 'internal' })
-        .whereIn('role_slug', [...CITY_ADMIN_EMPLOYEE_ROLES])
-        .whereNull('deleted_at')
-        .first();
-      if (!existing) {
-        throw new NotFoundError('Employee not found in your city');
-      }
+      const existing = await this.assertTargetManageableByCityAdmin(trx, city.id, employeeId);
 
       const dupEmail = await trx('users')
         .whereRaw('LOWER(email) = ?', [cleanEmail])
@@ -421,14 +443,7 @@ export class EmployeesService {
     }
 
     const result = await withTransaction(async (trx) => {
-      const existing = await trx('users')
-        .where({ id: employeeId, city_id: city.id, role_category: 'internal' })
-        .whereIn('role_slug', [...CITY_ADMIN_EMPLOYEE_ROLES])
-        .whereNull('deleted_at')
-        .first();
-      if (!existing) {
-        throw new NotFoundError('Employee not found in your city');
-      }
+      const existing = await this.assertTargetManageableByCityAdmin(trx, city.id, employeeId);
 
       await trx('users').where({ id: employeeId }).update({
         status: input.status,
@@ -501,14 +516,7 @@ export class EmployeesService {
     }
 
     await withTransaction(async (trx) => {
-      const existing = await trx('users')
-        .where({ id: employeeId, city_id: city.id, role_category: 'internal' })
-        .whereIn('role_slug', [...CITY_ADMIN_EMPLOYEE_ROLES])
-        .whereNull('deleted_at')
-        .first();
-      if (!existing) {
-        throw new NotFoundError('Employee not found in your city');
-      }
+      const existing = await this.assertTargetManageableByCityAdmin(trx, city.id, employeeId);
 
       await trx('users').where({ id: employeeId }).update({
         status: 'deleted',
@@ -556,14 +564,7 @@ export class EmployeesService {
     const city = await this.resolveCityScope(actor.id);
 
     const { email, fullName, roleSlug, token, expiresAt } = await withTransaction(async (trx) => {
-      const existing = await trx('users')
-        .where({ id: employeeId, city_id: city.id, role_category: 'internal' })
-        .whereIn('role_slug', [...CITY_ADMIN_EMPLOYEE_ROLES])
-        .whereNull('deleted_at')
-        .first();
-      if (!existing) {
-        throw new NotFoundError('Employee not found in your city');
-      }
+      const existing = await this.assertTargetManageableByCityAdmin(trx, city.id, employeeId);
       if (existing.status !== 'pending_setup') {
         throw new ConflictError('Invite has already been completed; account is not pending setup');
       }
@@ -636,14 +637,7 @@ export class EmployeesService {
     const city = await this.resolveCityScope(actor.id);
 
     return withTransaction(async (trx) => {
-      const existing = await trx('users')
-        .where({ id: employeeId, city_id: city.id, role_category: 'internal' })
-        .whereIn('role_slug', [...CITY_ADMIN_EMPLOYEE_ROLES])
-        .whereNull('deleted_at')
-        .first();
-      if (!existing) {
-        throw new NotFoundError('Employee not found in your city');
-      }
+      const existing = await this.assertTargetManageableByCityAdmin(trx, city.id, employeeId);
 
       const sessionsRevoked = await trx('user_sessions')
         .where({ user_id: employeeId })

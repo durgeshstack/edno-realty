@@ -16,6 +16,7 @@ export async function ccManagerLeadsRoutes(app: FastifyInstance): Promise<void> 
   app.get('/:id', { preHandler }, ccManagerLeadsController.detail);
   app.patch('/:id/assign', { preHandler }, ccManagerLeadsController.assign);
   app.patch('/:id/reassign', { preHandler }, ccManagerLeadsController.reassign);
+  app.post('/:id/reassign-cce', { preHandler }, ccManagerLeadsController.reassignCce);
   app.patch('/:id/status', { preHandler }, ccManagerLeadsController.overrideStatus);
   app.post('/:id/transfer-to-sales', { preHandler }, ccManagerLeadsController.transferToSales);
   app.post('/:id/escalate', { preHandler }, ccManagerLeadsController.escalate);

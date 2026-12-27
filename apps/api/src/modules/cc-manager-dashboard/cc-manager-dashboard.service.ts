@@ -2,6 +2,7 @@ import { withTransaction } from '../../core/database/index.js';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../core/errors/index.js';
 import { cacheInvalidatePattern, getRedisClient } from '../../core/redis/index.js';
 import { logAudit } from '../audit/audit.service.js';
+import { getUserCities } from '../admin-users/user-cities.helper.js';
 import {
   CCM_CACHE_TTL,
   CCM_MAX_DATE_RANGE_DAYS,
@@ -120,9 +121,25 @@ export class CcManagerDashboardService {
     if (!row || row.status !== 'active') {
       throw new ForbiddenError('Call Center Manager account is not active');
     }
-    if (row.city_id === null || row.city_id === undefined || row.city_status !== 'active') {
+    if (row.city_id !== null && row.city_id !== undefined && row.city_status !== 'active') {
       throw new ForbiddenError('Account must be assigned to an active city');
     }
+    const assignedCities = await getUserCities(undefined, userId);
+    const hasMultiCities = assignedCities.length > 0;
+    if (!hasMultiCities && (row.city_id === null || row.city_id === undefined || row.city_status !== 'active')) {
+      throw new ForbiddenError('Account must be assigned to at least one active city');
+    }
+
+    const cities = hasMultiCities
+      ? assignedCities.map((c) => ({ id: c.id, name: c.name, stateCode: c.state_code }))
+      : [
+          {
+            id: Number(row.city_id),
+            name: String(row.city_name ?? 'Assigned City'),
+            stateCode: row.state_code ? String(row.state_code) : null,
+          },
+        ];
+    const primary = cities[0]!;
 
     const name = `${String(row.first_name ?? '')} ${String(row.last_name ?? '')}`.trim() || 'Manager';
     return {
@@ -130,9 +147,11 @@ export class CcManagerDashboardService {
       managerName: name,
       employeeCode: String(row.employee_code ?? ''),
       role: String(row.role_slug ?? authUser.role),
-      cityId: Number(row.city_id),
-      cityName: String(row.city_name ?? 'Assigned City'),
-      stateCode: row.state_code ? String(row.state_code) : null,
+      cityId: primary.id,
+      cityIds: cities.map((c) => c.id),
+      cities,
+      cityName: cities.map((c) => c.name).join(', '),
+      stateCode: primary.stateCode,
     };
   }
 
