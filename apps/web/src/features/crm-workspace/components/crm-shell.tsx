@@ -85,7 +85,7 @@ export function CrmShell({
       if (err instanceof ApiClientError && err.status === 401) {
         clearSession();
         queryClient.clear();
-        router.replace('/login');
+        router.replace('/staff/login');
       }
     }
   }, [clearSession, layoutCtx, meQuery.error, meQuery.isError, meQuery.isFetching, queryClient, router]);
@@ -98,7 +98,7 @@ export function CrmShell({
     }
     clearSession();
     queryClient.clear();
-    router.replace('/login');
+    router.replace('/staff/login');
   };
 
   if (layoutCtx) {

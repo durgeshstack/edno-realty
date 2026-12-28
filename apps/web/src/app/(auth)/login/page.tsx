@@ -23,6 +23,7 @@ import {
   customerLoginVerifyOtp,
 } from '@/features/customer-account/api/customer-account.api';
 import { OtpDigitInput } from '@/features/customer-enquiry/components/otp-digit-input';
+import { RedirectIfAuthenticated } from '@/features/auth/components/redirect-if-authenticated';
 
 export default function CustomerLoginPage() {
   const router = useRouter();
@@ -118,6 +119,7 @@ export default function CustomerLoginPage() {
 
   return (
     <Card className="grid w-full max-w-5xl overflow-hidden rounded-lg border border-border bg-card shadow-card md:grid-cols-2">
+      <RedirectIfAuthenticated />
       {/* Left Column: Architectural Image Showcase */}
       <section
         aria-label="Edno Realty Pan-India Architectural Showcase"

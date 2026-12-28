@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Bell, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { filterNavigation, NAVIGATION_ITEMS } from '@/config/navigation';
+import { filterNavigation, getRoleLoginPath, NAVIGATION_ITEMS } from '@/config/navigation';
+import { apiClient } from '@/lib/api-client';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSidebarStore } from '@/stores/sidebar-store';
 import { Button } from '@/components/ui/button';
@@ -120,10 +121,16 @@ export function Header() {
   const clearSession = useAuthStore((s) => s.clearSession);
   const setMobileOpen = useSidebarStore((s) => s.setMobileOpen);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    const loginPath = getRoleLoginPath(user?.role);
+    try {
+      await apiClient.post('/auth/logout', undefined, { skipAuth: true });
+    } catch {
+      // Clear local auth regardless
+    }
     clearSession();
     setMobileOpen(false);
-    router.push('/login');
+    router.push(loginPath);
   };
 
   return (
@@ -175,7 +182,7 @@ export function Header() {
           type="button"
           variant="ghost"
           size="sm"
-          onClick={handleLogout}
+          onClick={() => void handleLogout()}
           aria-label="Logout"
           className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
         >

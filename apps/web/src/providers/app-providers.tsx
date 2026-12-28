@@ -5,8 +5,11 @@ import { ThemeProvider } from 'next-themes';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { GlobalFeedbackModal } from '@/components/common/feedback-modal';
+import type { AuthUser } from '@real-estate/shared';
 import { ApiClientError, configureApiClient, getApiBaseUrl } from '@/lib/api-client';
 import { useAuthStore } from '@/stores/auth-store';
+
+let sessionHydrationStarted = false;
 
 function ensureApiClientConfigured() {
   if (typeof window === 'undefined') return;
@@ -56,6 +59,45 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   );
 
   ensureApiClientConfigured();
+
+  // Restore active staff/builder/partner session from the HttpOnly refresh cookie
+  // on full page reloads or direct visits to public pages like `/`.
+  React.useEffect(() => {
+    if (sessionHydrationStarted || useAuthStore.getState().isAuthenticated) {
+      useAuthStore.getState().setAuthChecked(true);
+      return;
+    }
+    sessionHydrationStarted = true;
+
+    void (async () => {
+      try {
+        const refreshRes = await fetch(`${getApiBaseUrl()}/auth/refresh`, {
+          method: 'POST',
+          credentials: 'include',
+        });
+        if (!refreshRes.ok) return;
+
+        const refreshJson = (await refreshRes.json()) as { data?: { accessToken?: string } };
+        const token = refreshJson.data?.accessToken;
+        if (!token) return;
+
+        const meRes = await fetch(`${getApiBaseUrl()}/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+          credentials: 'include',
+        });
+        if (!meRes.ok) return;
+
+        const meJson = (await meRes.json()) as { data?: { user?: AuthUser } };
+        if (meJson.data?.user) {
+          useAuthStore.getState().setSession(meJson.data.user, token);
+        }
+      } catch {
+        // Guest user or network error; leave session unauthenticated
+      } finally {
+        useAuthStore.getState().setAuthChecked(true);
+      }
+    })();
+  }, []);
 
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
