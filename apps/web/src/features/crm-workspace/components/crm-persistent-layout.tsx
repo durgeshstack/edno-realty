@@ -301,6 +301,8 @@ export function CrmPersistentLayout({ children }: { children: React.ReactNode })
   const router = useRouter();
   const queryClient = useQueryClient();
   const clearSession = useAuthStore((s) => s.clearSession);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const authChecked = useAuthStore((s) => s.authChecked);
   const authUserKey = useAuthStore((s) => `${s.user?.id ?? 'anon'}:${s.user?.role ?? 'none'}`);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const storeRef = React.useRef<CrmLayoutStore | null>(null);
@@ -309,12 +311,19 @@ export function CrmPersistentLayout({ children }: { children: React.ReactNode })
   }
   const store = storeRef.current;
 
+  React.useEffect(() => {
+    if (authChecked && !isAuthenticated) {
+      router.replace('/staff/login');
+    }
+  }, [authChecked, isAuthenticated, router]);
+
   const meQuery = useQuery({
     queryKey: ['crm-workspace', 'me', authUserKey],
     queryFn: fetchCrmMe,
     retry: false,
     staleTime: 5 * 60 * 1000,
     refetchOnMount: false,
+    enabled: authChecked && isAuthenticated,
   });
 
   React.useEffect(() => {
@@ -350,7 +359,7 @@ export function CrmPersistentLayout({ children }: { children: React.ReactNode })
     [meQuery.data, store],
   );
 
-  if (meQuery.isLoading || (meQuery.isFetching && !meQuery.data)) {
+  if (!authChecked || !isAuthenticated || meQuery.isLoading || (meQuery.isFetching && !meQuery.data)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-portal-surface">
         <LoadingState label="Loading CRM workspace..." />
@@ -367,7 +376,7 @@ export function CrmPersistentLayout({ children }: { children: React.ReactNode })
             : 'Please sign in with an authorized CRM account.'}
         </p>
         <Button asChild size="sm">
-          <Link href="/login">Go to Sign In</Link>
+          <Link href="/staff/login">Go to Staff Sign In</Link>
         </Button>
       </div>
     );

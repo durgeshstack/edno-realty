@@ -3,9 +3,14 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bell, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { Bell, Loader2, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { filterNavigation, getRoleLoginPath, NAVIGATION_ITEMS } from '@/config/navigation';
+import {
+  filterNavigation,
+  getLoginPathForPathname,
+  getRoleLoginPath,
+  NAVIGATION_ITEMS,
+} from '@/config/navigation';
 import { apiClient } from '@/lib/api-client';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSidebarStore } from '@/stores/sidebar-store';
@@ -195,6 +200,31 @@ export function Header() {
 }
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const user = useAuthStore((s) => s.user);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const authChecked = useAuthStore((s) => s.authChecked);
+
+  React.useEffect(() => {
+    if (authChecked && (!isAuthenticated || !user)) {
+      router.replace(getLoginPathForPathname(pathname));
+    }
+  }, [authChecked, isAuthenticated, pathname, router, user]);
+
+  if (!authChecked || !isAuthenticated || !user) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex min-h-screen items-center justify-center bg-background"
+      >
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
+        <span className="sr-only">Checking session...</span>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-screen bg-background">
       <Sidebar />

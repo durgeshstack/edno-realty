@@ -382,8 +382,8 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                 <span className="text-foreground">{detail.name}</span>
               </nav>
 
-              <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
-                <div className="flex flex-col gap-2.5">
+              <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end lg:gap-8">
+                <div className="flex min-w-0 flex-1 flex-col gap-2.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
                       role="status"
@@ -413,7 +413,7 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                   <h1 className="text-3xl font-bold leading-tight tracking-tight text-foreground md:text-[40px]">
                     {detail.name}
                   </h1>
-                  <p className="text-sm text-muted-foreground md:text-base">
+                  <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground md:text-base">
                     By <span className="font-bold text-foreground">{detail.builder.name}</span>
                     {detail.builder.type ? (
                       <span className="capitalize"> ({detail.builder.type})</span>
@@ -426,15 +426,15 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                   </p>
                 </div>
 
-                <div className="flex flex-col gap-1 lg:items-end">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <div className="flex shrink-0 flex-col gap-1.5 lg:items-end lg:text-right">
+                  <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                     Verified Price Range
                   </span>
-                  <p className="text-3xl font-bold leading-none tracking-tight tabular-nums text-foreground md:text-[36px]">
+                  <p className="whitespace-nowrap text-2xl font-bold leading-none tracking-tight tabular-nums text-foreground sm:text-3xl md:text-[34px]">
                     {formatPriceRangeInr(detail.price_range.min, detail.price_range.max)}
                   </p>
-                  <div className="flex items-center gap-3 pt-1">
-                    <span className="text-xs font-medium tabular-nums text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-3 pt-0.5 lg:flex-nowrap lg:justify-end">
+                    <span className="whitespace-nowrap text-xs font-medium tabular-nums text-muted-foreground">
                       {detail.available_units_count}{' '}
                       {detail.available_units_count === 1 ? 'unit' : 'units'} available • Zero
                       Portal Fees
@@ -442,7 +442,7 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                     <button
                       type="button"
                       onClick={() => setShareOpen(true)}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-gold-bronze hover:underline"
+                      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-bold text-gold-bronze hover:underline"
                     >
                       <Share2 className="h-3.5 w-3.5" />
                       Share

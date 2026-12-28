@@ -3,9 +3,14 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ChevronDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { ChevronDown, Loader2, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { getRoleLoginPath, type NavItem, type SidebarConfig } from '@/config/navigation';
+import {
+  getLoginPathForPathname,
+  getRoleLoginPath,
+  type NavItem,
+  type SidebarConfig,
+} from '@/config/navigation';
 import { apiClient } from '@/lib/api-client';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSidebarStore } from '@/stores/sidebar-store';
@@ -253,9 +258,18 @@ export function RoleDashboardShell({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const user = useAuthStore((s) => s.user);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const authChecked = useAuthStore((s) => s.authChecked);
   const clearSession = useAuthStore((s) => s.clearSession);
   const setMobileOpen = useSidebarStore((s) => s.setMobileOpen);
+
+  React.useEffect(() => {
+    if (authChecked && (!isAuthenticated || !user)) {
+      router.replace(getLoginPathForPathname(pathname));
+    }
+  }, [authChecked, isAuthenticated, pathname, router, user]);
 
   const handleLogout = async () => {
     const loginPath = getRoleLoginPath(user?.role);
@@ -268,6 +282,19 @@ export function RoleDashboardShell({
     setMobileOpen(false);
     router.push(loginPath);
   };
+
+  if (!authChecked || !isAuthenticated || !user) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex min-h-screen items-center justify-center bg-background"
+      >
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
+        <span className="sr-only">Checking session...</span>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen bg-background">
