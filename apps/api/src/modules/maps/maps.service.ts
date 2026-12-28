@@ -262,7 +262,7 @@ export async function reverseGeocode(lat: number, lng: number): Promise<ReverseG
       });
       const res = await fetch(
         `https://maps.googleapis.com/maps/api/geocode/json?${params.toString()}`,
-        { signal: AbortSignal.timeout(5000) },
+        { signal: AbortSignal.timeout(8000) },
       );
       if (res.ok) {
         const data = (await res.json()) as {

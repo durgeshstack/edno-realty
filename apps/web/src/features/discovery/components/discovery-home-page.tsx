@@ -411,7 +411,7 @@ export function DiscoveryHomePage() {
         <section
           onPointerMove={handleHeroPointerMove}
           onPointerLeave={() => setHeroParallax({ rx: 0, ry: 0, scale: 1 })}
-          className="relative flex min-h-[540px] flex-col justify-end overflow-hidden bg-slate-950 pt-20 pb-10 md:min-h-[580px] md:pb-12"
+          className="relative z-20 flex min-h-[540px] flex-col justify-end bg-slate-950 pt-20 pb-10 md:min-h-[580px] md:pb-12"
         >
           <div
             aria-hidden="true"
@@ -427,7 +427,11 @@ export function DiscoveryHomePage() {
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/92 via-slate-950/55 to-slate-950/35"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/60 to-slate-950/40"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-r from-slate-950/80 via-slate-950/40 to-transparent"
             />
           </div>
 
@@ -440,17 +444,17 @@ export function DiscoveryHomePage() {
                 </span>
               </div>
 
-              <h1 className="text-3xl font-bold leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-[54px]">
+              <h1 className="text-3xl font-bold leading-[1.12] tracking-tight text-white drop-shadow-sm sm:text-5xl lg:text-[54px]">
                 Discover Verified Homes &amp; Commercial Spaces Across India
               </h1>
 
-              <p className="max-w-2xl text-base leading-relaxed text-white/85 md:text-lg">
+              <p className="max-w-2xl text-base leading-relaxed text-white/90 drop-shadow-sm md:text-lg">
                 RERA-aligned residential estates, bespoke villas, and Grade-A commercial spaces.
                 Search by location, radius, or city openly with zero forced login.
               </p>
 
               {stats ? (
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs font-medium text-white/80 tabular-nums">
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs font-medium text-white/90 drop-shadow-sm tabular-nums">
                   <span className="inline-flex items-center gap-1.5">
                     <Building2 className="h-3.5 w-3.5 text-gold" />
                     {stats.total_published_projects} Published Projects
@@ -474,7 +478,7 @@ export function DiscoveryHomePage() {
             {/* Floating Frosted-Glass Smart Search Bar */}
             <form
               onSubmit={handleHeroSearchSubmit}
-              className="grid grid-cols-1 items-end gap-3 rounded-2xl border border-border/80 bg-card/95 p-4 shadow-2xl backdrop-blur-md md:grid-cols-12 md:gap-3.5 md:p-5"
+              className="relative z-20 grid grid-cols-1 items-end gap-3 rounded-2xl border border-border/80 bg-card/95 p-4 shadow-2xl backdrop-blur-md md:grid-cols-12 md:gap-3.5 md:p-5"
             >
               <div className="space-y-1.5 md:col-span-3">
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -571,7 +575,7 @@ export function DiscoveryHomePage() {
         {/* Trust & Transparency Strip */}
         <section
           aria-label="Trust and Transparency Guarantees"
-          className="border-b border-border bg-portal-surface-low"
+          className="relative z-10 border-b border-border bg-portal-surface-low"
         >
           <div className="mx-auto grid max-w-[1280px] grid-cols-1 gap-6 px-4 py-6 sm:grid-cols-2 md:px-6 lg:grid-cols-4 lg:px-8">
             <div className="flex items-start gap-3">

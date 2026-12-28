@@ -50,6 +50,11 @@ export function LocationSearchInput({
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
 
+  const originLatRef = React.useRef<number | undefined>(origin?.latitude);
+  const originLngRef = React.useRef<number | undefined>(origin?.longitude);
+  originLatRef.current = origin?.latitude;
+  originLngRef.current = origin?.longitude;
+
   React.useEffect(() => {
     if (skipNextFetchRef.current) {
       skipNextFetchRef.current = false;
@@ -70,8 +75,8 @@ export function LocationSearchInput({
       try {
         const items = await fetchLocationAutocomplete(q, {
           cityId: selectedCityId ?? undefined,
-          lat: origin?.latitude,
-          lng: origin?.longitude,
+          lat: originLatRef.current,
+          lng: originLngRef.current,
         });
         setSuggestions(items);
         setHasSearched(true);
@@ -91,7 +96,7 @@ export function LocationSearchInput({
     }, 300);
 
     return () => window.clearTimeout(timer);
-  }, [origin?.latitude, origin?.longitude, queryValue, selectedCityId]);
+  }, [queryValue, selectedCityId]);
 
   const handleSelectSuggestion = async (suggestion: CustomerMapSuggestion) => {
     skipNextFetchRef.current = true;
