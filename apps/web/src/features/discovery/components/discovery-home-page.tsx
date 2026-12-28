@@ -9,7 +9,6 @@ import {
   CarFront,
   CheckCircle2,
   Gavel,
-  History,
   Home,
   LayoutGrid,
   Lock,
@@ -147,6 +146,8 @@ export function DiscoveryHomePage() {
 
   const filters = React.useMemo<ActiveDiscoveryFilters>(
     () => ({
+      category: searchParams.get('category'),
+      subCategory: searchParams.get('sub_category'),
       projectType: searchParams.get('project_type'),
       propertyType: searchParams.get('property_type'),
       bhk: searchParams.get('bhk'),
@@ -218,6 +219,8 @@ export function DiscoveryHomePage() {
       origin_name: hasOrigin && originName ? originName : undefined,
       place_id: hasOrigin && placeId ? placeId : undefined,
       radius_km: hasOrigin ? (filters.radiusKm ?? undefined) : undefined,
+      category: filters.category ?? undefined,
+      sub_category: filters.subCategory ?? undefined,
       project_type: filters.projectType ?? undefined,
       property_type: filters.propertyType ?? undefined,
       bhk: filters.bhk ?? undefined,
@@ -279,6 +282,8 @@ export function DiscoveryHomePage() {
 
   const handleFilterChange = (updates: Partial<ActiveDiscoveryFilters>) => {
     const urlUpdates: Record<string, string | number | null> = { page: 1 };
+    if ('category' in updates) urlUpdates.category = updates.category ?? null;
+    if ('subCategory' in updates) urlUpdates.sub_category = updates.subCategory ?? null;
     if ('projectType' in updates) urlUpdates.project_type = updates.projectType ?? null;
     if ('propertyType' in updates) urlUpdates.property_type = updates.propertyType ?? null;
     if ('bhk' in updates) urlUpdates.bhk = updates.bhk ?? null;
@@ -299,6 +304,8 @@ export function DiscoveryHomePage() {
       origin: null,
       place_id: null,
       radius_km: null,
+      category: null,
+      sub_category: null,
       project_type: null,
       property_type: null,
       bhk: null,
@@ -353,6 +360,8 @@ export function DiscoveryHomePage() {
   const hasAnyActiveFilter =
     Boolean(urlQuery) ||
     hasOrigin ||
+    Boolean(filters.category) ||
+    Boolean(filters.subCategory) ||
     Boolean(filters.projectType) ||
     Boolean(filters.propertyType) ||
     Boolean(filters.bhk) ||
@@ -478,7 +487,7 @@ export function DiscoveryHomePage() {
             {/* Floating Frosted-Glass Smart Search Bar */}
             <form
               onSubmit={handleHeroSearchSubmit}
-              className="relative z-20 grid grid-cols-1 items-end gap-3 rounded-2xl border border-border/80 bg-card/95 p-4 shadow-2xl backdrop-blur-md md:grid-cols-12 md:gap-3.5 md:p-5"
+              className="relative z-20 grid grid-cols-1 items-start gap-3 rounded-md border border-border/80 bg-card/95 p-4 shadow-lg backdrop-blur-md md:grid-cols-12 md:gap-3.5 md:p-5"
             >
               <div className="space-y-1.5 md:col-span-3">
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -562,8 +571,14 @@ export function DiscoveryHomePage() {
                 </div>
               )}
 
-              <div className="md:col-span-2">
-                <Button type="submit" className="h-10 w-full rounded-lg text-sm font-semibold">
+              <div className="space-y-1.5 md:col-span-2">
+                <span
+                  aria-hidden="true"
+                  className="hidden text-[11px] font-bold uppercase tracking-wider text-transparent select-none md:block"
+                >
+                  Action
+                </span>
+                <Button type="submit" className="h-10 w-full rounded text-sm font-semibold">
                   <Search className="h-4 w-4" />
                   Explore
                 </Button>
@@ -1032,41 +1047,11 @@ export function DiscoveryHomePage() {
                   </Link>
                 </Button>
                 <Link
-                  href="/login"
+                  href="/partners"
                   className="text-xs font-semibold text-muted-foreground hover:text-gold-bronze"
                 >
                   Partner Login →
                 </Link>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-5 grid grid-cols-1 gap-4 rounded-2xl border border-border bg-card px-6 py-4 shadow-card md:grid-cols-3">
-            <div className="flex items-start gap-2.5">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-gold-bronze" />
-              <div>
-                <p className="text-sm font-bold text-foreground">Role-Scoped Isolation</p>
-                <p className="text-xs text-muted-foreground">
-                  Super Admin, City Admin, Builder, Partner &amp; CRM permissions strictly enforced.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-start gap-2.5">
-              <Lock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-verified" />
-              <div>
-                <p className="text-sm font-bold text-foreground">90-Day Attribution Lock</p>
-                <p className="text-xs text-muted-foreground">
-                  Priority: Partner &gt; Company &gt; Marketing &gt; Portal &gt; Walk-in.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-start gap-2.5">
-              <History className="mt-0.5 h-4 w-4 shrink-0 text-gold-bronze" />
-              <div>
-                <p className="text-sm font-bold text-foreground">Immutable Audit Trail</p>
-                <p className="text-xs text-muted-foreground">
-                  Tamper-evident logs for every booking, transfer &amp; payout event.
-                </p>
               </div>
             </div>
           </div>
@@ -1100,15 +1085,26 @@ export function DiscoveryHomePage() {
               </li>
               <li>
                 <Link
-                  href="/partner-register"
+                  href="/builders"
                   className="text-slate-200 transition-colors hover:text-gold"
                 >
-                  Channel Partner KYC
+                  Builder Portal
                 </Link>
               </li>
               <li>
-                <Link href="/login" className="text-gold transition-colors hover:underline">
-                  Builder &amp; Partner Sign-In
+                <Link
+                  href="/partners"
+                  className="text-slate-200 transition-colors hover:text-gold"
+                >
+                  Partner Portal
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/staff/login"
+                  className="text-slate-400 transition-colors hover:text-white"
+                >
+                  Staff &amp; Admin Login
                 </Link>
               </li>
             </ul>

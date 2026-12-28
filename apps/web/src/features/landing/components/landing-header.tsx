@@ -6,12 +6,14 @@ import { ArrowRight, Menu, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ThemeSwitcher } from '@/components/common/theme-switcher';
 import { EdnoLogo } from '@/components/common/edno-logo';
+import { getRoleDashboardPath } from '@/config/navigation';
+import { useAuthStore } from '@/stores/auth-store';
 
 const NAV_LINKS = [
   { label: 'About Us', href: '#about' },
-  { label: 'For Partners', href: '/partner-register', isRoute: true },
+  { label: 'For Partners', href: '/partners', isRoute: true },
   { label: 'For Customers', href: '#stakeholders' },
-  { label: 'For Builders', href: '#stakeholders' },
+  { label: 'For Builders', href: '/builders', isRoute: true },
   { label: 'Contact Us', href: '#contact' },
 ];
 
@@ -21,6 +23,9 @@ export function LandingHeader({
   onOpenRegister?: () => void;
 } = {}) {
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const user = useAuthStore((s) => s.user);
+  const dashboardHref = getRoleDashboardPath(user?.role);
 
   return (
     <header className="sticky top-0 z-40 border-b border-border/80 bg-background/85 backdrop-blur-md">
@@ -55,7 +60,11 @@ export function LandingHeader({
           <div className="flex items-center gap-2">
             <ThemeSwitcher />
             <Button asChild variant="glass" size="pill">
-              <Link href="/login">Sign in</Link>
+              {isAuthenticated ? (
+                <Link href={dashboardHref}>Dashboard</Link>
+              ) : (
+                <Link href="/login">Sign in</Link>
+              )}
             </Button>
             {onOpenRegister ? (
               <Button type="button" size="pill" onClick={onOpenRegister}>
@@ -113,7 +122,15 @@ export function LandingHeader({
             )}
             <div className="mt-2 flex gap-2 border-t border-border pt-3">
               <Button asChild variant="glass" size="sm" className="flex-1">
-                <Link href="/login">Sign in</Link>
+                {isAuthenticated ? (
+                  <Link href={dashboardHref} onClick={() => setMobileOpen(false)}>
+                    Dashboard
+                  </Link>
+                ) : (
+                  <Link href="/login" onClick={() => setMobileOpen(false)}>
+                    Sign in
+                  </Link>
+                )}
               </Button>
               <Button asChild size="sm" className="flex-1">
                 <a href="#contact" onClick={() => setMobileOpen(false)}>

@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { EdnoLogo } from '@/components/common/edno-logo';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { ThemeSwitcher } from '@/components/common/theme-switcher';
+import { getRoleDashboardPath } from '@/config/navigation';
+import { useAuthStore } from '@/stores/auth-store';
 import type { DiscoveryCity } from '../types/discovery.types';
 
 interface DiscoveryHeaderProps {
@@ -25,6 +27,9 @@ export function DiscoveryHeader({
   onOpenCallback,
 }: DiscoveryHeaderProps) {
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const user = useAuthStore((s) => s.user);
+  const dashboardHref = getRoleDashboardPath(user?.role);
 
   const cityOptions = React.useMemo(
     () => [
@@ -91,18 +96,18 @@ export function DiscoveryHeader({
           >
             Commercial
           </button>
-          <a
-            href="#ecosystem"
+          <Link
+            href="/builders"
             className="whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             For Builders
-          </a>
-          <a
-            href="#ecosystem"
+          </Link>
+          <Link
+            href="/partners"
             className="whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             For Partners
-          </a>
+          </Link>
         </nav>
 
         <div className="flex items-center gap-2">
@@ -112,16 +117,7 @@ export function DiscoveryHeader({
             asChild
             variant="outline"
             size="pill"
-            className="hidden h-8 border-border bg-card px-3.5 text-xs font-medium hover:border-gold lg:inline-flex"
-          >
-            <Link href="/account">My Account</Link>
-          </Button>
-
-          <Button
-            asChild
-            variant="outline"
-            size="pill"
-            className="hidden h-8 border-border bg-card px-3.5 text-xs font-medium hover:border-gold md:inline-flex"
+            className="hidden h-8 border-border bg-card px-3.5 text-xs font-medium hover:border-ring/60 md:inline-flex"
           >
             <Link href="/partner-register">Partner Register</Link>
           </Button>
@@ -130,9 +126,13 @@ export function DiscoveryHeader({
             asChild
             variant="outline"
             size="pill"
-            className="hidden h-8 border-border bg-card px-3.5 text-xs font-medium hover:border-gold sm:inline-flex"
+            className="hidden h-8 border-border bg-card px-3.5 text-xs font-medium hover:border-ring/60 sm:inline-flex"
           >
-            <Link href="/login">Sign In</Link>
+            {isAuthenticated ? (
+              <Link href={dashboardHref}>Dashboard</Link>
+            ) : (
+              <Link href="/login">Sign In</Link>
+            )}
           </Button>
 
           <Button
@@ -209,24 +209,38 @@ export function DiscoveryHeader({
             >
               Commercial
             </button>
-            <a
-              href="#ecosystem"
+            <Link
+              href="/builders"
               onClick={() => setMobileOpen(false)}
               className="text-muted-foreground hover:text-foreground"
             >
-              For Builders &amp; Partners
-            </a>
+              For Builders
+            </Link>
+            <Link
+              href="/partners"
+              onClick={() => setMobileOpen(false)}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              For Partners
+            </Link>
           </nav>
 
           <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-3">
             <Button asChild variant="outline" size="sm">
-              <Link href="/account" onClick={() => setMobileOpen(false)}>My Account</Link>
+              {isAuthenticated ? (
+                <Link href={dashboardHref} onClick={() => setMobileOpen(false)}>
+                  Dashboard
+                </Link>
+              ) : (
+                <Link href="/login" onClick={() => setMobileOpen(false)}>
+                  Sign In
+                </Link>
+              )}
             </Button>
             <Button asChild variant="outline" size="sm">
-              <Link href="/login">Sign In</Link>
-            </Button>
-            <Button asChild variant="outline" size="sm">
-              <Link href="/partner-register">Partner KYC</Link>
+              <Link href="/partner-register" onClick={() => setMobileOpen(false)}>
+                Partner KYC
+              </Link>
             </Button>
             <Button
               type="button"

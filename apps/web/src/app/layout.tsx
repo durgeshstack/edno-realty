@@ -1,27 +1,19 @@
 import type { Metadata } from 'next';
-import localFont from 'next/font/local';
+import { Inter, Spline_Sans_Mono } from 'next/font/google';
 import { AppProviders } from '@/providers/app-providers';
 import './globals.css';
 
-const liberationSans = localFont({
-  src: [
-    {
-      path: '../../public/fonts/LiberationSans-Regular.ttf',
-      weight: '400',
-      style: 'normal',
-    },
-    {
-      path: '../../public/fonts/LiberationSans-Italic.ttf',
-      weight: '400',
-      style: 'italic',
-    },
-    {
-      path: '../../public/fonts/LiberationSans-Bold.ttf',
-      weight: '700',
-      style: 'normal',
-    },
-  ],
+const inter = Inter({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
   variable: '--font-sans',
+  display: 'swap',
+});
+
+const splineSansMono = Spline_Sans_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-mono',
   display: 'swap',
 });
 
@@ -42,7 +34,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${liberationSans.variable} font-sans`}>
+      <body className={`${inter.variable} ${splineSansMono.variable} font-sans`}>
         <AppProviders>{children}</AppProviders>
       </body>
     </html>

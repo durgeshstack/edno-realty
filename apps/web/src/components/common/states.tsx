@@ -41,7 +41,7 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-6 py-12 text-center',
+        'flex flex-col items-center justify-center gap-3 rounded-md border border-dashed border-border bg-surface-low/50 px-6 py-12 text-center',
         className,
       )}
     >
@@ -72,7 +72,7 @@ export function ErrorState({
     <div
       role="alert"
       className={cn(
-        'flex flex-col items-center justify-center gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-6 py-10 text-center',
+        'flex flex-col items-center justify-center gap-3 rounded-md border border-destructive/30 bg-destructive-container px-6 py-10 text-center text-destructive-container-foreground',
         className,
       )}
     >

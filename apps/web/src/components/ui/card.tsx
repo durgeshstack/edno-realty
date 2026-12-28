@@ -6,7 +6,7 @@ const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElemen
     <div
       ref={ref}
       className={cn(
-        'rounded-2xl border border-border bg-card text-card-foreground shadow-card',
+        'rounded-md border border-border bg-card text-card-foreground shadow-card transition-colors duration-150 ease-out',
         className,
       )}
       {...props}
@@ -26,7 +26,7 @@ const CardTitle = React.forwardRef<HTMLHeadingElement, React.HTMLAttributes<HTML
   ({ className, ...props }, ref) => (
     <h3
       ref={ref}
-      className={cn('text-base font-semibold leading-snug tracking-tight', className)}
+      className={cn('text-base font-semibold leading-6 tracking-[-0.2px]', className)}
       {...props}
     />
   ),
@@ -37,7 +37,7 @@ const CardDescription = React.forwardRef<
   HTMLParagraphElement,
   React.HTMLAttributes<HTMLParagraphElement>
 >(({ className, ...props }, ref) => (
-  <p ref={ref} className={cn('text-sm text-muted-foreground', className)} {...props} />
+  <p ref={ref} className={cn('text-[13px] leading-[18px] text-muted-foreground', className)} {...props} />
 ));
 CardDescription.displayName = 'CardDescription';
 
@@ -70,14 +70,14 @@ CardFooter.displayName = 'CardFooter';
 
 /**
  * Nested bordered metric container with hairline vertical dividers between items.
- * Uses theme tokens only (no hardcoded colors).
+ * Uses semantic theme tokens only.
  */
 const MetricStrip = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
       className={cn(
-        'grid grid-cols-2 divide-y divide-border rounded-xl border border-border bg-card shadow-card-inner sm:grid-cols-4 sm:divide-x sm:divide-y-0',
+        'grid grid-cols-2 divide-y divide-border rounded-md border border-border bg-card sm:grid-cols-4 sm:divide-x sm:divide-y-0',
         className,
       )}
       {...props}
@@ -94,9 +94,9 @@ interface MetricItemProps extends React.HTMLAttributes<HTMLDivElement> {
 
 function MetricItem({ label, value, meta, className, ...props }: MetricItemProps) {
   return (
-    <div className={cn('flex flex-col gap-1 px-4 py-3.5', className)} {...props}>
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="text-2xl font-bold tabular-nums tracking-tight text-foreground">
+    <div className={cn('flex flex-col gap-1 px-5 py-4', className)} {...props}>
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      <span className="text-2xl font-bold leading-8 tabular-nums tracking-[-0.4px] text-foreground">
         {value}
       </span>
       {meta ? <span className="text-xs font-medium text-muted-foreground">{meta}</span> : null}

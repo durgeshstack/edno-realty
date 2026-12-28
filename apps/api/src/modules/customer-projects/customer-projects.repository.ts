@@ -102,7 +102,12 @@ export async function findAllPublishedProjectIdNames(): Promise<
 }
 
 export async function findProjectUnitSummary(projectId: number) {
-  const [aggRow, unitTypeRows] = await Promise.all([
+  const [totalUnitsRow, aggRow, unitTypeRows] = await Promise.all([
+    db('units')
+      .where('project_id', projectId)
+      .whereNull('deleted_at')
+      .count('* as cnt')
+      .first(),
     db('units')
       .where('project_id', projectId)
       .where('status', 'available')
@@ -122,6 +127,52 @@ export async function findProjectUnitSummary(projectId: number) {
       .distinct('unit_type')
       .orderBy('unit_type', 'asc'),
   ]);
+
+  const totalUnitsCount = Number(
+    (totalUnitsRow as { cnt?: string | number } | undefined)?.cnt ?? 0,
+  );
+
+  // If no individual rows exist in `units`, fall back to variant inventory in `project_configurations`.
+  if (totalUnitsCount === 0) {
+    const [cfgAggRow, cfgTypeRows] = await Promise.all([
+      db('project_configurations')
+        .where('project_id', projectId)
+        .whereNull('deleted_at')
+        .select(
+          db.raw('MIN(price_min) as min_price'),
+          db.raw('MAX(price_max) as max_price'),
+          db.raw('COALESCE(SUM(available_units), 0) as available_count'),
+          db.raw('MAX(updated_at) as last_verified_at'),
+        )
+        .first(),
+      db('project_configurations')
+        .where('project_id', projectId)
+        .whereNull('deleted_at')
+        .where('available_units', '>', 0)
+        .select(
+          db.raw(
+            "DISTINCT COALESCE(NULLIF(TRIM(unit_type), ''), NULLIF(TRIM(variant_name), '')) as unit_type",
+          ),
+        )
+        .orderBy('unit_type', 'asc'),
+    ]);
+
+    return {
+      min_price:
+        (cfgAggRow as { min_price?: string | number | null } | undefined)?.min_price ?? null,
+      max_price:
+        (cfgAggRow as { max_price?: string | number | null } | undefined)?.max_price ?? null,
+      available_count: Number(
+        (cfgAggRow as { available_count?: string | number } | undefined)?.available_count ?? 0,
+      ),
+      last_verified_at:
+        (cfgAggRow as { last_verified_at?: string | Date | null } | undefined)?.last_verified_at ??
+        null,
+      unit_types_available: (cfgTypeRows as Array<{ unit_type: string | null }>)
+        .map((r) => (r.unit_type ? String(r.unit_type).trim() : ''))
+        .filter(Boolean),
+    };
+  }
 
   return {
     min_price: (aggRow as { min_price?: string | number | null } | undefined)?.min_price ?? null,

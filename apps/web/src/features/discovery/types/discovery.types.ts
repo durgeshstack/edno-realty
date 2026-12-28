@@ -20,7 +20,19 @@ export interface DiscoveryBuilderOption {
   name: string;
 }
 
+export interface DiscoverySubCategoryOption {
+  name: string;
+  slug: string;
+}
+
+export interface DiscoveryCategoryOption {
+  name: string;
+  slug: string;
+  subCategories: DiscoverySubCategoryOption[];
+}
+
 export interface DiscoveryFiltersData {
+  categories?: DiscoveryCategoryOption[];
   project_types: DiscoveryOption[];
   property_types: DiscoveryOption[];
   bhk_options: DiscoveryOption[];
@@ -85,6 +97,8 @@ export interface DiscoveryProjectsResponseData {
   filters: {
     q: string | null;
     radius_km: DiscoveryRadiusKm | null;
+    category: string | null;
+    sub_category: string | null;
     project_type: string | null;
     property_type: string | null;
     bhk: string | null;
@@ -184,6 +198,8 @@ export interface DiscoveryQueryParams {
   origin_name?: string;
   place_id?: string;
   radius_km?: DiscoveryRadiusKm;
+  category?: string;
+  sub_category?: string;
   project_type?: string;
   property_type?: string;
   bhk?: string;

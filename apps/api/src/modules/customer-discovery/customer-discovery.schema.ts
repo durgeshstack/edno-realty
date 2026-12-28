@@ -29,6 +29,13 @@ const optionalStringFilter = z.preprocess((val) => {
   return trimmed;
 }, z.string().max(120).optional());
 
+const optionalOriginNameFilter = z.preprocess((val) => {
+  if (typeof val !== 'string') return undefined;
+  const trimmed = val.trim();
+  if (!trimmed || trimmed.toLowerCase() === 'all') return undefined;
+  return trimmed;
+}, z.string().max(500).optional());
+
 const optionalRadiusKm = z.preprocess((val) => {
   if (val === undefined || val === null || val === '' || val === 'any' || val === 'all') {
     return undefined;
@@ -41,15 +48,27 @@ export const discoveryProjectsQuerySchema = z.object({
   q: optionalStringFilter,
   latitude: optionalFiniteNumber(-90, 90),
   longitude: optionalFiniteNumber(-180, 180),
-  origin_name: optionalStringFilter,
-  place_id: optionalStringFilter,
+  origin_name: optionalOriginNameFilter,
+  place_id: optionalOriginNameFilter,
   radius_km: optionalRadiusKm,
+  category: z.preprocess((val) => {
+    if (typeof val !== 'string') return undefined;
+    const norm = val.trim().toLowerCase();
+    if (!norm || norm === 'all') return undefined;
+    return norm;
+  }, z.string().max(80).optional()),
+  sub_category: z.preprocess((val) => {
+    if (typeof val !== 'string') return undefined;
+    const norm = val.trim().toLowerCase();
+    if (!norm || norm === 'all') return undefined;
+    return norm;
+  }, z.string().max(100).optional()),
   project_type: z.preprocess((val) => {
     if (typeof val !== 'string') return undefined;
     const norm = val.trim().toLowerCase();
     if (!norm || norm === 'all') return undefined;
     return norm;
-  }, z.enum(['residential', 'commercial']).optional()),
+  }, z.enum(['residential', 'commercial', 'industrial']).optional()),
   property_type: optionalStringFilter,
   bhk: z.preprocess((val) => {
     if (typeof val !== 'string') return undefined;

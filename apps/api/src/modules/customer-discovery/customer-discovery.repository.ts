@@ -1,8 +1,10 @@
 import type { Knex } from 'knex';
 import { db } from '../../core/database/index.js';
 import {
+  CATEGORY_SLUG_TO_CODE,
   DEFAULT_BUDGET_RANGE,
   EARTH_RADIUS_KM,
+  SUB_CATEGORY_SLUG_TO_CODE,
   type DiscoveryRadiusKm,
   type DiscoverySortBy,
 } from './customer-discovery.constants.js';
@@ -13,7 +15,9 @@ export interface SearchPublishedProjectsParams {
   latitude?: number;
   longitude?: number;
   radiusKm?: DiscoveryRadiusKm;
-  projectType?: 'residential' | 'commercial';
+  category?: string;
+  subCategory?: string;
+  projectType?: 'residential' | 'commercial' | 'industrial';
   propertyType?: string;
   bhk?: '1' | '2' | '3' | '4+';
   minPrice?: number;
@@ -114,6 +118,43 @@ function applyBhkFilter(qb: Knex.QueryBuilder, bhk: '1' | '2' | '3' | '4+'): voi
   });
 }
 
+function applyCategoryFilter(qb: Knex.QueryBuilder, categorySlug: string): void {
+  const normSlug = categorySlug.trim().toLowerCase();
+  const code = CATEGORY_SLUG_TO_CODE[normSlug] ?? normSlug.replace(/-/g, '_').toUpperCase();
+  qb.andWhere((sub) => {
+    sub
+      .whereExists(function () {
+        this.select(db.raw('1'))
+          .from('project_category_map as pcm')
+          .join('project_categories as pc_cat', 'pc_cat.id', 'pcm.category_id')
+          .whereRaw('pcm.project_id = p.id')
+          .where((cSub) => {
+            cSub
+              .whereRaw('UPPER(pc_cat.code) = ?', [code])
+              .orWhereRaw('LOWER(pc_cat.name) = ?', [normSlug]);
+          });
+      })
+      .orWhereRaw('LOWER(p.project_type) = ?', [normSlug]);
+  });
+}
+
+function applySubCategoryFilter(qb: Knex.QueryBuilder, subCategorySlug: string): void {
+  const normSlug = subCategorySlug.trim().toLowerCase();
+  const code = SUB_CATEGORY_SLUG_TO_CODE[normSlug] ?? normSlug.replace(/-/g, '_').toUpperCase();
+  const spacedName = normSlug.replace(/-/g, ' ');
+  qb.whereExists(function () {
+    this.select(db.raw('1'))
+      .from('project_sub_category_map as pscm')
+      .join('project_sub_categories as psc_sub', 'psc_sub.id', 'pscm.sub_category_id')
+      .whereRaw('pscm.project_id = p.id')
+      .where((sSub) => {
+        sSub
+          .whereRaw('UPPER(psc_sub.code) = ?', [code])
+          .orWhereRaw('LOWER(psc_sub.name) = ?', [spacedName]);
+      });
+  });
+}
+
 function buildBaseProjectQuery(params: SearchPublishedProjectsParams): {
   query: Knex.QueryBuilder;
   hasOrigin: boolean;
@@ -125,20 +166,48 @@ function buildBaseProjectQuery(params: SearchPublishedProjectsParams): {
     ? buildHaversineSql(params.latitude as number, params.longitude as number)
     : null;
 
+  const unitsAggSub = db('units')
+    .whereNull('deleted_at')
+    .groupBy('project_id')
+    .select(
+      'project_id',
+      db.raw('COUNT(*) as total_rows'),
+      db.raw("COUNT(*) FILTER (WHERE status = 'available') as available_units"),
+      db.raw("MIN(price) FILTER (WHERE status = 'available') as min_price"),
+      db.raw("MAX(price) FILTER (WHERE status = 'available') as max_price"),
+    )
+    .as('u_agg');
+
+  const configsAggSub = db('project_configurations')
+    .whereNull('deleted_at')
+    .groupBy('project_id')
+    .select(
+      'project_id',
+      db.raw('COALESCE(SUM(available_units), 0) as available_units'),
+      db.raw('MIN(price_min) as min_price'),
+      db.raw('MAX(price_max) as max_price'),
+    )
+    .as('pc_agg');
+
   const query = db('projects as p')
     .join('builders as b', 'b.id', 'p.builder_id')
     .join('cities as c', 'c.id', 'p.city_id')
     .leftJoin('states as s', 's.id', 'c.state_id')
-    .leftJoin('units as u', function () {
-      this.on('u.project_id', '=', 'p.id')
-        .andOn(db.raw('u.status = ?', ['available']))
-        .andOnNull('u.deleted_at');
-    })
+    .leftJoin(unitsAggSub, 'u_agg.project_id', 'p.id')
+    .leftJoin(configsAggSub, 'pc_agg.project_id', 'p.id')
     .where('p.status', 'published')
     .whereNull('p.deleted_at');
 
   if (params.cityId) {
     query.where('p.city_id', params.cityId);
+  }
+
+  if (params.category) {
+    applyCategoryFilter(query, params.category);
+  }
+
+  if (params.subCategory) {
+    applySubCategoryFilter(query, params.subCategory);
   }
 
   if (params.projectType) {
@@ -185,17 +254,20 @@ function buildBaseProjectQuery(params: SearchPublishedProjectsParams): {
     }
   }
 
-  query.groupBy('p.id', 'b.id', 'c.id', 's.code');
+  const effectiveMinPrice =
+    'CASE WHEN COALESCE(u_agg.total_rows, 0) > 0 THEN u_agg.min_price ELSE pc_agg.min_price END';
+  const effectiveMaxPrice =
+    'CASE WHEN COALESCE(u_agg.total_rows, 0) > 0 THEN u_agg.max_price ELSE pc_agg.max_price END';
 
   if (typeof params.minPrice === 'number') {
-    query.havingRaw('MAX(u.price) >= ?', [params.minPrice]);
+    query.whereRaw(`${effectiveMaxPrice} >= ?`, [params.minPrice]);
   }
   if (typeof params.maxPrice === 'number') {
-    query.havingRaw('MIN(u.price) <= ?', [params.maxPrice]);
+    query.whereRaw(`${effectiveMinPrice} <= ?`, [params.maxPrice]);
   }
 
   if (hasOrigin && params.radiusKm && haversine) {
-    query.havingRaw(`${haversine.sql} <= ?`, [...haversine.bindings, params.radiusKm]);
+    query.whereRaw(`${haversine.sql} <= ?`, [...haversine.bindings, params.radiusKm]);
   }
 
   return { query, hasOrigin, haversine };
@@ -214,6 +286,13 @@ export async function searchPublishedProjects(params: SearchPublishedProjectsPar
     .from(query.clone().select('p.id').as('matched_projects'))
     .first();
 
+  const effectiveMinPrice =
+    'CASE WHEN COALESCE(u_agg.total_rows, 0) > 0 THEN u_agg.min_price ELSE pc_agg.min_price END';
+  const effectiveMaxPrice =
+    'CASE WHEN COALESCE(u_agg.total_rows, 0) > 0 THEN u_agg.max_price ELSE pc_agg.max_price END';
+  const effectiveAvailUnits =
+    'CASE WHEN COALESCE(u_agg.total_rows, 0) > 0 THEN COALESCE(u_agg.available_units, 0) ELSE COALESCE(pc_agg.available_units, 0) END';
+
   const selectCols: Array<string | Knex.Raw> = [
     'p.id',
     'p.project_code',
@@ -231,9 +310,9 @@ export async function searchPublishedProjects(params: SearchPublishedProjectsPar
     'p.approved_at',
     'p.published_at',
     'p.updated_at',
-    db.raw('MIN(u.price) as min_price'),
-    db.raw('MAX(u.price) as max_price'),
-    db.raw('COUNT(u.id) as available_units'),
+    db.raw(`${effectiveMinPrice} as min_price`),
+    db.raw(`${effectiveMaxPrice} as max_price`),
+    db.raw(`${effectiveAvailUnits} as available_units`),
   ];
 
   if (hasOrigin && haversine) {
@@ -246,10 +325,10 @@ export async function searchPublishedProjects(params: SearchPublishedProjectsPar
 
   switch (params.sortBy) {
     case 'price_low':
-      dataQuery.orderByRaw('MIN(u.price) ASC NULLS LAST').orderBy('p.name', 'asc');
+      dataQuery.orderByRaw(`${effectiveMinPrice} ASC NULLS LAST`).orderBy('p.name', 'asc');
       break;
     case 'price_high':
-      dataQuery.orderByRaw('MAX(u.price) DESC NULLS LAST').orderBy('p.name', 'asc');
+      dataQuery.orderByRaw(`${effectiveMaxPrice} DESC NULLS LAST`).orderBy('p.name', 'asc');
       break;
     case 'name':
       dataQuery.orderBy('p.name', 'asc');
@@ -279,7 +358,7 @@ export async function searchPublishedProjects(params: SearchPublishedProjectsPar
 
   if (typedRows.length > 0) {
     const projectIds = typedRows.map((r) => Number(r.id));
-    const [mediaRows, unitTypeRows] = await Promise.all([
+    const [mediaRows, unitTypeRows, cfgTypeRows] = await Promise.all([
       db('project_media')
         .whereIn('project_id', projectIds)
         .where('media_type', 'image')
@@ -306,6 +385,16 @@ export async function searchPublishedProjects(params: SearchPublishedProjectsPar
         .whereNotNull('unit_type')
         .distinct('project_id', 'unit_type')
         .orderBy('unit_type', 'asc'),
+      db('project_configurations')
+        .whereIn('project_id', projectIds)
+        .whereNull('deleted_at')
+        .where('available_units', '>', 0)
+        .distinct(
+          'project_id',
+          db.raw(
+            "COALESCE(NULLIF(TRIM(unit_type), ''), NULLIF(TRIM(variant_name), '')) as unit_type",
+          ),
+        ),
     ]);
 
     for (const m of mediaRows as RawMediaRow[]) {
@@ -323,6 +412,21 @@ export async function searchPublishedProjects(params: SearchPublishedProjectsPar
       if (!list.includes(val)) {
         list.push(val);
         unitTypesByProject.set(pid, list);
+      }
+    }
+
+    for (const row of cfgTypeRows as Array<{
+      project_id: string | number;
+      unit_type: string | null;
+    }>) {
+      const pid = Number(row.project_id);
+      const val = row.unit_type ? String(row.unit_type).trim() : '';
+      if (!val) continue;
+      if (!unitTypesByProject.has(pid)) {
+        unitTypesByProject.set(pid, [val]);
+      } else {
+        const list = unitTypesByProject.get(pid)!;
+        if (!list.includes(val)) list.push(val);
       }
     }
   }
@@ -403,7 +507,7 @@ export async function findBuildersWithPublishedProjects(cityId?: number) {
 }
 
 export async function findPriceBounds(cityId?: number): Promise<{ min: number; max: number }> {
-  const qb = db('units as u')
+  const unitsQb = db('units as u')
     .join('projects as p', 'p.id', 'u.project_id')
     .where('p.status', 'published')
     .whereNull('p.deleted_at')
@@ -411,25 +515,42 @@ export async function findPriceBounds(cityId?: number): Promise<{ min: number; m
     .whereNull('u.deleted_at')
     .whereNotNull('u.price');
 
+  const configsQb = db('project_configurations as pc')
+    .join('projects as p', 'p.id', 'pc.project_id')
+    .where('p.status', 'published')
+    .whereNull('p.deleted_at')
+    .whereNull('pc.deleted_at');
+
   if (cityId) {
-    qb.where('p.city_id', cityId);
+    unitsQb.where('p.city_id', cityId);
+    configsQb.where('p.city_id', cityId);
   }
 
-  const row = await qb
-    .select(db.raw('MIN(u.price) as min_price'), db.raw('MAX(u.price) as max_price'))
-    .first();
+  const [uRow, cRow] = await Promise.all([
+    unitsQb
+      .select(db.raw('MIN(u.price) as min_price'), db.raw('MAX(u.price) as max_price'))
+      .first(),
+    configsQb
+      .select(db.raw('MIN(pc.price_min) as min_price'), db.raw('MAX(pc.price_max) as max_price'))
+      .first(),
+  ]);
 
-  const minVal = Number((row as { min_price?: string | number } | undefined)?.min_price ?? 0);
-  const maxVal = Number(
-    (row as { max_price?: string | number } | undefined)?.max_price ?? DEFAULT_BUDGET_RANGE.max,
-  );
+  const mins = [
+    Number((uRow as { min_price?: string | number | null } | undefined)?.min_price),
+    Number((cRow as { min_price?: string | number | null } | undefined)?.min_price),
+  ].filter((n) => Number.isFinite(n) && n >= 0);
+
+  const maxs = [
+    Number((uRow as { max_price?: string | number | null } | undefined)?.max_price),
+    Number((cRow as { max_price?: string | number | null } | undefined)?.max_price),
+  ].filter((n) => Number.isFinite(n) && n > 0);
+
+  const minVal = mins.length > 0 ? Math.min(...mins) : DEFAULT_BUDGET_RANGE.min;
+  const maxVal = maxs.length > 0 ? Math.max(...maxs) : DEFAULT_BUDGET_RANGE.max;
 
   return {
-    min: Number.isFinite(minVal) && minVal >= 0 ? minVal : DEFAULT_BUDGET_RANGE.min,
-    max:
-      Number.isFinite(maxVal) && maxVal > 0
-        ? Math.max(maxVal, minVal)
-        : DEFAULT_BUDGET_RANGE.max,
+    min: minVal,
+    max: Math.max(maxVal, minVal),
   };
 }
 

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { HTTP_STATUS } from '@real-estate/shared';
 import { db, withTransaction } from '../../core/database/index.js';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../core/errors/index.js';
+import { buildCacheKey, cacheDelete } from '../../core/redis/index.js';
 import { storageService } from '../../core/storage/index.js';
 import { authenticate, requireRoles } from '../../middleware/auth.middleware.js';
 import { logAudit } from '../audit/audit.service.js';
@@ -276,6 +277,8 @@ export async function projectConfigurationsRoutes(app: FastifyInstance): Promise
         })
         .returning('*');
 
+      await cacheDelete(buildCacheKey('customer', 'project', 'detail', projectId));
+
       return sendCreated(
         reply,
         mapRow(
@@ -331,6 +334,8 @@ export async function projectConfigurationsRoutes(app: FastifyInstance): Promise
         })
         .returning('*');
 
+      await cacheDelete(buildCacheKey('customer', 'project', 'detail', projectId));
+
       return sendSuccess(
         reply,
         mapRow(
@@ -365,6 +370,8 @@ export async function projectConfigurationsRoutes(app: FastifyInstance): Promise
         .where({ id: configId, project_id: projectId })
         .whereNull('deleted_at')
         .update({ deleted_at: db.fn.now(), updated_at: db.fn.now() });
+
+      await cacheDelete(buildCacheKey('customer', 'project', 'detail', projectId));
 
       return sendSuccess(reply, { deleted: true, id: configId }, 'Configuration deleted');
     },
