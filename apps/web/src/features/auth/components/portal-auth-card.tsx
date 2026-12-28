@@ -52,7 +52,7 @@ export function PortalAuthCard({ role, ctaLabel, helperText }: PortalAuthCardPro
   const { onSubmit, isSubmitting, serverError } = useFormSubmit(form, async (values) => {
     const res = await apiClient.post<
       ApiSuccessResponse<{ user: AuthUser; accessToken: string; expiresIn: string }>
-    >('/auth/login', values, { skipAuth: true });
+    >('/auth/login', { ...values, portal: role }, { skipAuth: true });
 
     setIsRedirecting(true);
     setSession(res.data.user, res.data.accessToken);
@@ -74,7 +74,7 @@ export function PortalAuthCard({ role, ctaLabel, helperText }: PortalAuthCardPro
     try {
       await apiClient.post<ApiSuccessResponse<{ sent: boolean }>>(
         '/auth/login-otp/request',
-        { email },
+        { email, portal: role },
         { skipAuth: true },
       );
       setOtpNotice(`If an active ${role} account exists, a 6-digit code was sent to ${email}.`);
@@ -102,7 +102,7 @@ export function PortalAuthCard({ role, ctaLabel, helperText }: PortalAuthCardPro
     try {
       const res = await apiClient.post<
         ApiSuccessResponse<{ user: AuthUser; accessToken: string; expiresIn: string }>
-      >('/auth/login-otp/verify', { email, code: otpCode.trim() }, { skipAuth: true });
+      >('/auth/login-otp/verify', { email, code: otpCode.trim(), portal: role }, { skipAuth: true });
       setIsRedirecting(true);
       setSession(res.data.user, res.data.accessToken);
       router.push(getRoleDashboardPath(res.data.user.role));

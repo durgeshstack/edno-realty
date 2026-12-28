@@ -1,9 +1,13 @@
 import { z } from 'zod';
 import { emailSchema, nonEmptyStringSchema, passwordSchema } from './common.js';
 
+export const authPortalSchema = z.enum(['builder', 'partner', 'staff']);
+export type AuthPortal = z.infer<typeof authPortalSchema>;
+
 export const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1, 'Password is required'),
+  portal: authPortalSchema.optional(),
 });
 
 export const registerSchema = z.object({
@@ -48,11 +52,13 @@ export const confirmEmailChangeSchema = z.object({
 
 export const requestLoginOtpSchema = z.object({
   email: emailSchema,
+  portal: authPortalSchema.optional(),
 });
 
 export const verifyLoginOtpSchema = z.object({
   email: emailSchema,
   code: otpCodeSchema,
+  portal: authPortalSchema.optional(),
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;

@@ -358,53 +358,78 @@ export class AuthService {
     input: LoginInput,
     meta: RequestMeta,
   ): Promise<{ user: AuthUser; accessToken: string; refreshToken: string; expiresIn: string }> {
-    const userRow = await this.repo.findUserByEmail(input.email);
-    if (userRow) {
-      if (userRow.status !== 'active') {
-        throw new UnauthorizedError('This account has been disabled', ERROR_CODES.ACCOUNT_DISABLED);
+    const portal = input.portal;
+
+    if (!portal || portal === 'staff') {
+      const userRow = await this.repo.findUserByEmail(input.email);
+      if (userRow) {
+        if (userRow.status !== 'active') {
+          throw new UnauthorizedError('This account has been disabled', ERROR_CODES.ACCOUNT_DISABLED);
+        }
+
+        const valid = await verifyPassword(input.password, userRow.password_hash);
+        if (!valid) {
+          throw new UnauthorizedError('Invalid email or password', ERROR_CODES.INVALID_CREDENTIALS);
+        }
+
+        return this.issueSessionForUser(userRow, meta, 'auth.login');
       }
 
-      const valid = await verifyPassword(input.password, userRow.password_hash);
-      if (!valid) {
-        throw new UnauthorizedError('Invalid email or password', ERROR_CODES.INVALID_CREDENTIALS);
-      }
-
-      return this.issueSessionForUser(userRow, meta, 'auth.login');
-    }
-
-    const partner = await this.findPartnerByEmail(input.email);
-    if (partner) {
-      if (partner.status !== 'active' && partner.status !== 'approved') {
-        throw new UnauthorizedError('This account has been disabled', ERROR_CODES.ACCOUNT_DISABLED);
-      }
-
-      if (!partner.password_hash) {
+      if (portal === 'staff') {
         throw new UnauthorizedError(
-          'Please complete your account setup from the invite link before signing in',
+          'Invalid staff or admin credentials. Use the Builder or Partner portal for external accounts.',
           ERROR_CODES.INVALID_CREDENTIALS,
         );
       }
+    }
 
-      const validPartnerPwd = await verifyPassword(input.password, partner.password_hash);
-      if (!validPartnerPwd) {
-        await db('partners').where({ id: partner.id }).increment('failed_login_attempts', 1);
-        await db('login_history').insert({
-          user_type: 'partner',
-          user_id: partner.id,
-          ip_address: meta.ipAddress,
-          user_agent: meta.userAgent,
-          status: 'failed',
-          failure_reason: 'bad_password',
-        });
-        throw new UnauthorizedError('Invalid email or password', ERROR_CODES.INVALID_CREDENTIALS);
+    if (!portal || portal === 'partner') {
+      const partner = await this.findPartnerByEmail(input.email);
+      if (partner) {
+        if (partner.status !== 'active' && partner.status !== 'approved') {
+          throw new UnauthorizedError('This account has been disabled', ERROR_CODES.ACCOUNT_DISABLED);
+        }
+
+        if (!partner.password_hash) {
+          throw new UnauthorizedError(
+            'Please complete your account setup from the invite link before signing in',
+            ERROR_CODES.INVALID_CREDENTIALS,
+          );
+        }
+
+        const validPartnerPwd = await verifyPassword(input.password, partner.password_hash);
+        if (!validPartnerPwd) {
+          await db('partners').where({ id: partner.id }).increment('failed_login_attempts', 1);
+          await db('login_history').insert({
+            user_type: 'partner',
+            user_id: partner.id,
+            ip_address: meta.ipAddress,
+            user_agent: meta.userAgent,
+            status: 'failed',
+            failure_reason: 'bad_password',
+          });
+          throw new UnauthorizedError('Invalid email or password', ERROR_CODES.INVALID_CREDENTIALS);
+        }
+
+        return this.issueSessionForPartner(partner, meta, 'auth.login');
       }
 
-      return this.issueSessionForPartner(partner, meta, 'auth.login');
+      if (portal === 'partner') {
+        throw new UnauthorizedError(
+          'No active partner account found for this email. Please use the correct portal.',
+          ERROR_CODES.INVALID_CREDENTIALS,
+        );
+      }
     }
 
     const builder = await this.findBuilderByEmail(input.email);
     if (!builder) {
-      throw new UnauthorizedError('Invalid email or password', ERROR_CODES.INVALID_CREDENTIALS);
+      throw new UnauthorizedError(
+        portal === 'builder'
+          ? 'No active builder account found for this email. Please use the correct portal.'
+          : 'Invalid email or password',
+        ERROR_CODES.INVALID_CREDENTIALS,
+      );
     }
 
     if (builder.status !== 'active' && builder.status !== 'approved') {
@@ -435,37 +460,55 @@ export class AuthService {
     return this.issueSessionForBuilder(builder, meta, 'auth.login');
   }
 
-  async requestLoginOtp(email: string, meta: RequestMeta): Promise<void> {
+  async requestLoginOtp(
+    email: string,
+    meta: RequestMeta,
+    portal?: 'builder' | 'partner' | 'staff',
+  ): Promise<void> {
     const normalizedEmail = email.trim().toLowerCase();
-    const userRow = await this.repo.findUserByEmail(normalizedEmail);
 
     let entityType: 'user' | 'partner' | 'builder' = 'user';
     let entityId: string | number | null = null;
     let recipientEmail = '';
     let recipientName = 'User';
 
-    if (userRow && userRow.status === 'active') {
-      entityType = 'user';
-      entityId = userRow.id;
-      recipientEmail = userRow.email;
-      recipientName = userRow.first_name ?? 'User';
-    } else {
+    if (!portal || portal === 'staff') {
+      const userRow = await this.repo.findUserByEmail(normalizedEmail);
+      if (userRow && userRow.status === 'active') {
+        entityType = 'user';
+        entityId = userRow.id;
+        recipientEmail = userRow.email;
+        recipientName = userRow.first_name ?? 'User';
+      } else if (portal === 'staff') {
+        return;
+      }
+    }
+
+    if (entityId === null && (!portal || portal === 'partner')) {
       const partner = await this.findPartnerByEmail(normalizedEmail);
       if (partner && (partner.status === 'active' || partner.status === 'approved')) {
         entityType = 'partner';
         entityId = partner.id;
         recipientEmail = partner.email;
         recipientName = partner.name;
-      } else {
-        const builder = await this.findBuilderByEmail(normalizedEmail);
-        if (!builder || (builder.status !== 'active' && builder.status !== 'approved')) {
-          return;
-        }
-        entityType = 'builder';
-        entityId = builder.id;
-        recipientEmail = builder.login_email;
-        recipientName = builder.name;
+      } else if (portal === 'partner') {
+        return;
       }
+    }
+
+    if (entityId === null && (!portal || portal === 'builder')) {
+      const builder = await this.findBuilderByEmail(normalizedEmail);
+      if (!builder || (builder.status !== 'active' && builder.status !== 'approved')) {
+        return;
+      }
+      entityType = 'builder';
+      entityId = builder.id;
+      recipientEmail = builder.login_email;
+      recipientName = builder.name;
+    }
+
+    if (entityId === null) {
+      return;
     }
 
     const code = String(crypto.randomInt(100000, 1000000));
@@ -510,6 +553,7 @@ export class AuthService {
     email: string,
     code: string,
     meta: RequestMeta,
+    portal?: 'builder' | 'partner' | 'staff',
   ): Promise<{ user: AuthUser; accessToken: string; refreshToken: string; expiresIn: string }> {
     const normalizedEmail = email.trim().toLowerCase();
     const record = await db('otp_verifications')
@@ -532,6 +576,25 @@ export class AuthService {
       throw new UnauthorizedError('Invalid or expired verification code', ERROR_CODES.INVALID_CREDENTIALS);
     }
 
+    if (portal === 'staff' && record.entity_type !== 'user') {
+      throw new UnauthorizedError(
+        'Only staff and admin accounts can sign in here.',
+        ERROR_CODES.INVALID_CREDENTIALS,
+      );
+    }
+    if (portal === 'partner' && record.entity_type !== 'partner') {
+      throw new UnauthorizedError(
+        'Only partner accounts can sign in here.',
+        ERROR_CODES.INVALID_CREDENTIALS,
+      );
+    }
+    if (portal === 'builder' && record.entity_type !== 'builder') {
+      throw new UnauthorizedError(
+        'Only builder accounts can sign in here.',
+        ERROR_CODES.INVALID_CREDENTIALS,
+      );
+    }
+
     await db('otp_verifications').where({ id: record.id }).update({ verified_at: new Date() });
 
     if (record.entity_type === 'partner') {
@@ -550,19 +613,25 @@ export class AuthService {
       return this.issueSessionForBuilder(builder, meta, 'auth.login_otp');
     }
 
-    const userRow = await this.repo.findUserByEmail(normalizedEmail);
-    if (userRow && userRow.status === 'active') {
-      return this.issueSessionForUser(userRow, meta, 'auth.login_otp');
+    if (!portal || portal === 'staff') {
+      const userRow = await this.repo.findUserByEmail(normalizedEmail);
+      if (userRow && userRow.status === 'active') {
+        return this.issueSessionForUser(userRow, meta, 'auth.login_otp');
+      }
     }
 
-    const partner = await this.findPartnerByEmail(normalizedEmail);
-    if (partner && (partner.status === 'active' || partner.status === 'approved')) {
-      return this.issueSessionForPartner(partner, meta, 'auth.login_otp');
+    if (!portal || portal === 'partner') {
+      const partner = await this.findPartnerByEmail(normalizedEmail);
+      if (partner && (partner.status === 'active' || partner.status === 'approved')) {
+        return this.issueSessionForPartner(partner, meta, 'auth.login_otp');
+      }
     }
 
-    const builder = await this.findBuilderByEmail(normalizedEmail);
-    if (builder && (builder.status === 'active' || builder.status === 'approved')) {
-      return this.issueSessionForBuilder(builder, meta, 'auth.login_otp');
+    if (!portal || portal === 'builder') {
+      const builder = await this.findBuilderByEmail(normalizedEmail);
+      if (builder && (builder.status === 'active' || builder.status === 'approved')) {
+        return this.issueSessionForBuilder(builder, meta, 'auth.login_otp');
+      }
     }
 
     throw new UnauthorizedError('Account not found or disabled', ERROR_CODES.ACCOUNT_DISABLED);
