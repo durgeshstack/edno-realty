@@ -9,7 +9,9 @@ export function PageContainer({
   className?: string;
 }) {
   return (
-    <div className={cn('mx-auto w-full max-w-7xl space-y-6 p-4 md:p-6', className)}>{children}</div>
+    <div className={cn('mx-auto w-full max-w-[1360px] space-y-5 p-4 md:p-6', className)}>
+      {children}
+    </div>
   );
 }
 
@@ -27,13 +29,15 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        'flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between',
+        'flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between',
         className,
       )}
     >
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
+        <h1 className="text-2xl font-bold leading-8 tracking-[-0.4px] text-foreground">{title}</h1>
+        {description ? (
+          <p className="text-[13px] leading-[18px] text-muted-foreground">{description}</p>
+        ) : null}
       </div>
       {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
     </div>
@@ -55,13 +59,19 @@ export function ContentSection({
 }) {
   return (
     <section
-      className={cn('rounded-2xl border border-border bg-card p-5 shadow-card md:p-6', className)}
+      className={cn('rounded-md border border-border bg-card p-5 shadow-card md:p-6', className)}
     >
       {title || description || actions ? (
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            {title ? <h2 className="text-base font-semibold tracking-tight">{title}</h2> : null}
-            {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
+            {title ? (
+              <h2 className="text-base font-semibold leading-6 tracking-[-0.2px] text-foreground">
+                {title}
+              </h2>
+            ) : null}
+            {description ? (
+              <p className="text-[13px] leading-[18px] text-muted-foreground">{description}</p>
+            ) : null}
           </div>
           {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
         </div>

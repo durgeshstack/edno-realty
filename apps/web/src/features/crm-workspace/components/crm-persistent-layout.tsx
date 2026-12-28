@@ -323,7 +323,7 @@ export function CrmPersistentLayout({ children }: { children: React.ReactNode })
       if (err instanceof ApiClientError && err.status === 401) {
         clearSession();
         queryClient.clear();
-        router.replace('/login');
+        router.replace('/staff/login');
       }
     }
   }, [clearSession, meQuery.error, meQuery.isError, meQuery.isFetching, queryClient, router]);
@@ -336,7 +336,7 @@ export function CrmPersistentLayout({ children }: { children: React.ReactNode })
     }
     clearSession();
     queryClient.clear();
-    router.replace('/login');
+    router.replace('/staff/login');
   }, [clearSession, queryClient, router]);
 
   const contextValue = React.useMemo<CrmLayoutContextValue | null>(

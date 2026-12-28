@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { EdnoLogo } from '@/components/common/edno-logo';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { ThemeSwitcher } from '@/components/common/theme-switcher';
+import { getRoleDashboardPath } from '@/config/navigation';
+import { useAuthStore } from '@/stores/auth-store';
 import type { DiscoveryCity } from '../types/discovery.types';
 
 interface DiscoveryHeaderProps {
@@ -25,6 +27,9 @@ export function DiscoveryHeader({
   onOpenCallback,
 }: DiscoveryHeaderProps) {
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const user = useAuthStore((s) => s.user);
+  const dashboardHref = getRoleDashboardPath(user?.role);
 
   const cityOptions = React.useMemo(
     () => [
@@ -38,8 +43,8 @@ export function DiscoveryHeader({
   );
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-portal-surface/95 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-4 px-4 md:px-6 lg:px-8">
+    <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-[1360px] items-center justify-between gap-4 px-4 md:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-3 md:gap-4">
           <Link href="/" className="flex shrink-0 items-center" aria-label="EDNO Realty Home">
             <EdnoLogo variant="horizontal" className="h-7" />
@@ -69,40 +74,30 @@ export function DiscoveryHeader({
 
         <nav
           aria-label="Primary Navigation"
-          className="hidden items-center gap-5 xl:flex"
+          className="hidden h-16 items-center gap-6 xl:flex"
         >
           <a
             href="#projects"
-            className="text-sm font-semibold text-foreground transition-colors hover:text-gold"
+            className="relative inline-flex h-16 items-center text-[13px] font-medium text-foreground transition-colors"
           >
             Projects
+            <span
+              aria-hidden="true"
+              className="absolute bottom-0 left-0 right-0 h-[3px] rounded-full bg-brand"
+            />
           </a>
-          <button
-            type="button"
-            onClick={() => onQuickTypeSelect('residential', undefined)}
-            className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            Residential
-          </button>
-          <button
-            type="button"
-            onClick={() => onQuickTypeSelect('commercial', undefined)}
-            className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            Commercial
-          </button>
-          <a
-            href="#ecosystem"
-            className="whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+          <Link
+            href="/builders"
+            className="inline-flex h-16 items-center whitespace-nowrap text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             For Builders
-          </a>
-          <a
-            href="#ecosystem"
-            className="whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+          </Link>
+          <Link
+            href="/partners"
+            className="inline-flex h-16 items-center whitespace-nowrap text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             For Partners
-          </a>
+          </Link>
         </nav>
 
         <div className="flex items-center gap-2">
@@ -110,36 +105,33 @@ export function DiscoveryHeader({
 
           <Button
             asChild
-            variant="outline"
-            size="pill"
-            className="hidden h-8 border-border bg-card px-3.5 text-xs font-medium hover:border-gold lg:inline-flex"
-          >
-            <Link href="/account">My Account</Link>
-          </Button>
-
-          <Button
-            asChild
-            variant="outline"
-            size="pill"
-            className="hidden h-8 border-border bg-card px-3.5 text-xs font-medium hover:border-gold md:inline-flex"
+            variant="ghost"
+            size="sm"
+            className="hidden h-8 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground md:inline-flex"
           >
             <Link href="/partner-register">Partner Register</Link>
           </Button>
 
+          <span className="hidden h-4 w-px bg-border md:inline-block" aria-hidden="true" />
+
           <Button
             asChild
             variant="outline"
-            size="pill"
-            className="hidden h-8 border-border bg-card px-3.5 text-xs font-medium hover:border-gold sm:inline-flex"
+            size="sm"
+            className="hidden h-8 rounded border-border bg-card px-3.5 text-xs font-medium hover:border-ring/60 sm:inline-flex"
           >
-            <Link href="/login">Sign In</Link>
+            {isAuthenticated ? (
+              <Link href={dashboardHref}>Dashboard</Link>
+            ) : (
+              <Link href="/login">Sign In</Link>
+            )}
           </Button>
 
           <Button
             type="button"
             size="sm"
             onClick={onOpenCallback}
-            className="hidden h-8 rounded-lg px-3.5 text-xs font-semibold sm:inline-flex"
+            className="hidden h-8 rounded px-3.5 text-xs font-semibold sm:inline-flex"
           >
             Request Callback
           </Button>
@@ -209,24 +201,38 @@ export function DiscoveryHeader({
             >
               Commercial
             </button>
-            <a
-              href="#ecosystem"
+            <Link
+              href="/builders"
               onClick={() => setMobileOpen(false)}
               className="text-muted-foreground hover:text-foreground"
             >
-              For Builders &amp; Partners
-            </a>
+              For Builders
+            </Link>
+            <Link
+              href="/partners"
+              onClick={() => setMobileOpen(false)}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              For Partners
+            </Link>
           </nav>
 
           <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-3">
             <Button asChild variant="outline" size="sm">
-              <Link href="/account" onClick={() => setMobileOpen(false)}>My Account</Link>
+              {isAuthenticated ? (
+                <Link href={dashboardHref} onClick={() => setMobileOpen(false)}>
+                  Dashboard
+                </Link>
+              ) : (
+                <Link href="/login" onClick={() => setMobileOpen(false)}>
+                  Sign In
+                </Link>
+              )}
             </Button>
             <Button asChild variant="outline" size="sm">
-              <Link href="/login">Sign In</Link>
-            </Button>
-            <Button asChild variant="outline" size="sm">
-              <Link href="/partner-register">Partner KYC</Link>
+              <Link href="/partner-register" onClick={() => setMobileOpen(false)}>
+                Partner KYC
+              </Link>
             </Button>
             <Button
               type="button"

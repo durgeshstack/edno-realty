@@ -8,6 +8,7 @@ import {
   BHK_OPTIONS,
   DISCOVERY_CACHE_TTL_SECONDS,
   EARTH_RADIUS_KM,
+  PROJECT_CATEGORIES_CATALOG,
   PROJECT_TYPE_OPTIONS,
   PROPERTY_TYPE_OPTIONS,
 } from './customer-discovery.constants.js';
@@ -144,6 +145,11 @@ export async function getDiscoveryFilters(cityId?: number): Promise<DiscoveryFil
   ]);
 
   const payload: DiscoveryFiltersResponse = {
+    categories: PROJECT_CATEGORIES_CATALOG.map((cat) => ({
+      name: cat.name,
+      slug: cat.slug,
+      subCategories: cat.subCategories.map((sub) => ({ name: sub.name, slug: sub.slug })),
+    })),
     project_types: [...PROJECT_TYPE_OPTIONS],
     property_types: [...PROPERTY_TYPE_OPTIONS],
     bhk_options: [...BHK_OPTIONS],
@@ -185,6 +191,8 @@ export async function searchDiscoveryProjects(
     hasOrigin ? query.latitude!.toFixed(4) : '',
     hasOrigin ? query.longitude!.toFixed(4) : '',
     effectiveRadiusKm ?? '',
+    query.category ?? '',
+    query.sub_category ?? '',
     query.project_type ?? '',
     query.property_type ?? '',
     query.bhk ?? '',
@@ -216,6 +224,8 @@ export async function searchDiscoveryProjects(
       latitude: hasOrigin ? query.latitude : undefined,
       longitude: hasOrigin ? query.longitude : undefined,
       radiusKm: effectiveRadiusKm ?? undefined,
+      category: query.category,
+      subCategory: query.sub_category,
       projectType: query.project_type,
       propertyType: query.property_type,
       bhk: query.bhk,
@@ -279,6 +289,8 @@ export async function searchDiscoveryProjects(
     filters: {
       q: query.q ?? null,
       radius_km: effectiveRadiusKm,
+      category: query.category ?? null,
+      sub_category: query.sub_category ?? null,
       project_type: query.project_type ?? null,
       property_type: query.property_type ?? null,
       bhk: query.bhk ?? null,

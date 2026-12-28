@@ -63,7 +63,7 @@ export class AuthController {
 
   requestLoginOtp = async (request: FastifyRequest, reply: FastifyReply) => {
     const input = parseOrThrow(requestLoginOtpSchema, request.body);
-    await this.service.requestLoginOtp(input.email, getRequestMeta(request));
+    await this.service.requestLoginOtp(input.email, getRequestMeta(request), input.portal);
     return sendSuccess(
       reply,
       { sent: true },
@@ -73,7 +73,12 @@ export class AuthController {
 
   verifyLoginOtp = async (request: FastifyRequest, reply: FastifyReply) => {
     const input = parseOrThrow(verifyLoginOtpSchema, request.body);
-    const result = await this.service.loginWithOtp(input.email, input.code, getRequestMeta(request));
+    const result = await this.service.loginWithOtp(
+      input.email,
+      input.code,
+      getRequestMeta(request),
+      input.portal,
+    );
 
     reply.setCookie(AUTH_CONSTANTS.REFRESH_COOKIE_NAME, result.refreshToken, {
       httpOnly: true,

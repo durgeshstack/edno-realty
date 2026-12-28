@@ -4,99 +4,139 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 47.4% 11.2%;
+    /* Edno Realty Design System — Light Mode */
+    --background: 210 40% 98%;          /* #F8FAFC surface */
+    --foreground: 222.2 47.4% 11.2%;    /* #0F172A on-surface */
 
-    --card: 0 0% 100%;
+    --card: 0 0% 100%;                  /* #FFFFFF surface-container */
     --card-foreground: 222.2 47.4% 11.2%;
 
-    --popover: 0 0% 100%;
+    --popover: 0 0% 100%;               /* #FFFFFF */
     --popover-foreground: 222.2 47.4% 11.2%;
 
-    --primary: 222.2 47.4% 11.2%;
-    --primary-foreground: 210 40% 98%;
+    --surface-low: 210 40% 96.1%;       /* #F1F5F9 recessed input wells */
+    --surface-high: 214.3 31.8% 91.4%;  /* #E2E8F0 */
+    --active-tint: 214 100% 97%;        /* #EFF6FF */
+    --active-tint-foreground: 222.2 47.4% 11.2%;
 
-    --secondary: 210 40% 96.1%;
+    --primary: 222.2 47.4% 11.2%;       /* #0F172A */
+    --primary-foreground: 0 0% 100%;    /* #FFFFFF */
+
+    --secondary: 210 40% 96.1%;         /* #F1F5F9 */
     --secondary-foreground: 222.2 47.4% 11.2%;
 
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
+    --muted: 210 40% 96.1%;             /* #F1F5F9 */
+    --muted-foreground: 215.4 19.3% 34.5%; /* #475569 on-surface-variant */
 
-    --accent: 210 40% 96.1%;
+    --accent: 214 100% 97%;             /* #EFF6FF hover / subtle active */
     --accent-foreground: 222.2 47.4% 11.2%;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
+    --brand-accent: 221.2 83.2% 53.3%;  /* #2563EB indigo-blue focus/selection */
+    --brand-accent-foreground: 0 0% 100%;
 
-    --success: 142.1 76.2% 36.3%;
+    /* Semantic badge containers */
+    --indigo-container: 214 95% 93%;    /* #DBEAFE */
+    --indigo-container-foreground: 224.3 76.3% 48%; /* #1D4ED8 */
+    --emerald-container: 149 80% 90%;   /* #D1FAE5 */
+    --emerald-container-foreground: 162.9 93.5% 24.3%; /* #047857 */
+    --slate-container: 210 40% 96.1%;   /* #F1F5F9 */
+    --slate-container-foreground: 215.3 25% 26.7%; /* #334155 */
+
+    --destructive: 0 72.2% 50.6%;       /* #DC2626 */
+    --destructive-foreground: 0 0% 100%;
+    --error-container: 0 93.3% 94.1%;   /* #FEE2E2 */
+    --error-container-foreground: 0 73.7% 41.8%; /* #B91C1C */
+
+    --success: 162.9 93.5% 24.3%;       /* #047857 */
     --success-foreground: 0 0% 100%;
 
     --warning: 38 92% 50%;
     --warning-foreground: 0 0% 100%;
 
-    /* Stitch Discovery Portal semantic tokens */
-    --portal-surface: 45 25% 96%;
-    --portal-surface-low: 45 14% 94%;
+    /* Portal semantic tokens aligned with Edno Realty Design System */
+    --portal-surface: 210 40% 98%;
+    --portal-surface-low: 210 40% 96.1%;
     --gold: 35 39% 54%;
     --gold-bronze: 37 52% 31%;
     --gold-tint: 32 100% 93%;
     --gold-tint-foreground: 38 100% 13%;
-    --emerald-verified: 159 61% 26%;
-    --emerald-tint: 155 41% 93%;
-    --emerald-tint-foreground: 162 100% 11%;
+    --emerald-verified: 162.9 93.5% 24.3%;
+    --emerald-tint: 149 80% 90%;
+    --emerald-tint-foreground: 162.9 93.5% 24.3%;
 
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 222.2 47.4% 11.2%;
+    --border: 214.3 31.8% 91.4%;        /* #E2E8F0 outline-variant */
+    --input: 214.3 31.8% 91.4%;         /* #E2E8F0 */
+    --outline: 215.4 16.3% 46.9%;       /* #64748B */
+    --ring: 221.2 83.2% 53.3%;          /* #2563EB */
 
-    --radius: 0.5rem;
+    --radius: 0.5rem;                   /* 8px default */
   }
 
   .dark {
-    --background: 222.2 47.4% 6.5%;
-    --foreground: 210 40% 98%;
+    /* Edno Realty Design System — Dark Mode */
+    --background: 221.5 41.9% 6.1%;     /* #090D16 obsidian surface */
+    --foreground: 210 40% 98%;          /* #F8FAFC on-surface */
 
-    --card: 222.2 47.4% 8.5%;
+    --card: 219 40% 9.8%;               /* #0F1623 elevated slate */
     --card-foreground: 210 40% 98%;
 
-    --popover: 222.2 47.4% 8.5%;
+    --popover: 219 40% 9.8%;            /* #0F1623 */
     --popover-foreground: 210 40% 98%;
 
-    --primary: 210 40% 98%;
-    --primary-foreground: 222.2 47.4% 11.2%;
+    --surface-low: 221.3 42.1% 7.5%;    /* #0B101B recessed input wells */
+    --surface-high: 218.6 38.9% 14.1%;  /* #162032 */
+    --active-tint: 220 48.6% 14.5%;     /* #131F37 */
+    --active-tint-foreground: 210 40% 98%;
 
-    --secondary: 217.2 32.6% 15.5%;
+    --primary: 0 0% 100%;               /* #FFFFFF */
+    --primary-foreground: 222.2 47.4% 11.2%; /* #0F172A */
+
+    --secondary: 218.6 38.9% 14.1%;     /* #162032 */
     --secondary-foreground: 210 40% 98%;
 
-    --muted: 217.2 32.6% 15.5%;
-    --muted-foreground: 215 20.2% 65.1%;
+    --muted: 221.3 42.1% 7.5%;          /* #0B101B */
+    --muted-foreground: 215 20.2% 65.1%; /* #94A3B8 on-surface-variant */
 
-    --accent: 217.2 32.6% 17.5%;
+    --accent: 220 48.6% 14.5%;          /* #131F37 */
     --accent-foreground: 210 40% 98%;
 
-    --destructive: 0 62.8% 45%;
-    --destructive-foreground: 210 40% 98%;
+    --brand-accent: 217.2 91.2% 59.8%;  /* #3B82F6 */
+    --brand-accent-foreground: 221.5 41.9% 6.1%; /* #090D16 */
 
-    --success: 142.1 70.6% 45.3%;
-    --success-foreground: 0 0% 100%;
+    /* Semantic badge containers */
+    --indigo-container: 223.4 43.9% 21%; /* #1E2B4D */
+    --indigo-container-foreground: 213.1 93.9% 78.4%; /* #93C5FD */
+    --emerald-container: 169.3 53.6% 11%; /* #0D2B26 */
+    --emerald-container-foreground: 158.1 64.4% 51.6%; /* #34D399 */
+    --slate-container: 217.2 32.6% 17.5%; /* #1E293B */
+    --slate-container-foreground: 212.7 26.8% 83.9%; /* #CBD5E1 */
+
+    --destructive: 0 90.6% 70.8%;       /* #F87171 */
+    --destructive-foreground: 222.2 47.4% 11.2%; /* #0F172A */
+    --error-container: 355.6 42.9% 12.4%; /* #2D1215 */
+    --error-container-foreground: 0 93.5% 81.8%; /* #FCA5A5 */
+
+    --success: 158.1 64.4% 51.6%;       /* #34D399 */
+    --success-foreground: 222.2 47.4% 11.2%;
 
     --warning: 38 92% 50%;
-    --warning-foreground: 0 0% 100%;
+    --warning-foreground: 222.2 47.4% 11.2%;
 
-    /* Stitch Discovery Portal semantic tokens (dark) */
-    --portal-surface: 222 42% 7%;
-    --portal-surface-low: 222 36% 10%;
+    /* Portal semantic tokens aligned with Edno Realty Design System (dark) */
+    --portal-surface: 221.5 41.9% 6.1%;
+    --portal-surface-low: 221.3 42.1% 7.5%;
     --gold: 36 46% 62%;
     --gold-bronze: 36 48% 68%;
     --gold-tint: 36 40% 16%;
     --gold-tint-foreground: 36 80% 84%;
-    --emerald-verified: 156 54% 46%;
-    --emerald-tint: 158 38% 15%;
-    --emerald-tint-foreground: 154 68% 78%;
+    --emerald-verified: 158.1 64.4% 51.6%;
+    --emerald-tint: 169.3 53.6% 11%;
+    --emerald-tint-foreground: 158.1 64.4% 51.6%;
 
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 212.7 26.8% 83.9%;
+    --border: 217.2 32.6% 17.5%;        /* #1E293B outline-variant */
+    --input: 217.2 32.6% 17.5%;         /* #1E293B */
+    --outline: 215.4 16.3% 46.9%;       /* #64748B */
+    --ring: 217.2 91.2% 59.8%;          /* #3B82F6 */
   }
 
   * {
@@ -125,19 +165,19 @@
   }
 
   *::-webkit-scrollbar-thumb {
-    background-color: hsl(var(--muted-foreground) / 0.28);
+    background-color: hsl(var(--muted-foreground) / 0.25);
     border-radius: 9999px;
     border: 2px solid transparent;
     background-clip: content-box;
-    transition: background-color 150ms ease;
+    transition: background-color 150ms ease-out;
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background-color: hsl(var(--muted-foreground) / 0.5);
+    background-color: hsl(var(--muted-foreground) / 0.45);
   }
 
   *::-webkit-scrollbar-thumb:active {
-    background-color: hsl(var(--muted-foreground) / 0.65);
+    background-color: hsl(var(--muted-foreground) / 0.6);
   }
 
   *::-webkit-scrollbar-corner {
@@ -150,53 +190,10 @@
   }
 }
 
-@keyframes tactile-ripple {
-  0% {
-    transform: translate(-50%, -50%) scale(0);
-    opacity: 0.45;
+@layer utilities {
+  .num-tabular {
+    font-variant-numeric: tabular-nums;
   }
-  100% {
-    transform: translate(-50%, -50%) scale(2.8);
-    opacity: 0;
-  }
-}
-
-.tactile-btn-ripple {
-  position: absolute;
-  border-radius: 9999px;
-  pointer-events: none;
-  background: radial-gradient(circle, hsl(var(--foreground) / 0.22) 0%, transparent 70%);
-  animation: tactile-ripple 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.dark .tactile-btn-ripple {
-  background: radial-gradient(circle, hsl(0 0% 100% / 0.28) 0%, transparent 70%);
-}
-
-.tactile-glass-sheen {
-  position: relative;
-  overflow: hidden;
-  transform: translateZ(0);
-}
-
-.tactile-glass-sheen::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    rgb(255 255 255 / 0.22) 0%,
-    rgb(255 255 255 / 0.04) 45%,
-    transparent 60%
-  );
-  opacity: 0.85;
-  transition: opacity 200ms ease;
-}
-
-.tactile-glass-sheen:hover::before {
-  opacity: 1;
 }
 
 @keyframes shake {
@@ -223,7 +220,7 @@
 @keyframes feedback-dialog-in {
   from {
     opacity: 0;
-    transform: translate(-50%, calc(-50% + 8px)) scale(0.95);
+    transform: translate(-50%, calc(-50% + 6px)) scale(0.97);
   }
   to {
     opacity: 1;
@@ -234,11 +231,7 @@
 @keyframes feedback-icon-pop {
   0% {
     opacity: 0;
-    transform: scale(0.65);
-  }
-  70% {
-    opacity: 1;
-    transform: scale(1.06);
+    transform: scale(0.75);
   }
   100% {
     opacity: 1;
@@ -247,13 +240,13 @@
 }
 
 .animate-feedback-backdrop {
-  animation: feedback-backdrop-in 180ms ease-out both;
+  animation: feedback-backdrop-in 150ms ease-out both;
 }
 
 .animate-feedback-dialog {
-  animation: feedback-dialog-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: feedback-dialog-in 200ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
 .animate-feedback-icon {
-  animation: feedback-icon-pop 320ms cubic-bezier(0.16, 1, 0.3, 1) 60ms both;
+  animation: feedback-icon-pop 200ms cubic-bezier(0.2, 0, 0, 1) 40ms both;
 }

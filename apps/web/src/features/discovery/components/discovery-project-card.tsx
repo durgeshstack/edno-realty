@@ -37,21 +37,21 @@ export function DiscoveryProjectCard({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       className={cn(
-        'group flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card shadow-card transition-all duration-200 hover:border-gold',
-        highlighted && 'border-gold ring-2 ring-gold/30',
+        'group flex h-full flex-col justify-between overflow-hidden rounded-md border border-border bg-card shadow-card transition-all duration-150 ease-out hover:border-ring',
+        highlighted && 'border-brand ring-2 ring-brand/30',
       )}
     >
       <div>
         <button
           type="button"
           onClick={() => onViewDetails(project.id)}
-          className="relative block h-48 w-full overflow-hidden bg-portal-surface-low text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+          className="relative block aspect-[4/3] w-full overflow-hidden bg-surface-low text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {imageSrc ? (
             <img
               src={imageSrc}
               alt={`${project.name} in ${project.city.name}`}
-              className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+              className="h-full w-full object-cover object-center transition-transform duration-300 ease-out group-hover:scale-[1.03]"
             />
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-portal-surface-low to-muted text-muted-foreground">
@@ -62,7 +62,7 @@ export function DiscoveryProjectCard({
             </div>
           )}
 
-          <div className="pointer-events-none absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5">
+          <div className="pointer-events-none absolute top-2.5 left-2.5 z-[2] flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1 rounded-sm bg-emerald-tint px-2 py-0.5 text-[11px] font-bold text-emerald-tint-foreground shadow-sm">
               <ShieldCheck className="h-3.5 w-3.5" />
               Dual-Verified
@@ -75,7 +75,7 @@ export function DiscoveryProjectCard({
             ) : null}
           </div>
 
-          <span className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-sm border border-border/80 bg-card/95 px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-foreground backdrop-blur-sm">
+          <span className="pointer-events-none absolute right-2.5 bottom-2.5 z-[2] rounded-sm border border-border/80 bg-card/95 px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-foreground backdrop-blur-sm">
             {formatRelativeTime(project.updated_at)}
           </span>
         </button>

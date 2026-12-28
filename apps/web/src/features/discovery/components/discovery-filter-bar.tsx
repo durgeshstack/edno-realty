@@ -7,6 +7,7 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/u
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import type {
+  DiscoveryCategoryOption,
   DiscoveryFiltersData,
   DiscoveryRadiusKm,
   DiscoverySortBy,
@@ -19,7 +20,46 @@ import {
   SORT_DROPDOWN_OPTIONS,
 } from '../utils/format';
 
+export const DEFAULT_DISCOVERY_CATEGORIES: DiscoveryCategoryOption[] = [
+  {
+    name: 'Residential',
+    slug: 'residential',
+    subCategories: [
+      { name: 'Apartment', slug: 'apartment' },
+      { name: 'Villa & Independent House', slug: 'villa-and-independent-house' },
+      { name: 'Plot', slug: 'plot' },
+      { name: 'Penthouse', slug: 'penthouse' },
+    ],
+  },
+  {
+    name: 'Commercial',
+    slug: 'commercial',
+    subCategories: [
+      { name: 'Office', slug: 'office' },
+      { name: 'Shop', slug: 'shop' },
+      { name: 'Showroom', slug: 'showroom' },
+      { name: 'Mall', slug: 'mall' },
+      { name: 'Warehouse', slug: 'warehouse' },
+      { name: 'Hospitality', slug: 'hospitality' },
+      { name: 'Institutional', slug: 'institutional' },
+      { name: 'Commercial Plot', slug: 'commercial-plot' },
+    ],
+  },
+  {
+    name: 'Industrial',
+    slug: 'industrial',
+    subCategories: [
+      { name: 'Factory', slug: 'factory' },
+      { name: 'Industrial Shed', slug: 'industrial-shed' },
+      { name: 'Industrial Plot', slug: 'industrial-plot' },
+      { name: 'Logistics Park', slug: 'logistics-park' },
+    ],
+  },
+];
+
 export interface ActiveDiscoveryFilters {
+  category: string | null;
+  subCategory: string | null;
   projectType: string | null;
   propertyType: string | null;
   bhk: string | null;
@@ -61,13 +101,18 @@ function BudgetRangeControls({
         </span>
         <span className="text-muted-foreground">to</span>
         <span className="tabular-nums text-foreground">
-          {currentMax >= effectiveMax ? `${formatCompactInr(effectiveMax)}+` : formatCompactInr(currentMax)}
+          {currentMax >= effectiveMax
+            ? `${formatCompactInr(effectiveMax)}+`
+            : formatCompactInr(currentMax)}
         </span>
       </div>
 
       <div className="space-y-2.5">
         <div className="space-y-1">
-          <label htmlFor="budget-min-range" className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <label
+            htmlFor="budget-min-range"
+            className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
+          >
             Min Budget
           </label>
           <input
@@ -82,12 +127,15 @@ function BudgetRangeControls({
               const clamped = Math.min(val, currentMax);
               onChange(clamped > 0 ? clamped : null, maxPrice);
             }}
-            className="h-2 w-full cursor-pointer accent-primary"
+            className="h-2 w-full cursor-pointer accent-brand"
           />
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="budget-max-range" className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <label
+            htmlFor="budget-max-range"
+            className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
+          >
             Max Budget
           </label>
           <input
@@ -102,7 +150,7 @@ function BudgetRangeControls({
               const clamped = Math.max(val, currentMin);
               onChange(minPrice, clamped < effectiveMax ? clamped : null);
             }}
-            className="h-2 w-full cursor-pointer accent-primary"
+            className="h-2 w-full cursor-pointer accent-brand"
           />
         </div>
       </div>
@@ -118,7 +166,7 @@ function BudgetRangeControls({
             key={preset.label}
             type="button"
             onClick={() => onChange(preset.min, preset.max)}
-            className="rounded-full border border-border bg-portal-surface-low px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:border-gold"
+            className="rounded-full border border-border bg-surface-low px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:border-ring"
           >
             {preset.label}
           </button>
@@ -137,43 +185,42 @@ export function DiscoveryFilterBar({
 }: DiscoveryFilterBarProps) {
   const [mobileOpen, setMobileOpen] = React.useState(false);
 
-  const projectTypeOptions = React.useMemo(
-    () => [
-      { value: 'all', label: 'All Project Types' },
-      ...(filtersData?.project_types ?? [
-        { value: 'residential', label: 'Residential' },
-        { value: 'commercial', label: 'Commercial' },
-      ]),
-    ],
+  const categories = React.useMemo(
+    () =>
+      filtersData?.categories && filtersData.categories.length > 0
+        ? filtersData.categories
+        : DEFAULT_DISCOVERY_CATEGORIES,
     [filtersData],
   );
 
-  const propertyTypeOptions = React.useMemo(
+  const categoryOptions = React.useMemo(
     () => [
-      { value: 'all', label: 'All Property Types' },
-      ...(filtersData?.property_types ?? [
-        { value: '2 BHK', label: '2 BHK' },
-        { value: '3 BHK', label: '3 BHK' },
-        { value: 'Villa', label: 'Villa' },
-        { value: 'Plot', label: 'Plot' },
-        { value: 'Commercial', label: 'Commercial' },
-      ]),
+      { value: 'all', label: 'All Categories' },
+      ...categories.map((cat) => ({
+        value: cat.slug,
+        label: cat.name,
+      })),
     ],
-    [filtersData],
+    [categories],
   );
 
-  const bhkOptions = React.useMemo(
-    () => [
-      { value: 'all', label: 'Any BHK' },
-      ...(filtersData?.bhk_options ?? [
-        { value: '1', label: '1 BHK' },
-        { value: '2', label: '2 BHK' },
-        { value: '3', label: '3 BHK' },
-        { value: '4+', label: '4+ BHK' },
-      ]),
-    ],
-    [filtersData],
-  );
+  const subCategoryOptions = React.useMemo(() => {
+    const selectedCategory = filters.category
+      ? categories.find((cat) => cat.slug === filters.category)
+      : null;
+
+    const list = selectedCategory
+      ? selectedCategory.subCategories
+      : categories.flatMap((cat) => cat.subCategories);
+
+    return [
+      { value: 'all', label: 'All Sub Categories' },
+      ...list.map((sub) => ({
+        value: sub.slug,
+        label: sub.name,
+      })),
+    ];
+  }, [categories, filters.category]);
 
   const builderOptions = React.useMemo(
     () => [
@@ -186,29 +233,46 @@ export function DiscoveryFilterBar({
     [filtersData],
   );
 
+  const handleCategoryChange = (val: string | string[] | null) => {
+    const nextCategory = !val || Array.isArray(val) || val === 'all' ? null : String(val);
+    if (!nextCategory) {
+      onChange({ category: null, subCategory: null, projectType: null });
+      return;
+    }
+    const targetCat = categories.find((cat) => cat.slug === nextCategory);
+    const keepSubCategory =
+      filters.subCategory &&
+      targetCat?.subCategories.some((sub) => sub.slug === filters.subCategory)
+        ? filters.subCategory
+        : null;
+    onChange({
+      category: nextCategory,
+      subCategory: keepSubCategory,
+      projectType: null,
+    });
+  };
+
   const maxBound = filtersData?.budget_range?.max ?? BUDGET_MAX_SLIDER;
   const hasBudgetFilter = filters.minPrice !== null || filters.maxPrice !== null;
 
   const activeChips: Array<{ key: string; label: string; onRemove: () => void }> = [];
-  if (filters.propertyType) {
+  if (filters.category) {
+    const catLabel =
+      categories.find((c) => c.slug === filters.category)?.name ?? filters.category;
     activeChips.push({
-      key: 'propertyType',
-      label: `Type: ${filters.propertyType}`,
-      onRemove: () => onChange({ propertyType: null }),
+      key: 'category',
+      label: `Category: ${catLabel}`,
+      onRemove: () => onChange({ category: null, subCategory: null }),
     });
   }
-  if (filters.bhk) {
+  if (filters.subCategory) {
+    const allSubs = categories.flatMap((c) => c.subCategories);
+    const subLabel =
+      allSubs.find((s) => s.slug === filters.subCategory)?.name ?? filters.subCategory;
     activeChips.push({
-      key: 'bhk',
-      label: `${filters.bhk} BHK`,
-      onRemove: () => onChange({ bhk: null }),
-    });
-  }
-  if (filters.projectType) {
-    activeChips.push({
-      key: 'projectType',
-      label: filters.projectType === 'residential' ? 'Residential' : 'Commercial',
-      onRemove: () => onChange({ projectType: null }),
+      key: 'subCategory',
+      label: `Sub Category: ${subLabel}`,
+      onRemove: () => onChange({ subCategory: null }),
     });
   }
   if (filters.builderId) {
@@ -247,35 +311,31 @@ export function DiscoveryFilterBar({
       {/* Desktop horizontal filter strip */}
       <div className="hidden flex-wrap items-center justify-between gap-2.5 lg:flex">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="w-40">
+          <div className="w-44">
             <StaticDropdown
-              options={propertyTypeOptions}
-              value={filters.propertyType ?? 'all'}
-              onChange={(val) =>
-                onChange({
-                  propertyType: !val || Array.isArray(val) || val === 'all' ? null : String(val),
-                })
-              }
+              options={categoryOptions}
+              value={filters.category ?? 'all'}
+              onChange={handleCategoryChange}
               searchable={false}
               clearable={false}
-              placeholder="Property Type"
-              className="h-9 rounded-lg bg-card text-xs font-medium"
+              placeholder="Category"
+              className="h-9 rounded bg-card text-xs font-medium"
             />
           </div>
 
-          <div className="w-28">
+          <div className="w-52">
             <StaticDropdown
-              options={bhkOptions}
-              value={filters.bhk ?? 'all'}
+              options={subCategoryOptions}
+              value={filters.subCategory ?? 'all'}
               onChange={(val) =>
                 onChange({
-                  bhk: !val || Array.isArray(val) || val === 'all' ? null : String(val),
+                  subCategory: !val || Array.isArray(val) || val === 'all' ? null : String(val),
                 })
               }
-              searchable={false}
+              searchable={subCategoryOptions.length > 6}
               clearable={false}
-              placeholder="BHK"
-              className="h-9 rounded-lg bg-card text-xs font-medium"
+              placeholder="Sub Category"
+              className="h-9 rounded bg-card text-xs font-medium"
             />
           </div>
 
@@ -283,12 +343,12 @@ export function DiscoveryFilterBar({
             <PopoverTrigger asChild>
               <button
                 type="button"
-                className="inline-flex h-9 items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 text-xs font-medium text-foreground shadow-sm transition-colors hover:border-gold"
+                className="inline-flex h-9 items-center justify-between gap-2 rounded border border-input bg-card px-3 text-xs font-medium text-foreground transition-colors duration-150 ease-out hover:border-ring"
               >
                 <span className="truncate">{budgetButtonLabel}</span>
               </button>
             </PopoverTrigger>
-            <PopoverContent className="w-80 rounded-xl p-4" align="start">
+            <PopoverContent className="w-80 rounded-md border border-border bg-card p-4" align="start">
               <div className="mb-3 flex items-center justify-between">
                 <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   Budget Range (INR)
@@ -297,7 +357,7 @@ export function DiscoveryFilterBar({
                   <button
                     type="button"
                     onClick={() => onChange({ minPrice: null, maxPrice: null })}
-                    className="text-xs font-medium text-gold-bronze hover:underline"
+                    className="text-xs font-medium text-brand hover:underline"
                   >
                     Reset
                   </button>
@@ -311,22 +371,6 @@ export function DiscoveryFilterBar({
               />
             </PopoverContent>
           </Popover>
-
-          <div className="w-40">
-            <StaticDropdown
-              options={projectTypeOptions}
-              value={filters.projectType ?? 'all'}
-              onChange={(val) =>
-                onChange({
-                  projectType: !val || Array.isArray(val) || val === 'all' ? null : String(val),
-                })
-              }
-              searchable={false}
-              clearable={false}
-              placeholder="Project Type"
-              className="h-9 rounded-lg bg-card text-xs font-medium"
-            />
-          </div>
 
           <div className="w-44">
             <StaticDropdown
@@ -343,7 +387,7 @@ export function DiscoveryFilterBar({
               searchable={builderOptions.length > 6}
               clearable={false}
               placeholder="Builder"
-              className="h-9 rounded-lg bg-card text-xs font-medium"
+              className="h-9 rounded bg-card text-xs font-medium"
             />
           </div>
 
@@ -362,7 +406,7 @@ export function DiscoveryFilterBar({
                 searchable={false}
                 clearable={false}
                 placeholder="Distance"
-                className="h-9 rounded-lg border-gold/60 bg-gold-tint/40 text-xs font-semibold"
+                className="h-9 rounded border-ring/50 bg-active-tint text-xs font-semibold"
               />
             </div>
           ) : null}
@@ -371,7 +415,7 @@ export function DiscoveryFilterBar({
             <button
               type="button"
               onClick={onClearAll}
-              className="px-2 text-xs font-semibold text-gold-bronze hover:underline"
+              className="px-2 text-xs font-semibold text-brand hover:underline"
             >
               Clear Filters
             </button>
@@ -391,7 +435,7 @@ export function DiscoveryFilterBar({
               searchable={false}
               clearable={false}
               placeholder="Sort by"
-              className="h-9 rounded-lg bg-card text-xs font-medium"
+              className="h-9 rounded bg-card text-xs font-medium"
             />
           </div>
         </div>
@@ -404,7 +448,7 @@ export function DiscoveryFilterBar({
           variant="outline"
           size="sm"
           onClick={() => setMobileOpen(true)}
-          className="h-9 rounded-lg bg-card text-xs font-semibold"
+          className="h-9 rounded bg-card text-xs font-semibold"
         >
           <SlidersHorizontal className="h-4 w-4" />
           Filters
@@ -426,7 +470,7 @@ export function DiscoveryFilterBar({
             searchable={false}
             clearable={false}
             placeholder="Sort by"
-            className="h-9 rounded-lg bg-card text-xs font-medium"
+            className="h-9 rounded bg-card text-xs font-medium"
           />
         </div>
       </div>
@@ -439,7 +483,7 @@ export function DiscoveryFilterBar({
               key={chip.key}
               type="button"
               onClick={chip.onRemove}
-              className="inline-flex items-center gap-1 rounded-full border border-border bg-portal-surface-low px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-gold"
+              className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-low px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-ring"
             >
               <span>{chip.label}</span>
               <X className="h-3 w-3 text-muted-foreground" />
@@ -449,7 +493,7 @@ export function DiscoveryFilterBar({
       ) : null}
 
       <Drawer open={mobileOpen} onOpenChange={setMobileOpen}>
-        <DrawerContent side="bottom" className="overflow-y-auto rounded-t-2xl p-5">
+        <DrawerContent side="bottom" className="overflow-y-auto rounded-t-md p-5">
           <DrawerHeader className="mb-4">
             <DrawerTitle>Filters</DrawerTitle>
           </DrawerHeader>
@@ -457,17 +501,12 @@ export function DiscoveryFilterBar({
           <div className="space-y-4">
             <div className="space-y-1.5">
               <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Property Type
+                Category
               </label>
               <StaticDropdown
-                options={propertyTypeOptions}
-                value={filters.propertyType ?? 'all'}
-                onChange={(val) =>
-                  onChange({
-                    propertyType:
-                      !val || Array.isArray(val) || val === 'all' ? null : String(val),
-                  })
-                }
+                options={categoryOptions}
+                value={filters.category ?? 'all'}
+                onChange={handleCategoryChange}
                 searchable={false}
                 clearable={false}
               />
@@ -475,22 +514,23 @@ export function DiscoveryFilterBar({
 
             <div className="space-y-1.5">
               <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                BHK Configuration
+                Sub Category
               </label>
               <StaticDropdown
-                options={bhkOptions}
-                value={filters.bhk ?? 'all'}
+                options={subCategoryOptions}
+                value={filters.subCategory ?? 'all'}
                 onChange={(val) =>
                   onChange({
-                    bhk: !val || Array.isArray(val) || val === 'all' ? null : String(val),
+                    subCategory:
+                      !val || Array.isArray(val) || val === 'all' ? null : String(val),
                   })
                 }
-                searchable={false}
+                searchable={subCategoryOptions.length > 6}
                 clearable={false}
               />
             </div>
 
-            <div className="space-y-2 rounded-xl border border-border p-3.5">
+            <div className="space-y-2 rounded-md border border-border p-3.5">
               <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                 Budget Range
               </p>
@@ -499,24 +539,6 @@ export function DiscoveryFilterBar({
                 maxPrice={filters.maxPrice}
                 maxBound={maxBound}
                 onChange={(minPrice, maxPrice) => onChange({ minPrice, maxPrice })}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Project Type
-              </label>
-              <StaticDropdown
-                options={projectTypeOptions}
-                value={filters.projectType ?? 'all'}
-                onChange={(val) =>
-                  onChange({
-                    projectType:
-                      !val || Array.isArray(val) || val === 'all' ? null : String(val),
-                  })
-                }
-                searchable={false}
-                clearable={false}
               />
             </div>
 
@@ -573,11 +595,7 @@ export function DiscoveryFilterBar({
               >
                 Clear All
               </Button>
-              <Button
-                type="button"
-                className="flex-1"
-                onClick={() => setMobileOpen(false)}
-              >
+              <Button type="button" className="flex-1" onClick={() => setMobileOpen(false)}>
                 Apply Filters
               </Button>
             </div>

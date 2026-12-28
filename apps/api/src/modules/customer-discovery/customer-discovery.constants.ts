@@ -29,9 +29,72 @@ export const CUSTOMER_MAPS_RATE_LIMIT = {
   timeWindow: '1 minute',
 } as const;
 
+export const PROJECT_CATEGORIES_CATALOG = [
+  {
+    name: 'Residential',
+    slug: 'residential',
+    subCategories: [
+      { name: 'Apartment', slug: 'apartment' },
+      { name: 'Villa & Independent House', slug: 'villa-and-independent-house' },
+      { name: 'Plot', slug: 'plot' },
+      { name: 'Penthouse', slug: 'penthouse' },
+    ],
+  },
+  {
+    name: 'Commercial',
+    slug: 'commercial',
+    subCategories: [
+      { name: 'Office', slug: 'office' },
+      { name: 'Shop', slug: 'shop' },
+      { name: 'Showroom', slug: 'showroom' },
+      { name: 'Mall', slug: 'mall' },
+      { name: 'Warehouse', slug: 'warehouse' },
+      { name: 'Hospitality', slug: 'hospitality' },
+      { name: 'Institutional', slug: 'institutional' },
+      { name: 'Commercial Plot', slug: 'commercial-plot' },
+    ],
+  },
+  {
+    name: 'Industrial',
+    slug: 'industrial',
+    subCategories: [
+      { name: 'Factory', slug: 'factory' },
+      { name: 'Industrial Shed', slug: 'industrial-shed' },
+      { name: 'Industrial Plot', slug: 'industrial-plot' },
+      { name: 'Logistics Park', slug: 'logistics-park' },
+    ],
+  },
+] as const;
+
+export const CATEGORY_SLUG_TO_CODE: Record<string, string> = {
+  residential: 'RESIDENTIAL',
+  commercial: 'COMMERCIAL',
+  industrial: 'INDUSTRIAL',
+};
+
+export const SUB_CATEGORY_SLUG_TO_CODE: Record<string, string> = {
+  apartment: 'APARTMENT',
+  'villa-and-independent-house': 'VILLA_INDEPENDENT_HOUSE',
+  plot: 'PLOT',
+  penthouse: 'PENTHOUSE',
+  office: 'OFFICE',
+  shop: 'SHOP',
+  showroom: 'SHOWROOM',
+  mall: 'MALL',
+  warehouse: 'WAREHOUSE',
+  hospitality: 'HOSPITALITY',
+  institutional: 'INSTITUTIONAL',
+  'commercial-plot': 'COMMERCIAL_PLOT',
+  factory: 'FACTORY',
+  'industrial-shed': 'INDUSTRIAL_SHED',
+  'industrial-plot': 'INDUSTRIAL_PLOT',
+  'logistics-park': 'LOGISTICS_PARK',
+};
+
 export const PROJECT_TYPE_OPTIONS = [
   { value: 'residential', label: 'Residential' },
   { value: 'commercial', label: 'Commercial' },
+  { value: 'industrial', label: 'Industrial' },
 ] as const;
 
 export const PROPERTY_TYPE_OPTIONS = [

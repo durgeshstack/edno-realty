@@ -92,6 +92,30 @@ export function getRoleDashboardPath(role?: string | null): string {
 }
 
 /**
+ * Resolves the role-appropriate login portal path for redirects on logout or 401.
+ */
+export function getRoleLoginPath(role?: string | null): string {
+  switch (role) {
+    case 'builder':
+      return '/builders';
+    case 'partner':
+      return '/partners';
+    case 'customer':
+      return '/login';
+    case 'super_admin':
+    case 'city_admin':
+    case 'accountant':
+    case 'sales_executive':
+    case 'sales_manager':
+    case 'call_center_executive':
+    case 'call_center_manager':
+      return '/staff/login';
+    default:
+      return '/staff/login';
+  }
+}
+
+/**
  * Legacy / default navigation config used by the generic foundation shell.
  */
 export const NAVIGATION_ITEMS: NavItem[] = [

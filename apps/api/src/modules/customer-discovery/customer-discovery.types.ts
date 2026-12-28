@@ -18,7 +18,19 @@ export interface DiscoveryOption {
   label: string;
 }
 
+export interface DiscoverySubCategoryOption {
+  name: string;
+  slug: string;
+}
+
+export interface DiscoveryCategoryOption {
+  name: string;
+  slug: string;
+  subCategories: DiscoverySubCategoryOption[];
+}
+
 export interface DiscoveryFiltersResponse {
+  categories: DiscoveryCategoryOption[];
   project_types: DiscoveryOption[];
   property_types: DiscoveryOption[];
   bhk_options: DiscoveryOption[];
@@ -83,6 +95,8 @@ export interface DiscoveryProjectsResponse {
   filters: {
     q: string | null;
     radius_km: DiscoveryRadiusKm | null;
+    category: string | null;
+    sub_category: string | null;
     project_type: string | null;
     property_type: string | null;
     bhk: string | null;

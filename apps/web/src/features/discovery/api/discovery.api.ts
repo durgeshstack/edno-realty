@@ -53,6 +53,8 @@ export async function fetchDiscoveryProjects(
         origin_name: params.origin_name,
         place_id: params.place_id,
         radius_km: params.radius_km,
+        category: params.category,
+        sub_category: params.sub_category,
         project_type: params.project_type,
         property_type: params.property_type,
         bhk: params.bhk,

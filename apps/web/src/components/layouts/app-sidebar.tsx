@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ChevronDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { NavItem, SidebarConfig } from '@/config/navigation';
+import { getRoleLoginPath, type NavItem, type SidebarConfig } from '@/config/navigation';
+import { apiClient } from '@/lib/api-client';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSidebarStore } from '@/stores/sidebar-store';
 import { Button } from '@/components/ui/button';
@@ -39,10 +40,10 @@ function SidebarNavGroup({
         onClick={onNavigate}
         title={isCollapsed ? item.label : undefined}
         className={cn(
-          'flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
+          'relative flex items-center gap-3 rounded px-3 py-2 text-sm font-medium transition-colors duration-150 ease-out',
           selfActive
-            ? 'bg-primary text-primary-foreground shadow-sm'
-            : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+            ? 'bg-active-tint text-active-tint-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-brand'
+            : 'text-muted-foreground hover:bg-surface-low hover:text-foreground',
           isCollapsed && 'justify-center px-2',
         )}
       >
@@ -59,10 +60,10 @@ function SidebarNavGroup({
         onClick={() => setOpen((prev) => !prev)}
         title={isCollapsed ? item.label : undefined}
         className={cn(
-          'flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
+          'flex w-full items-center gap-3 rounded px-3 py-2 text-sm font-medium transition-colors duration-150 ease-out',
           isActive
-            ? 'bg-accent text-accent-foreground'
-            : 'text-muted-foreground hover:bg-accent/70 hover:text-accent-foreground',
+            ? 'bg-active-tint/60 text-foreground'
+            : 'text-muted-foreground hover:bg-surface-low hover:text-foreground',
           isCollapsed && 'justify-center px-2',
         )}
       >
@@ -87,10 +88,10 @@ function SidebarNavGroup({
                 href={child.href}
                 onClick={onNavigate}
                 className={cn(
-                  'block truncate rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors',
+                  'relative block truncate rounded px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 ease-out',
                   active
-                    ? 'bg-primary text-primary-foreground shadow-sm'
-                    : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                    ? 'bg-active-tint text-brand before:absolute before:inset-y-1 before:left-0 before:w-[3px] before:rounded-r-full before:bg-brand'
+                    : 'text-muted-foreground hover:bg-surface-low hover:text-foreground',
                 )}
               >
                 {child.label}
@@ -124,7 +125,7 @@ export function AppSidebar({ config }: AppSidebarProps) {
           <Link
             href="/"
             aria-label="EDNO Realty home"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-card shadow-card-inner transition-colors hover:border-[#B8925A]/60"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-border bg-surface-low transition-colors duration-150 ease-out hover:border-ring/60"
           >
             <EdnoLogo variant="symbol" className="h-6 w-6" />
           </Link>
@@ -204,10 +205,10 @@ export function AppSidebar({ config }: AppSidebarProps) {
                 onClick={() => setMobileOpen(false)}
                 title={isCollapsed ? item.label : undefined}
                 className={cn(
-                  'flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
+                  'relative flex items-center gap-3 rounded px-3 py-2 text-sm font-medium transition-colors duration-150 ease-out',
                   active
-                    ? 'bg-primary text-primary-foreground shadow-sm'
-                    : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                    ? 'bg-active-tint text-active-tint-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-brand'
+                    : 'text-muted-foreground hover:bg-surface-low hover:text-foreground',
                   isCollapsed && 'justify-center px-2',
                 )}
               >
@@ -252,13 +253,20 @@ export function RoleDashboardShell({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const user = useAuthStore((s) => s.user);
   const clearSession = useAuthStore((s) => s.clearSession);
   const setMobileOpen = useSidebarStore((s) => s.setMobileOpen);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    const loginPath = getRoleLoginPath(user?.role);
+    try {
+      await apiClient.post('/auth/logout', undefined, { skipAuth: true });
+    } catch {
+      // Clear local auth regardless
+    }
     clearSession();
     setMobileOpen(false);
-    router.push('/login');
+    router.push(loginPath);
   };
 
   return (
@@ -288,7 +296,7 @@ export function RoleDashboardShell({
               type="button"
               variant="ghost"
               size="sm"
-              onClick={handleLogout}
+              onClick={() => void handleLogout()}
               aria-label="Logout"
               className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
             >

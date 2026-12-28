@@ -10,12 +10,12 @@ const Drawer = DialogPrimitive.Root;
 const DrawerTrigger = DialogPrimitive.Trigger;
 const DrawerClose = DialogPrimitive.Close;
 
-const drawerVariants = cva('fixed z-50 gap-4 bg-background p-6 shadow-lg transition-transform', {
+const drawerVariants = cva('fixed z-50 gap-4 bg-card p-6 text-card-foreground shadow-lg transition-transform duration-200 ease-surface-enter', {
   variants: {
     side: {
-      right: 'inset-y-0 right-0 h-full w-full max-w-md border-l',
-      left: 'inset-y-0 left-0 h-full w-full max-w-md border-r',
-      bottom: 'inset-x-0 bottom-0 max-h-[85vh] w-full rounded-t-lg border-t',
+      right: 'inset-y-0 right-0 h-full w-full max-w-md border-l border-border',
+      left: 'inset-y-0 left-0 h-full w-full max-w-md border-r border-border',
+      bottom: 'inset-x-0 bottom-0 max-h-[85vh] w-full rounded-t-md border-t border-border',
     },
   },
   defaultVariants: {
@@ -59,7 +59,7 @@ const DrawerTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn('text-lg font-semibold leading-none tracking-tight', className)}
+    className={cn('text-base font-semibold leading-6 tracking-[-0.2px]', className)}
     {...props}
   />
 ));

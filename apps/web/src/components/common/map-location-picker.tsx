@@ -7,6 +7,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { apiClient } from '@/lib/api-client';
+import {
+  GOOGLE_MAPS_DARK_STYLES,
+  hasGoogleMapsKey,
+  loadGoogleMaps,
+  type GoogleMapInstance,
+  type GoogleMarkerInstance,
+} from '@/lib/google-maps';
 import { cn } from '@/lib/utils';
 
 export interface MapSuggestion {
@@ -53,8 +60,7 @@ function latLngToTilePoint(lat: number, lng: number, zoom: number) {
   const n = 2 ** zoom;
   const x = ((lng + 180) / 360) * n;
   const latRad = (lat * Math.PI) / 180;
-  const y =
-    ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
+  const y = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
   return { x, y };
 }
 
@@ -88,9 +94,45 @@ export function MapLocationPicker({
   const [searching, setSearching] = React.useState(false);
   const [reversing, setReversing] = React.useState(false);
   const [showDropdown, setShowDropdown] = React.useState(false);
-  const mapContainerRef = React.useRef<HTMLDivElement | null>(null);
+  const [googleReady, setGoogleReady] = React.useState(false);
+  const [googleFailed, setGoogleFailed] = React.useState(false);
+
+  const fallbackContainerRef = React.useRef<HTMLDivElement | null>(null);
+  const googleContainerRef = React.useRef<HTMLDivElement | null>(null);
+  const googleMapRef = React.useRef<GoogleMapInstance | null>(null);
+  const googleMarkerRef = React.useRef<GoogleMarkerInstance | null>(null);
   const searchWrapperRef = React.useRef<HTMLDivElement | null>(null);
   const skipNextSearchRef = React.useRef(false);
+  const onChangeRef = React.useRef(onChange);
+  const valueRef = React.useRef(value);
+
+  onChangeRef.current = onChange;
+  valueRef.current = value;
+
+  const useGoogle = hasGoogleMapsKey() && !googleFailed;
+
+  const reverseFromCoords = React.useCallback(async (lat: number, lng: number) => {
+    const roundedLat = Number(lat.toFixed(6));
+    const roundedLng = Number(lng.toFixed(6));
+    onChangeRef.current?.({ ...valueRef.current, latitude: roundedLat, longitude: roundedLng });
+
+    setReversing(true);
+    try {
+      const res = await apiClient.get<
+        ApiSuccessResponse<{ formatted_address: string; place_id: string | null }>
+      >(`/maps/reverse-geocode?lat=${roundedLat}&lng=${roundedLng}`);
+      onChangeRef.current?.({
+        location: res.data.formatted_address || valueRef.current.location,
+        latitude: roundedLat,
+        longitude: roundedLng,
+        place_id: res.data.place_id ?? valueRef.current.place_id ?? null,
+      });
+    } catch {
+      // Keep coordinates even if reverse-geocode fails
+    } finally {
+      setReversing(false);
+    }
+  }, []);
 
   React.useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -113,6 +155,85 @@ export function MapLocationPicker({
       });
     }
   }, [cityName, onChange, readOnly, value]);
+
+  // Initialize Google Map
+  React.useEffect(() => {
+    if (!useGoogle) return;
+    let cancelled = false;
+
+    void loadGoogleMaps().then((gmaps) => {
+      if (cancelled) return;
+      if (!gmaps || !googleContainerRef.current) {
+        setGoogleFailed(true);
+        return;
+      }
+
+      const initialLat = valueRef.current.latitude || getCityDefaultCoordinates(cityName).lat;
+      const initialLng = valueRef.current.longitude || getCityDefaultCoordinates(cityName).lng;
+      const isDark =
+        typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+
+      const map = new gmaps.Map(googleContainerRef.current, {
+        center: { lat: initialLat, lng: initialLng },
+        zoom: 15,
+        disableDefaultUI: true,
+        zoomControl: true,
+        streetViewControl: false,
+        mapTypeControl: false,
+        fullscreenControl: false,
+        styles: isDark ? GOOGLE_MAPS_DARK_STYLES : undefined,
+      });
+
+      const marker = new gmaps.Marker({
+        position: { lat: initialLat, lng: initialLng },
+        map,
+        draggable: !readOnly,
+        title: 'Project Location',
+      });
+
+      if (!readOnly) {
+        map.addListener('click', (e) => {
+          const lat = e.latLng?.lat();
+          const lng = e.latLng?.lng();
+          if (typeof lat !== 'number' || typeof lng !== 'number') return;
+          marker.setPosition({ lat, lng });
+          map.panTo({ lat, lng });
+          void reverseFromCoords(lat, lng);
+        });
+
+        marker.addListener('dragend', () => {
+          // Retrieve coordinates via map center/marker getPosition if needed
+          const m = marker as unknown as { getPosition?: () => { lat: () => number; lng: () => number } };
+          const pos = m.getPosition?.();
+          if (!pos) return;
+          const lat = pos.lat();
+          const lng = pos.lng();
+          map.panTo({ lat, lng });
+          void reverseFromCoords(lat, lng);
+        });
+      }
+
+      googleMapRef.current = map;
+      googleMarkerRef.current = marker;
+      setGoogleReady(true);
+    });
+
+    return () => {
+      cancelled = true;
+      googleMarkerRef.current?.setMap(null);
+      googleMarkerRef.current = null;
+      googleMapRef.current = null;
+    };
+  }, [cityName, readOnly, reverseFromCoords, useGoogle]);
+
+  // Keep Google Map synced when coordinates change externally (search / manual input)
+  React.useEffect(() => {
+    if (!googleReady || !googleMapRef.current || !googleMarkerRef.current) return;
+    if (!value.latitude && !value.longitude) return;
+    const pos = { lat: value.latitude, lng: value.longitude };
+    googleMarkerRef.current.setPosition(pos);
+    googleMapRef.current.panTo(pos);
+  }, [googleReady, value.latitude, value.longitude]);
 
   React.useEffect(() => {
     if (readOnly) return;
@@ -150,50 +271,35 @@ export function MapLocationPicker({
     return () => clearTimeout(timer);
   }, [cityName, readOnly, searchQuery, value.latitude, value.longitude]);
 
-  const handleMapClick = async (e: React.MouseEvent<HTMLDivElement>) => {
-    if (readOnly || !mapContainerRef.current || !onChange) return;
-    const rect = mapContainerRef.current.getBoundingClientRect();
+  const handleFallbackMapClick = async (e: React.MouseEvent<HTMLDivElement>) => {
+    if (readOnly || !fallbackContainerRef.current || !onChange) return;
+    const rect = fallbackContainerRef.current.getBoundingClientRect();
     const dx = e.clientX - (rect.left + rect.width / 2);
     const dy = e.clientY - (rect.top + rect.height / 2);
 
     const centerTile = latLngToTilePoint(value.latitude, value.longitude, zoom);
-    const nextTileX = centerTile.x + dx / 256;
-    const nextTileY = centerTile.y + dy / 256;
-    const { lat, lng } = tilePointToLatLng(nextTileX, nextTileY, zoom);
-
-    onChange({ ...value, latitude: lat, longitude: lng });
-
-    setReversing(true);
-    try {
-      const res = await apiClient.get<
-        ApiSuccessResponse<{ formatted_address: string; place_id: string | null }>
-      >(`/maps/reverse-geocode?lat=${lat}&lng=${lng}`);
-      onChange({
-        location: res.data.formatted_address || value.location,
-        latitude: lat,
-        longitude: lng,
-        place_id: res.data.place_id ?? value.place_id ?? null,
-      });
-    } catch {
-      // Keep coordinates even if reverse-geocode fails
-    } finally {
-      setReversing(false);
-    }
+    const { lat, lng } = tilePointToLatLng(centerTile.x + dx / 256, centerTile.y + dy / 256, zoom);
+    void reverseFromCoords(lat, lng);
   };
 
-  const handleSelectSuggestion = async (s: MapSuggestion) => {
+  const handleSelectSuggestion = (s: MapSuggestion) => {
     if (!onChange) return;
     skipNextSearchRef.current = true;
     setShowDropdown(false);
     setSearchQuery(s.main_text);
 
     if (s.latitude !== null && s.longitude !== null) {
+      const nextLat = Number(s.latitude.toFixed(6));
+      const nextLng = Number(s.longitude.toFixed(6));
       onChange({
         location: s.description,
-        latitude: Number(s.latitude.toFixed(6)),
-        longitude: Number(s.longitude.toFixed(6)),
+        latitude: nextLat,
+        longitude: nextLng,
         place_id: s.place_id,
       });
+      if (googleMapRef.current) {
+        googleMapRef.current.setZoom(16);
+      }
       return;
     }
 
@@ -212,18 +318,20 @@ export function MapLocationPicker({
   const maxTile = 2 ** zoom;
 
   const tiles: Array<{ key: string; x: number; y: number; offsetX: number; offsetY: number }> = [];
-  for (let dx = -1; dx <= 1; dx++) {
-    for (let dy = -1; dy <= 1; dy++) {
-      const tx = (((tileX + dx) % maxTile) + maxTile) % maxTile;
-      const ty = tileY + dy;
-      if (ty >= 0 && ty < maxTile) {
-        tiles.push({
-          key: `${zoom}-${tx}-${ty}`,
-          x: tx,
-          y: ty,
-          offsetX: dx * 256 - fracX,
-          offsetY: dy * 256 - fracY,
-        });
+  if (!useGoogle) {
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const tx = (((tileX + dx) % maxTile) + maxTile) % maxTile;
+        const ty = tileY + dy;
+        if (ty >= 0 && ty < maxTile) {
+          tiles.push({
+            key: `${zoom}-${tx}-${ty}`,
+            x: tx,
+            y: ty,
+            offsetX: dx * 256 - fracX,
+            offsetY: dy * 256 - fracY,
+          });
+        }
       }
     }
   }
@@ -232,7 +340,7 @@ export function MapLocationPicker({
     <div className={cn('space-y-3', className)}>
       {!readOnly ? (
         <div ref={searchWrapperRef} className="space-y-1.5">
-          <Label htmlFor="map-location-search">Search Location / Landmark (Ola Maps)</Label>
+          <Label htmlFor="map-location-search">Search Location / Landmark</Label>
           <div className="relative">
             <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-muted-foreground" />
             <Input
@@ -257,7 +365,7 @@ export function MapLocationPicker({
                 <button
                   key={s.place_id}
                   type="button"
-                  onClick={() => void handleSelectSuggestion(s)}
+                  onClick={() => handleSelectSuggestion(s)}
                   className="flex w-full items-start gap-2 border-b border-border px-3 py-2 text-left text-xs last:border-0 hover:bg-muted/60"
                 >
                   <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
@@ -275,76 +383,96 @@ export function MapLocationPicker({
       ) : null}
 
       <div className="relative overflow-hidden rounded-lg border border-border bg-muted/30">
-        <div
-          ref={mapContainerRef}
-          role={readOnly ? 'img' : 'button'}
-          aria-label="Project location map"
-          onClick={(e) => void handleMapClick(e)}
-          className={cn(
-            'relative h-56 w-full select-none overflow-hidden bg-slate-900/10',
-            !readOnly && 'cursor-crosshair',
-          )}
-        >
-          {tiles.map((t) => (
-            <img
-              key={t.key}
-              src={`https://tile.openstreetmap.org/${zoom}/${t.x}/${t.y}.png`}
-              alt=""
-              draggable={false}
-              className="pointer-events-none absolute h-64 w-64 max-w-none"
-              style={{
-                left: `calc(50% + ${t.offsetX}px)`,
-                top: `calc(50% + ${t.offsetY}px)`,
-              }}
-            />
-          ))}
-
-          {/* Center Pin */}
-          <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-full">
-            <div className="flex flex-col items-center">
-              <MapPin className="h-8 w-8 fill-primary text-primary-foreground drop-shadow-md" />
-              <span className="h-1.5 w-1.5 rounded-full bg-black/50" />
+        {useGoogle ? (
+          <div className="relative h-64 w-full bg-slate-900/10">
+            <div ref={googleContainerRef} className="h-full w-full" aria-label="Google project location map" />
+            {!googleReady ? (
+              <div className="absolute inset-0 flex items-center justify-center bg-muted/40 text-xs text-muted-foreground">
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Loading Google Maps...
+              </div>
+            ) : null}
+            <div className="pointer-events-none absolute bottom-2 left-2 rounded bg-background/90 px-2 py-1 text-[11px] font-mono text-foreground shadow">
+              {reversing
+                ? 'Resolving address...'
+                : `${value.latitude.toFixed(6)}, ${value.longitude.toFixed(6)}`}
             </div>
+            {!readOnly ? (
+              <div className="pointer-events-none absolute right-14 bottom-2 rounded bg-background/90 px-2 py-1 text-[11px] text-muted-foreground shadow">
+                Click or drag pin to set location
+              </div>
+            ) : null}
           </div>
-
-          {/* Zoom Controls */}
+        ) : (
           <div
-            className="absolute top-2 right-2 flex flex-col gap-1"
-            onClick={(e) => e.stopPropagation()}
+            ref={fallbackContainerRef}
+            role={readOnly ? 'img' : 'button'}
+            aria-label="Project location map"
+            onClick={(e) => void handleFallbackMapClick(e)}
+            className={cn(
+              'relative h-56 w-full select-none overflow-hidden bg-slate-900/10',
+              !readOnly && 'cursor-crosshair',
+            )}
           >
-            <Button
-              type="button"
-              size="icon"
-              variant="secondary"
-              className="h-7 w-7 shadow"
-              onClick={() => setZoom((z) => Math.min(18, z + 1))}
-              aria-label="Zoom in"
-            >
-              <Plus className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant="secondary"
-              className="h-7 w-7 shadow"
-              onClick={() => setZoom((z) => Math.max(10, z - 1))}
-              aria-label="Zoom out"
-            >
-              <Minus className="h-3.5 w-3.5" />
-            </Button>
-          </div>
+            {tiles.map((t) => (
+              <img
+                key={t.key}
+                src={`https://tile.openstreetmap.org/${zoom}/${t.x}/${t.y}.png`}
+                alt=""
+                draggable={false}
+                className="pointer-events-none absolute h-64 w-64 max-w-none"
+                style={{
+                  left: `calc(50% + ${t.offsetX}px)`,
+                  top: `calc(50% + ${t.offsetY}px)`,
+                }}
+              />
+            ))}
 
-          <div className="pointer-events-none absolute bottom-2 left-2 rounded bg-background/90 px-2 py-1 text-[11px] font-mono text-foreground shadow">
-            {reversing
-              ? 'Resolving address...'
-              : `${value.latitude.toFixed(6)}, ${value.longitude.toFixed(6)}`}
-          </div>
-          {!readOnly ? (
-            <div className="pointer-events-none absolute right-2 bottom-2 rounded bg-background/90 px-2 py-1 text-[11px] text-muted-foreground shadow">
-              Click map to pin exact location
+            <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-full">
+              <div className="flex flex-col items-center">
+                <MapPin className="h-8 w-8 fill-primary text-primary-foreground drop-shadow-md" />
+                <span className="h-1.5 w-1.5 rounded-full bg-black/50" />
+              </div>
             </div>
-          ) : null}
-        </div>
+
+            <div
+              className="absolute top-2 right-2 flex flex-col gap-1"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <Button
+                type="button"
+                size="icon"
+                variant="secondary"
+                className="h-7 w-7 shadow"
+                onClick={() => setZoom((z) => Math.min(18, z + 1))}
+                aria-label="Zoom in"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="secondary"
+                className="h-7 w-7 shadow"
+                onClick={() => setZoom((z) => Math.max(10, z - 1))}
+                aria-label="Zoom out"
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+
+            <div className="pointer-events-none absolute bottom-2 left-2 rounded bg-background/90 px-2 py-1 text-[11px] font-mono text-foreground shadow">
+              {reversing
+                ? 'Resolving address...'
+                : `${value.latitude.toFixed(6)}, ${value.longitude.toFixed(6)}`}
+            </div>
+            {!readOnly ? (
+              <div className="pointer-events-none absolute right-2 bottom-2 rounded bg-background/90 px-2 py-1 text-[11px] text-muted-foreground shadow">
+                Click map to pin exact location
+              </div>
+            ) : null}
+          </div>
+        )}
       </div>
 
       {!readOnly ? (

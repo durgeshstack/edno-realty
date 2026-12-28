@@ -19,6 +19,8 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { EdnoLogo } from '@/components/common/edno-logo';
+import { ThemeSwitcher } from '@/components/common/theme-switcher';
 import { apiClient, ApiClientError } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { PARTNER_CITIES_CATALOG, isValidIFSC, isValidPAN } from '../data/mock-partners-data';
@@ -283,7 +285,7 @@ export function PartnerRegisterWizard(): React.JSX.Element {
             A confirmation email has been sent to <strong>{email}</strong>. Once approved, you will receive a password setup link.
           </p>
           <Button variant="outline" asChild>
-            <Link href="/login">Go to Sign In</Link>
+            <Link href="/partners">Go to Partner Login</Link>
           </Button>
         </Card>
       </div>
@@ -291,42 +293,75 @@ export function PartnerRegisterWizard(): React.JSX.Element {
   }
 
   return (
-    <div className="mx-auto min-h-screen max-w-3xl space-y-6 p-6">
-      <div className="space-y-1 text-center">
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          Channel Partner Registration
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Apply to become an authorized real estate channel partner. Email verification only — no mobile OTP required.
-        </p>
-      </div>
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
+      <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-[1360px] items-center justify-between gap-4 px-4 md:px-6 lg:px-8">
+          <div className="flex items-center gap-3">
+            <Link href="/" aria-label="EDNO Realty Home" className="flex items-center">
+              <EdnoLogo variant="horizontal" className="h-7" />
+            </Link>
+            <span className="hidden h-4 w-px bg-border sm:inline-block" aria-hidden="true" />
+            <span className="hidden items-center gap-1.5 rounded-full bg-emerald-badge px-3 py-1 text-xs font-medium text-emerald-badge-foreground sm:inline-flex">
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              Partner Registration
+            </span>
+          </div>
 
-      {/* Progress steps */}
-      <div className="grid grid-cols-6 gap-2">
-        {STEPS.map((s) => {
-          const Icon = s.icon;
-          const active = step === s.id;
-          const done = step > s.id;
-          return (
-            <div
-              key={s.id}
-              className={cn(
-                'flex flex-col items-center gap-1 rounded-lg border p-2 text-center text-[11px] font-medium transition-colors',
-                active
-                  ? 'border-primary bg-primary/10 text-primary'
-                  : done
-                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                    : 'border-border bg-background text-muted-foreground',
-              )}
-            >
-              <Icon className="h-4 w-4" />
-              <span className="hidden sm:inline">{s.title}</span>
-            </div>
-          );
-        })}
-      </div>
+          <div className="flex items-center gap-2">
+            <ThemeSwitcher />
+            <Button asChild variant="outline" size="sm" className="hidden h-9 sm:inline-flex">
+              <Link href="/partner-status">Check Status</Link>
+            </Button>
+            <Button asChild variant="ghost" size="sm" className="h-9">
+              <Link href="/partners">
+                <ArrowLeft className="h-4 w-4" />
+                Partner Login
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </header>
 
-      <Card className="p-6">
+      <main className="mx-auto flex w-full max-w-[720px] flex-1 flex-col items-center gap-6 px-4 py-8 sm:px-6 md:py-10">
+        <div className="max-w-[540px] space-y-1.5 text-center">
+          <h1 className="text-2xl font-bold leading-8 tracking-[-0.4px] text-foreground">
+            Channel Partner Registration
+          </h1>
+          <p className="text-[13px] leading-[18px] text-muted-foreground">
+            Apply to become an authorized real estate channel partner. Email verification only — no
+            mobile OTP required.
+          </p>
+        </div>
+
+        {/* 6-Step Stepper */}
+        <nav
+          aria-label="Registration steps"
+          className="grid w-full grid-cols-3 gap-2 sm:grid-cols-6"
+        >
+          {STEPS.map((s) => {
+            const Icon = s.icon;
+            const active = step === s.id;
+            const done = step > s.id;
+            return (
+              <div
+                key={s.id}
+                className={cn(
+                  'flex flex-col items-center justify-center gap-1 rounded border px-2 py-3 text-center text-[11px] font-semibold transition-colors duration-150 ease-out',
+                  active
+                    ? 'border-primary bg-card text-foreground'
+                    : done
+                      ? 'border-emerald-badge-foreground/30 bg-emerald-badge text-emerald-badge-foreground'
+                      : 'border-border bg-surface-low text-muted-foreground',
+                )}
+              >
+                <Icon className="h-[18px] w-[18px]" />
+                <span>{s.title}</span>
+              </div>
+            );
+          })}
+        </nav>
+
+        <Card className="w-full p-6">
         {error ? (
           <div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
             {error}
@@ -700,7 +735,8 @@ export function PartnerRegisterWizard(): React.JSX.Element {
             {step < 6 && !sendingOtp ? <ArrowRight className="ml-1.5 h-4 w-4" /> : null}
           </Button>
         </div>
-      </Card>
+        </Card>
+      </main>
     </div>
   );
 }

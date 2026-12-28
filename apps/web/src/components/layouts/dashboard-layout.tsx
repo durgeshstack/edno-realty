@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Bell, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { filterNavigation, NAVIGATION_ITEMS } from '@/config/navigation';
+import { filterNavigation, getRoleLoginPath, NAVIGATION_ITEMS } from '@/config/navigation';
+import { apiClient } from '@/lib/api-client';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSidebarStore } from '@/stores/sidebar-store';
 import { Button } from '@/components/ui/button';
@@ -71,10 +72,10 @@ export function Sidebar() {
               href={item.href}
               onClick={() => setMobileOpen(false)}
               className={cn(
-                'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                'relative flex items-center gap-3 rounded px-3 py-2 text-sm font-medium transition-colors duration-150 ease-out',
                 active
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                  ? 'bg-active-tint text-active-tint-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-brand'
+                  : 'text-muted-foreground hover:bg-surface-low hover:text-foreground',
                 isCollapsed && 'justify-center px-2',
               )}
             >
@@ -120,10 +121,16 @@ export function Header() {
   const clearSession = useAuthStore((s) => s.clearSession);
   const setMobileOpen = useSidebarStore((s) => s.setMobileOpen);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    const loginPath = getRoleLoginPath(user?.role);
+    try {
+      await apiClient.post('/auth/logout', undefined, { skipAuth: true });
+    } catch {
+      // Clear local auth regardless
+    }
     clearSession();
     setMobileOpen(false);
-    router.push('/login');
+    router.push(loginPath);
   };
 
   return (
@@ -175,7 +182,7 @@ export function Header() {
           type="button"
           variant="ghost"
           size="sm"
-          onClick={handleLogout}
+          onClick={() => void handleLogout()}
           aria-label="Logout"
           className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
         >
@@ -201,7 +208,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
 export function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-muted/30 p-4 md:p-6">
+    <div className="relative flex min-h-screen items-center justify-center bg-background p-4 md:p-6">
       <div className="absolute right-4 top-4">
         <ThemeSwitcher />
       </div>

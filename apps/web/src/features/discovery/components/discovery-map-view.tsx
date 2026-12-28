@@ -1,9 +1,18 @@
 'use client';
 
 import * as React from 'react';
-import { Building2, LocateFixed, MapPin, Minus, Navigation, Plus, X } from 'lucide-react';
+import { Building2, Loader2, LocateFixed, MapPin, Minus, Navigation, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { resolveMediaUrl } from '@/lib/api-client';
+import {
+  GOOGLE_MAPS_DARK_STYLES,
+  hasGoogleMapsKey,
+  loadGoogleMaps,
+  type GoogleCircleInstance,
+  type GoogleMapInstance,
+  type GoogleMarkerInstance,
+  type GoogleMapsNamespace,
+} from '@/lib/google-maps';
 import { cn } from '@/lib/utils';
 import { fetchReverseGeocode } from '../api/discovery.api';
 import type {
@@ -29,8 +38,7 @@ function latLngToTilePoint(lat: number, lng: number, zoom: number) {
   const n = 2 ** zoom;
   const x = ((lng + 180) / 360) * n;
   const latRad = (lat * Math.PI) / 180;
-  const y =
-    ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
+  const y = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
   return { x, y };
 }
 
@@ -91,16 +99,57 @@ export function DiscoveryMapView({
   const [selectedProjectId, setSelectedProjectId] = React.useState<number | null>(null);
   const [locating, setLocating] = React.useState(false);
   const [containerSize, setContainerSize] = React.useState({ width: 720, height: 520 });
+  const [googleReady, setGoogleReady] = React.useState(false);
+  const [googleFailed, setGoogleFailed] = React.useState(false);
+
   const mapRef = React.useRef<HTMLDivElement | null>(null);
+  const googleContainerRef = React.useRef<HTMLDivElement | null>(null);
+  const gmapsNsRef = React.useRef<GoogleMapsNamespace | null>(null);
+  const googleMapRef = React.useRef<GoogleMapInstance | null>(null);
+  const projectMarkersRef = React.useRef<Map<number, GoogleMarkerInstance>>(new Map());
+  const originMarkerRef = React.useRef<GoogleMarkerInstance | null>(null);
+  const radiusCircleRef = React.useRef<GoogleCircleInstance | null>(null);
   const dragOriginRef = React.useRef<{ x: number; y: number; startTileX: number; startTileY: number } | null>(null);
   const movedDuringDragRef = React.useRef(false);
+
+  const useGoogle = hasGoogleMapsKey() && !googleFailed;
 
   const originLat = origin?.latitude;
   const originLng = origin?.longitude;
 
+  const handleSetOriginFromCoords = React.useCallback(
+    async (lat: number, lng: number) => {
+      let displayName = `Pinned (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+      let placeId: string | null = null;
+      try {
+        const resolved = await fetchReverseGeocode(lat, lng);
+        if (resolved.display_name) {
+          displayName = resolved.display_name;
+          placeId = resolved.place_id;
+        }
+      } catch {
+        // Keep coordinate label
+      }
+      onOriginChange({
+        display_name: displayName,
+        latitude: lat,
+        longitude: lng,
+        place_id: placeId,
+      });
+    },
+    [onOriginChange],
+  );
+
+  const setOriginRef = React.useRef(handleSetOriginFromCoords);
+  setOriginRef.current = handleSetOriginFromCoords;
+
+  const onHighlightRef = React.useRef(onHighlight);
+  onHighlightRef.current = onHighlight;
+
   React.useEffect(() => {
     if (typeof originLat === 'number' && typeof originLng === 'number') {
       setCenter({ lat: originLat, lng: originLng });
+      googleMapRef.current?.panTo({ lat: originLat, lng: originLng });
     }
   }, [originLat, originLng]);
 
@@ -117,6 +166,173 @@ export function DiscoveryMapView({
     return () => ro.disconnect();
   }, []);
 
+  // Initialize Google Map
+  React.useEffect(() => {
+    if (!useGoogle) return;
+    let cancelled = false;
+
+    void loadGoogleMaps().then((gmaps) => {
+      if (cancelled) return;
+      if (!gmaps || !googleContainerRef.current) {
+        setGoogleFailed(true);
+        return;
+      }
+
+      const isDark =
+        typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+
+      const map = new gmaps.Map(googleContainerRef.current, {
+        center: initialCenter,
+        zoom,
+        disableDefaultUI: true,
+        zoomControl: false,
+        streetViewControl: false,
+        mapTypeControl: false,
+        fullscreenControl: false,
+        styles: isDark ? GOOGLE_MAPS_DARK_STYLES : undefined,
+      });
+
+      map.addListener('click', (e) => {
+        const lat = e.latLng?.lat();
+        const lng = e.latLng?.lng();
+        if (typeof lat !== 'number' || typeof lng !== 'number') return;
+        void setOriginRef.current(Number(lat.toFixed(6)), Number(lng.toFixed(6)));
+      });
+
+      gmapsNsRef.current = gmaps;
+      googleMapRef.current = map;
+      setGoogleReady(true);
+    });
+
+    const markersMap = projectMarkersRef.current;
+    return () => {
+      cancelled = true;
+      for (const m of markersMap.values()) m.setMap(null);
+      markersMap.clear();
+      originMarkerRef.current?.setMap(null);
+      originMarkerRef.current = null;
+      radiusCircleRef.current?.setMap(null);
+      radiusCircleRef.current = null;
+      googleMapRef.current = null;
+      gmapsNsRef.current = null;
+    };
+  }, [useGoogle]);
+
+  // Sync Google Map project markers
+  React.useEffect(() => {
+    const gmaps = gmapsNsRef.current;
+    const map = googleMapRef.current;
+    if (!googleReady || !gmaps || !map) return;
+
+    const existing = projectMarkersRef.current;
+    const activeIds = new Set(geoProjects.map((p) => p.id));
+
+    for (const [id, marker] of existing.entries()) {
+      if (!activeIds.has(id)) {
+        marker.setMap(null);
+        existing.delete(id);
+      }
+    }
+
+    for (const p of geoProjects) {
+      const isActive = highlightedId === p.id || selectedProjectId === p.id;
+      const pinLabel = p.price_range.min ? formatCompactInr(p.price_range.min) : p.name.slice(0, 10);
+
+      let marker = existing.get(p.id);
+      if (!marker) {
+        marker = new gmaps.Marker({
+          position: { lat: p.latitude, lng: p.longitude },
+          map,
+          title: p.name,
+          label: {
+            text: pinLabel,
+            color: isActive ? '#111827' : '#ffffff',
+            fontSize: '11px',
+            fontWeight: '700',
+          },
+          icon: {
+            path: gmaps.SymbolPath.CIRCLE,
+            scale: 18,
+            fillColor: isActive ? '#d4a64a' : '#1e293b',
+            fillOpacity: 0.96,
+            strokeColor: isActive ? '#ffffff' : '#d4a64a',
+            strokeWeight: isActive ? 2.5 : 1.5,
+          },
+        });
+        marker.addListener('click', () => {
+          setSelectedProjectId(p.id);
+          onHighlightRef.current(p.id);
+        });
+        marker.addListener('mouseover', () => onHighlightRef.current(p.id));
+        marker.addListener('mouseout', () => onHighlightRef.current(null));
+        existing.set(p.id, marker);
+      } else {
+        marker.setPosition({ lat: p.latitude, lng: p.longitude });
+        marker.setZIndex(isActive ? 999 : 10);
+        marker.setLabel({
+          text: pinLabel,
+          color: isActive ? '#111827' : '#ffffff',
+          fontSize: '11px',
+          fontWeight: '700',
+        });
+        marker.setIcon({
+          path: gmaps.SymbolPath.CIRCLE,
+          scale: isActive ? 21 : 18,
+          fillColor: isActive ? '#d4a64a' : '#1e293b',
+          fillOpacity: 0.96,
+          strokeColor: isActive ? '#ffffff' : '#d4a64a',
+          strokeWeight: isActive ? 2.5 : 1.5,
+        });
+      }
+    }
+  }, [geoProjects, googleReady, highlightedId, selectedProjectId]);
+
+  // Sync Google Map origin marker & radius circle
+  React.useEffect(() => {
+    const gmaps = gmapsNsRef.current;
+    const map = googleMapRef.current;
+    if (!googleReady || !gmaps || !map) return;
+
+    if (origin) {
+      if (!originMarkerRef.current) {
+        originMarkerRef.current = new gmaps.Marker({
+          position: { lat: origin.latitude, lng: origin.longitude },
+          map,
+          title: 'Search Origin',
+          zIndex: 1000,
+        });
+      } else {
+        originMarkerRef.current.setPosition({ lat: origin.latitude, lng: origin.longitude });
+        originMarkerRef.current.setMap(map);
+      }
+
+      if (radiusKm) {
+        if (!radiusCircleRef.current) {
+          radiusCircleRef.current = new gmaps.Circle({
+            map,
+            center: { lat: origin.latitude, lng: origin.longitude },
+            radius: radiusKm * 1000,
+            fillColor: '#d4a64a',
+            fillOpacity: 0.14,
+            strokeColor: '#d4a64a',
+            strokeOpacity: 0.85,
+            strokeWeight: 2,
+            clickable: false,
+          });
+        } else {
+          radiusCircleRef.current.setCenter({ lat: origin.latitude, lng: origin.longitude });
+          radiusCircleRef.current.setRadius(radiusKm * 1000);
+          radiusCircleRef.current.setMap(map);
+        }
+      } else {
+        radiusCircleRef.current?.setMap(null);
+      }
+    } else {
+      originMarkerRef.current?.setMap(null);
+      radiusCircleRef.current?.setMap(null);
+    }
+  }, [googleReady, origin, radiusKm]);
+
   const centerTile = latLngToTilePoint(center.lat, center.lng, zoom);
   const tileX = Math.floor(centerTile.x);
   const tileY = Math.floor(centerTile.y);
@@ -124,21 +340,23 @@ export function DiscoveryMapView({
   const fracY = (centerTile.y - tileY) * 256;
   const maxTile = 2 ** zoom;
 
-  const tilesXRange = Math.ceil(containerSize.width / 512) + 1;
-  const tilesYRange = Math.ceil(containerSize.height / 512) + 1;
   const tiles: Array<{ key: string; x: number; y: number; offsetX: number; offsetY: number }> = [];
-  for (let dx = -tilesXRange; dx <= tilesXRange; dx++) {
-    for (let dy = -tilesYRange; dy <= tilesYRange; dy++) {
-      const tx = (((tileX + dx) % maxTile) + maxTile) % maxTile;
-      const ty = tileY + dy;
-      if (ty >= 0 && ty < maxTile) {
-        tiles.push({
-          key: `${zoom}-${tx}-${ty}`,
-          x: tx,
-          y: ty,
-          offsetX: dx * 256 - fracX,
-          offsetY: dy * 256 - fracY,
-        });
+  if (!useGoogle) {
+    const tilesXRange = Math.ceil(containerSize.width / 512) + 1;
+    const tilesYRange = Math.ceil(containerSize.height / 512) + 1;
+    for (let dx = -tilesXRange; dx <= tilesXRange; dx++) {
+      for (let dy = -tilesYRange; dy <= tilesYRange; dy++) {
+        const tx = (((tileX + dx) % maxTile) + maxTile) % maxTile;
+        const ty = tileY + dy;
+        if (ty >= 0 && ty < maxTile) {
+          tiles.push({
+            key: `${zoom}-${tx}-${ty}`,
+            x: tx,
+            y: ty,
+            offsetX: dx * 256 - fracX,
+            offsetY: dy * 256 - fracY,
+          });
+        }
       }
     }
   }
@@ -154,8 +372,8 @@ export function DiscoveryMapView({
     [centerTile.x, centerTile.y, zoom],
   );
 
-  // Cluster nearby pins cleanly on zoom-out
   const clusters = React.useMemo<MarkerCluster[]>(() => {
+    if (useGoogle) return [];
     const thresholdPx = zoom <= 10 ? 64 : zoom <= 12 ? 42 : 24;
     const out: MarkerCluster[] = [];
 
@@ -190,11 +408,11 @@ export function DiscoveryMapView({
       }
     }
     return out;
-  }, [containerSize.height, containerSize.width, geoProjects, projectToOffset, zoom]);
+  }, [containerSize.height, containerSize.width, geoProjects, projectToOffset, useGoogle, zoom]);
 
-  const originOffset = origin ? projectToOffset(origin.latitude, origin.longitude) : null;
+  const originOffset = !useGoogle && origin ? projectToOffset(origin.latitude, origin.longitude) : null;
   const radiusPixelDiameter =
-    origin && radiusKm
+    !useGoogle && origin && radiusKm
       ? Math.max(24, (radiusKm * 1000 * 2) / metersPerPixel(origin.latitude, zoom))
       : null;
 
@@ -203,23 +421,11 @@ export function DiscoveryMapView({
       ? projects.find((p) => p.id === selectedProjectId) ?? null
       : null;
 
-  const handleSetOriginFromCoords = async (lat: number, lng: number) => {
-    let displayName = `Pinned (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
-    let placeId: string | null = null;
-    try {
-      const resolved = await fetchReverseGeocode(lat, lng);
-      if (resolved.display_name) {
-        displayName = resolved.display_name;
-        placeId = resolved.place_id;
-      }
-    } catch {
-      // Keep coordinate label
-    }
-    onOriginChange({
-      display_name: displayName,
-      latitude: lat,
-      longitude: lng,
-      place_id: placeId,
+  const handleZoomChange = (delta: number) => {
+    setZoom((z) => {
+      const next = Math.max(5, Math.min(18, z + delta));
+      googleMapRef.current?.setZoom(next);
+      return next;
     });
   };
 
@@ -276,6 +482,8 @@ export function DiscoveryMapView({
         const lng = Number(pos.coords.longitude.toFixed(6));
         setCenter({ lat, lng });
         setZoom(13);
+        googleMapRef.current?.panTo({ lat, lng });
+        googleMapRef.current?.setZoom(13);
         await handleSetOriginFromCoords(lat, lng);
         setLocating(false);
       },
@@ -288,123 +496,137 @@ export function DiscoveryMapView({
     <div className="grid grid-cols-1 gap-4 overflow-hidden rounded-2xl border border-border bg-card shadow-card lg:grid-cols-[1.55fr_1fr]">
       {/* Map Panel */}
       <div className="relative h-[440px] overflow-hidden bg-portal-surface-low lg:h-[600px]">
-        <div
-          ref={mapRef}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerLeave={handlePointerUp}
-          onClick={handleMapClick}
-          className="relative h-full w-full cursor-grab select-none overflow-hidden active:cursor-grabbing"
-          role="region"
-          aria-label="Interactive project map"
-        >
-          {tiles.map((t) => (
-            <img
-              key={t.key}
-              src={`https://tile.openstreetmap.org/${zoom}/${t.x}/${t.y}.png`}
-              alt=""
-              draggable={false}
-              className="pointer-events-none absolute h-64 w-64 max-w-none"
-              style={{
-                left: `calc(50% + ${t.offsetX}px)`,
-                top: `calc(50% + ${t.offsetY}px)`,
-              }}
-            />
-          ))}
-
-          {/* Radius Circle Overlay */}
-          {originOffset && radiusPixelDiameter ? (
+        {useGoogle ? (
+          <div className="relative h-full w-full">
             <div
-              className="pointer-events-none absolute rounded-full border-2 border-gold bg-gold/15 transition-all"
-              style={{
-                width: radiusPixelDiameter,
-                height: radiusPixelDiameter,
-                left: `calc(50% + ${originOffset.x}px)`,
-                top: `calc(50% + ${originOffset.y}px)`,
-                transform: 'translate(-50%, -50%)',
-              }}
+              ref={googleContainerRef}
+              className="h-full w-full"
+              role="region"
+              aria-label="Interactive Google project map"
             />
-          ) : null}
-
-          {/* Origin Marker */}
-          {originOffset ? (
-            <div
-              className="pointer-events-none absolute z-20"
-              style={{
-                left: `calc(50% + ${originOffset.x}px)`,
-                top: `calc(50% + ${originOffset.y}px)`,
-                transform: 'translate(-50%, -100%)',
-              }}
-            >
-              <div className="flex flex-col items-center">
-                <span className="mb-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground shadow">
-                  Origin
-                </span>
-                <MapPin className="h-7 w-7 fill-gold text-primary drop-shadow-md" />
+            {!googleReady ? (
+              <div className="absolute inset-0 flex items-center justify-center bg-muted/40 text-xs text-muted-foreground">
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Loading Google Maps...
               </div>
-            </div>
-          ) : null}
+            ) : null}
+          </div>
+        ) : (
+          <div
+            ref={mapRef}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerLeave={handlePointerUp}
+            onClick={handleMapClick}
+            className="relative h-full w-full cursor-grab select-none overflow-hidden active:cursor-grabbing"
+            role="region"
+            aria-label="Interactive project map"
+          >
+            {tiles.map((t) => (
+              <img
+                key={t.key}
+                src={`https://tile.openstreetmap.org/${zoom}/${t.x}/${t.y}.png`}
+                alt=""
+                draggable={false}
+                className="pointer-events-none absolute h-64 w-64 max-w-none"
+                style={{
+                  left: `calc(50% + ${t.offsetX}px)`,
+                  top: `calc(50% + ${t.offsetY}px)`,
+                }}
+              />
+            ))}
 
-          {/* Project Pins / Clusters */}
-          {clusters.map((cluster) => {
-            if (cluster.items.length > 1) {
+            {originOffset && radiusPixelDiameter ? (
+              <div
+                className="pointer-events-none absolute rounded-full border-2 border-gold bg-gold/15 transition-all"
+                style={{
+                  width: radiusPixelDiameter,
+                  height: radiusPixelDiameter,
+                  left: `calc(50% + ${originOffset.x}px)`,
+                  top: `calc(50% + ${originOffset.y}px)`,
+                  transform: 'translate(-50%, -50%)',
+                }}
+              />
+            ) : null}
+
+            {originOffset ? (
+              <div
+                className="pointer-events-none absolute z-20"
+                style={{
+                  left: `calc(50% + ${originOffset.x}px)`,
+                  top: `calc(50% + ${originOffset.y}px)`,
+                  transform: 'translate(-50%, -100%)',
+                }}
+              >
+                <div className="flex flex-col items-center">
+                  <span className="mb-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground shadow">
+                    Origin
+                  </span>
+                  <MapPin className="h-7 w-7 fill-gold text-primary drop-shadow-md" />
+                </div>
+              </div>
+            ) : null}
+
+            {clusters.map((cluster) => {
+              if (cluster.items.length > 1) {
+                return (
+                  <button
+                    key={cluster.key}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setCenter({ lat: cluster.lat, lng: cluster.lng });
+                      setZoom((z) => Math.min(17, z + 2));
+                    }}
+                    style={{
+                      left: `calc(50% + ${cluster.pixelX}px)`,
+                      top: `calc(50% + ${cluster.pixelY}px)`,
+                      transform: 'translate(-50%, -50%)',
+                    }}
+                    className="absolute z-20 flex h-10 min-w-10 items-center justify-center rounded-full border-2 border-card bg-primary px-2 text-xs font-bold tabular-nums text-primary-foreground shadow-lg transition-transform hover:scale-110"
+                    title={`${cluster.items.length} projects — click to zoom in`}
+                  >
+                    {cluster.items.length}
+                  </button>
+                );
+              }
+
+              const p = cluster.items[0]!;
+              const isActive = highlightedId === p.id || selectedProjectId === p.id;
+              const pinPrice = p.price_range.min
+                ? formatCompactInr(p.price_range.min)
+                : p.name.slice(0, 12);
+
               return (
                 <button
-                  key={cluster.key}
+                  key={p.id}
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setCenter({ lat: cluster.lat, lng: cluster.lng });
-                    setZoom((z) => Math.min(17, z + 2));
+                    setSelectedProjectId(p.id);
+                    onHighlight(p.id);
                   }}
+                  onMouseEnter={() => onHighlight(p.id)}
+                  onMouseLeave={() => onHighlight(null)}
                   style={{
                     left: `calc(50% + ${cluster.pixelX}px)`,
                     top: `calc(50% + ${cluster.pixelY}px)`,
-                    transform: 'translate(-50%, -50%)',
+                    transform: 'translate(-50%, -100%)',
                   }}
-                  className="absolute z-20 flex h-10 min-w-10 items-center justify-center rounded-full border-2 border-card bg-primary px-2 text-xs font-bold tabular-nums text-primary-foreground shadow-lg transition-transform hover:scale-110"
-                  title={`${cluster.items.length} projects — click to zoom in`}
+                  className={cn(
+                    'absolute z-20 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-bold tabular-nums shadow-md transition-all',
+                    isActive
+                      ? 'z-30 scale-110 border-gold bg-gold text-primary'
+                      : 'border-border bg-card text-foreground hover:border-gold hover:bg-primary hover:text-primary-foreground',
+                  )}
                 >
-                  {cluster.items.length}
+                  {pinPrice}
                 </button>
               );
-            }
-
-            const p = cluster.items[0]!;
-            const isActive = highlightedId === p.id || selectedProjectId === p.id;
-            const pinPrice = p.price_range.min
-              ? formatCompactInr(p.price_range.min)
-              : p.name.slice(0, 12);
-
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSelectedProjectId(p.id);
-                  onHighlight(p.id);
-                }}
-                onMouseEnter={() => onHighlight(p.id)}
-                onMouseLeave={() => onHighlight(null)}
-                style={{
-                  left: `calc(50% + ${cluster.pixelX}px)`,
-                  top: `calc(50% + ${cluster.pixelY}px)`,
-                  transform: 'translate(-50%, -100%)',
-                }}
-                className={cn(
-                  'absolute z-20 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-bold tabular-nums shadow-md transition-all',
-                  isActive
-                    ? 'z-30 scale-110 border-gold bg-gold text-primary'
-                    : 'border-border bg-card text-foreground hover:border-gold hover:bg-primary hover:text-primary-foreground',
-                )}
-              >
-                {pinPrice}
-              </button>
-            );
-          })}
-        </div>
+            })}
+          </div>
+        )}
 
         {/* Map Controls */}
         <div className="absolute top-3 right-3 z-30 flex flex-col gap-1.5">
@@ -413,7 +635,7 @@ export function DiscoveryMapView({
             variant="secondary"
             size="icon"
             className="h-8 w-8 bg-card shadow"
-            onClick={() => setZoom((z) => Math.min(18, z + 1))}
+            onClick={() => handleZoomChange(1)}
             aria-label="Zoom in"
           >
             <Plus className="h-4 w-4" />
@@ -423,7 +645,7 @@ export function DiscoveryMapView({
             variant="secondary"
             size="icon"
             className="h-8 w-8 bg-card shadow"
-            onClick={() => setZoom((z) => Math.max(5, z - 1))}
+            onClick={() => handleZoomChange(-1)}
             aria-label="Zoom out"
           >
             <Minus className="h-4 w-4" />
@@ -528,7 +750,12 @@ export function DiscoveryMapView({
                   setSelectedProjectId(p.id);
                   if (typeof p.latitude === 'number' && typeof p.longitude === 'number') {
                     setCenter({ lat: p.latitude, lng: p.longitude });
-                    setZoom((z) => Math.max(z, 13));
+                    setZoom((z) => {
+                      const next = Math.max(z, 13);
+                      googleMapRef.current?.panTo({ lat: p.latitude!, lng: p.longitude! });
+                      googleMapRef.current?.setZoom(next);
+                      return next;
+                    });
                   }
                 }}
                 className={cn(
