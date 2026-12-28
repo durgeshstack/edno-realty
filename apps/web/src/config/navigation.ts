@@ -115,6 +115,20 @@ export function getRoleLoginPath(role?: string | null): string {
   }
 }
 
+export function getLoginPathForPathname(pathname?: string | null): string {
+  if (!pathname) return '/staff/login';
+  if (pathname === '/builder' || pathname.startsWith('/builder/')) {
+    return '/builders';
+  }
+  if (pathname === '/partner' || pathname.startsWith('/partner/')) {
+    return '/partners';
+  }
+  if (pathname === '/account' || pathname.startsWith('/account/')) {
+    return '/login';
+  }
+  return '/staff/login';
+}
+
 /**
  * Legacy / default navigation config used by the generic foundation shell.
  */
