@@ -75,7 +75,10 @@ const envSchema = z.object({
   RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(100),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(60000),
 
-  // Ola Maps (Backend Only)
+  // Google Maps (Backend Only)
+  GOOGLE_MAPS_API_KEY: z.string().optional().default(''),
+
+  // Ola Maps (Backend Only — fallback)
   OLA_MAP_CLIENT_SECRET: z.string().optional().default(''),
   OLA_MAP_CLIENT_ID: z.string().optional().default(''),
   OLA_MAP_API_KEY: z.string().optional().default(''),

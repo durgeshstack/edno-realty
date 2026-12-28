@@ -76,6 +76,37 @@ async function getOlaAuthHeadersOrKey(): Promise<{
   return { headers: {}, apiKeyQuery: '' };
 }
 
+async function resolveGooglePlaceLatLng(
+  placeId: string,
+): Promise<{ lat: number; lng: number } | null> {
+  if (!env.GOOGLE_MAPS_API_KEY || !placeId) return null;
+  try {
+    const res = await fetch(
+      `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`,
+      {
+        headers: {
+          'X-Goog-Api-Key': env.GOOGLE_MAPS_API_KEY,
+          'X-Goog-FieldMask': 'location',
+        },
+        signal: AbortSignal.timeout(4000),
+      },
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      location?: { latitude?: number; longitude?: number };
+    };
+    if (
+      typeof data.location?.latitude === 'number' &&
+      typeof data.location?.longitude === 'number'
+    ) {
+      return { lat: data.location.latitude, lng: data.location.longitude };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export async function autocompletePlaces(
   query: string,
   lat?: number,
@@ -84,7 +115,69 @@ export async function autocompletePlaces(
   const q = query.trim();
   if (q.length < 2) return [];
 
-  // 1. Try Ola Maps Autocomplete if configured
+  // 1. Try Google Places API (New) if configured
+  if (env.GOOGLE_MAPS_API_KEY) {
+    try {
+      const body: Record<string, unknown> = { input: q };
+      if (lat !== undefined && lng !== undefined) {
+        body.locationBias = {
+          circle: {
+            center: { latitude: lat, longitude: lng },
+            radius: 50000,
+          },
+        };
+      }
+      const res = await fetch('https://places.googleapis.com/v1/places:autocomplete', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': env.GOOGLE_MAPS_API_KEY,
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          suggestions?: Array<{
+            placePrediction?: {
+              placeId?: string;
+              text?: { text?: string };
+              structuredFormat?: {
+                mainText?: { text?: string };
+                secondaryText?: { text?: string };
+              };
+            };
+          }>;
+        };
+        const predictions = (data.suggestions ?? [])
+          .map((s) => s.placePrediction)
+          .filter((p): p is NonNullable<typeof p> => Boolean(p?.placeId))
+          .slice(0, 6);
+
+        if (predictions.length > 0) {
+          const resolved = await Promise.all(
+            predictions.map(async (p) => {
+              const coords = await resolveGooglePlaceLatLng(p.placeId!);
+              const full = p.text?.text ?? q;
+              return {
+                place_id: p.placeId!,
+                description: full,
+                main_text: p.structuredFormat?.mainText?.text ?? full,
+                secondary_text: p.structuredFormat?.secondaryText?.text ?? '',
+                latitude: coords ? coords.lat : null,
+                longitude: coords ? coords.lng : null,
+              };
+            }),
+          );
+          return resolved;
+        }
+      }
+    } catch {
+      // Fallback to Ola Maps / Nominatim below
+    }
+  }
+
+  // 2. Try Ola Maps Autocomplete if configured
   if (env.OLA_MAP_API_KEY || env.OLA_MAP_CLIENT_SECRET) {
     try {
       const { headers, apiKeyQuery } = await getOlaAuthHeadersOrKey();
@@ -160,7 +253,38 @@ export async function autocompletePlaces(
 }
 
 export async function reverseGeocode(lat: number, lng: number): Promise<ReverseGeocodeResult> {
-  // 1. Try Ola Maps Reverse Geocode if configured
+  // 1. Try Google Geocoding API if configured
+  if (env.GOOGLE_MAPS_API_KEY) {
+    try {
+      const params = new URLSearchParams({
+        latlng: `${lat},${lng}`,
+        key: env.GOOGLE_MAPS_API_KEY,
+      });
+      const res = await fetch(
+        `https://maps.googleapis.com/maps/api/geocode/json?${params.toString()}`,
+        { signal: AbortSignal.timeout(5000) },
+      );
+      if (res.ok) {
+        const data = (await res.json()) as {
+          status?: string;
+          results?: Array<{ formatted_address?: string; place_id?: string }>;
+        };
+        const first = data.results?.[0];
+        if (data.status === 'OK' && first?.formatted_address) {
+          return {
+            formatted_address: first.formatted_address,
+            place_id: first.place_id ?? null,
+            latitude: lat,
+            longitude: lng,
+          };
+        }
+      }
+    } catch {
+      // Fallback to Ola Maps / Nominatim below
+    }
+  }
+
+  // 2. Try Ola Maps Reverse Geocode if configured
   if (env.OLA_MAP_API_KEY || env.OLA_MAP_CLIENT_SECRET) {
     try {
       const { headers, apiKeyQuery } = await getOlaAuthHeadersOrKey();
