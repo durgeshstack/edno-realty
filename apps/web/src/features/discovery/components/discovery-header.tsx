@@ -43,8 +43,8 @@ export function DiscoveryHeader({
   );
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-portal-surface/95 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-4 px-4 md:px-6 lg:px-8">
+    <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-[1360px] items-center justify-between gap-4 px-4 md:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-3 md:gap-4">
           <Link href="/" className="flex shrink-0 items-center" aria-label="EDNO Realty Home">
             <EdnoLogo variant="horizontal" className="h-7" />
@@ -74,37 +74,27 @@ export function DiscoveryHeader({
 
         <nav
           aria-label="Primary Navigation"
-          className="hidden items-center gap-5 xl:flex"
+          className="hidden h-16 items-center gap-6 xl:flex"
         >
           <a
             href="#projects"
-            className="text-sm font-semibold text-foreground transition-colors hover:text-gold"
+            className="relative inline-flex h-16 items-center text-[13px] font-medium text-foreground transition-colors"
           >
             Projects
+            <span
+              aria-hidden="true"
+              className="absolute bottom-0 left-0 right-0 h-[3px] rounded-full bg-brand"
+            />
           </a>
-          <button
-            type="button"
-            onClick={() => onQuickTypeSelect('residential', undefined)}
-            className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            Residential
-          </button>
-          <button
-            type="button"
-            onClick={() => onQuickTypeSelect('commercial', undefined)}
-            className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            Commercial
-          </button>
           <Link
             href="/builders"
-            className="whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex h-16 items-center whitespace-nowrap text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             For Builders
           </Link>
           <Link
             href="/partners"
-            className="whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex h-16 items-center whitespace-nowrap text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             For Partners
           </Link>
@@ -115,18 +105,20 @@ export function DiscoveryHeader({
 
           <Button
             asChild
-            variant="outline"
-            size="pill"
-            className="hidden h-8 border-border bg-card px-3.5 text-xs font-medium hover:border-ring/60 md:inline-flex"
+            variant="ghost"
+            size="sm"
+            className="hidden h-8 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground md:inline-flex"
           >
             <Link href="/partner-register">Partner Register</Link>
           </Button>
 
+          <span className="hidden h-4 w-px bg-border md:inline-block" aria-hidden="true" />
+
           <Button
             asChild
             variant="outline"
-            size="pill"
-            className="hidden h-8 border-border bg-card px-3.5 text-xs font-medium hover:border-ring/60 sm:inline-flex"
+            size="sm"
+            className="hidden h-8 rounded border-border bg-card px-3.5 text-xs font-medium hover:border-ring/60 sm:inline-flex"
           >
             {isAuthenticated ? (
               <Link href={dashboardHref}>Dashboard</Link>
@@ -139,7 +131,7 @@ export function DiscoveryHeader({
             type="button"
             size="sm"
             onClick={onOpenCallback}
-            className="hidden h-8 rounded-lg px-3.5 text-xs font-semibold sm:inline-flex"
+            className="hidden h-8 rounded px-3.5 text-xs font-semibold sm:inline-flex"
           >
             Request Callback
           </Button>
