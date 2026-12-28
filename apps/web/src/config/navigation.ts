@@ -469,6 +469,12 @@ export function getBuilderSidebarConfig(builderName = 'Builder Portal'): Sidebar
             href: '/builder/commission-rules',
             icon: ScrollText,
           },
+          {
+            id: 'builder-lead-charges',
+            label: 'My Lead Charges',
+            href: '/builder/lead-charges',
+            icon: Banknote,
+          },
         ],
       },
       {
@@ -609,6 +615,12 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
             icon: Building2,
           },
           {
+            id: 'sa-lead-sales',
+            label: 'Lead Sales',
+            href: '/super-admin/finance/lead-sales',
+            icon: Banknote,
+          },
+          {
             id: 'sa-clawbacks',
             label: 'Clawbacks',
             href: '/super-admin/finance/clawbacks',
@@ -700,6 +712,12 @@ export function getAccountantSidebarConfig(subtitle = 'Finance Portal'): Sidebar
             label: 'Builder Commission Rule',
             href: '/accountant/builder-commission-rules',
             icon: ScrollText,
+          },
+          {
+            id: 'acc-lead-sales',
+            label: 'Lead Sales',
+            href: '/accountant/lead-sales',
+            icon: Banknote,
           },
           {
             id: 'acc-partner-commission',

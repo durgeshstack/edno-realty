@@ -72,3 +72,7 @@ export const cceTransferToSalesSchema = z.object({
   reason: z.string().trim().max(500).optional(),
   notes: z.string().trim().max(1000).optional(),
 });
+
+export const cceTransferToBuilderSchema = z.object({
+  notes: z.string().trim().max(1000).optional(),
+});

@@ -57,7 +57,11 @@ interface ApproveProjectModalProps {
   project: ProjectRecord | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onConfirm: (builderCommissionPercent: number) => void;
+  onConfirm: (options: {
+    billing_model: 'commission' | 'lead_sale';
+    builder_commission_percent?: number;
+    lead_price?: number;
+  }) => void;
 }
 
 export function ApproveProjectModal({
@@ -66,15 +70,21 @@ export function ApproveProjectModal({
   onOpenChange,
   onConfirm,
 }: ApproveProjectModalProps): React.JSX.Element {
+  const [billingModel, setBillingModel] = React.useState<'commission' | 'lead_sale'>('commission');
   const [commissionPct, setCommissionPct] = React.useState('');
+  const [leadPrice, setLeadPrice] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (open) {
-      setCommissionPct('');
+      setBillingModel(project?.billing_model === 'lead_sale' ? 'lead_sale' : 'commission');
+      setCommissionPct(
+        project?.builder_commission_percent ? String(project.builder_commission_percent) : '',
+      );
+      setLeadPrice(project?.lead_price ? String(project.lead_price) : '');
       setError(null);
     }
-  }, [open, project?.id]);
+  }, [open, project?.id, project?.billing_model, project?.builder_commission_percent, project?.lead_price]);
 
   if (!project) return <></>;
   return (
@@ -89,26 +99,95 @@ export function ApproveProjectModal({
         <div className="space-y-3">
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground">
-              Default Builder Commission (%) <span className="text-destructive">*</span>
+              Billing Model <span className="text-destructive">*</span>
             </label>
-            <input
-              type="number"
-              step="0.01"
-              min="0.01"
-              max="100"
-              value={commissionPct}
-              onChange={(e) => {
-                setCommissionPct(e.target.value);
-                setError(null);
-              }}
-              placeholder="e.g. 3.5"
-              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            />
-            <p className="text-[11px] text-muted-foreground">
-              Required before publishing so no booking is confirmed without a commission rule.
-            </p>
-            {error ? <p className="text-[11px] text-destructive">{error}</p> : null}
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setBillingModel('commission');
+                  setError(null);
+                }}
+                className={cn(
+                  'rounded-md border px-3 py-2 text-left text-xs transition-colors',
+                  billingModel === 'commission'
+                    ? 'border-primary bg-primary/10 font-semibold text-foreground'
+                    : 'border-border bg-background text-muted-foreground hover:bg-muted',
+                )}
+              >
+                <div>Commission (%)</div>
+                <div className="text-[10px] font-normal text-muted-foreground">
+                  Pay on confirmed booking
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setBillingModel('lead_sale');
+                  setError(null);
+                }}
+                className={cn(
+                  'rounded-md border px-3 py-2 text-left text-xs transition-colors',
+                  billingModel === 'lead_sale'
+                    ? 'border-primary bg-primary/10 font-semibold text-foreground'
+                    : 'border-border bg-background text-muted-foreground hover:bg-muted',
+                )}
+              >
+                <div>Lead Sale (₹)</div>
+                <div className="text-[10px] font-normal text-muted-foreground">
+                  Pay per qualified lead
+                </div>
+              </button>
+            </div>
           </div>
+
+          {billingModel === 'commission' ? (
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-foreground">
+                Default Builder Commission (%) <span className="text-destructive">*</span>
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                max="100"
+                value={commissionPct}
+                onChange={(e) => {
+                  setCommissionPct(e.target.value);
+                  setError(null);
+                }}
+                placeholder="e.g. 3.5"
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Required before publishing so no booking is confirmed without a commission rule.
+              </p>
+              {error ? <p className="text-[11px] text-destructive">{error}</p> : null}
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-foreground">
+                Price per Qualified Lead (₹) <span className="text-destructive">*</span>
+              </label>
+              <input
+                type="number"
+                step="1"
+                min="1"
+                value={leadPrice}
+                onChange={(e) => {
+                  setLeadPrice(e.target.value);
+                  setError(null);
+                }}
+                placeholder="e.g. 1000"
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Postpaid charge billed each time a Call Center Executive transfers a qualified lead to the Builder. No partner payout or booking commission applies.
+              </p>
+              {error ? <p className="text-[11px] text-destructive">{error}</p> : null}
+            </div>
+          )}
+
           <div className="space-y-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-foreground">
             <p className="font-semibold">Once approved:</p>
             <ul className="space-y-1.5 text-muted-foreground">
@@ -122,7 +201,9 @@ export function ApproveProjectModal({
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                Inventory ({project.units.total} units) becomes bookable
+                {billingModel === 'lead_sale'
+                  ? 'Qualified leads are sent directly to the Builder'
+                  : `Inventory (${project.units.total} units) becomes bookable`}
               </li>
             </ul>
           </div>
@@ -134,12 +215,22 @@ export function ApproveProjectModal({
           <Button
             type="button"
             onClick={() => {
+              if (billingModel === 'lead_sale') {
+                const parsedLeadPrice = Number(leadPrice);
+                if (!leadPrice.trim() || !Number.isFinite(parsedLeadPrice) || parsedLeadPrice <= 0) {
+                  setError('Enter a valid price per qualified lead greater than 0.');
+                  return;
+                }
+                onConfirm({ billing_model: 'lead_sale', lead_price: parsedLeadPrice });
+                onOpenChange(false);
+                return;
+              }
               const parsed = Number(commissionPct);
               if (!commissionPct.trim() || !Number.isFinite(parsed) || parsed <= 0 || parsed > 100) {
                 setError('Enter a valid commission percentage between 0.01 and 100.');
                 return;
               }
-              onConfirm(parsed);
+              onConfirm({ billing_model: 'commission', builder_commission_percent: parsed });
               onOpenChange(false);
             }}
           >

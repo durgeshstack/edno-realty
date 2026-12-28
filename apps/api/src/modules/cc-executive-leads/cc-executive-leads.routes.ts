@@ -19,6 +19,7 @@ export async function ccExecutiveLeadsRoutes(app: FastifyInstance): Promise<void
   app.post('/:id/escalate', { preHandler }, ccExecutiveLeadsController.escalate);
   app.get('/:id/sales-executives', { preHandler }, ccExecutiveLeadsController.salesExecutives);
   app.post('/:id/transfer-to-sales', { preHandler }, ccExecutiveLeadsController.transferToSales);
+  app.post('/:id/transfer-to-builder', { preHandler }, ccExecutiveLeadsController.transferToBuilder);
   app.get('/:id/calls', { preHandler }, ccExecutiveLeadsController.calls);
   app.get('/:id/follow-ups', { preHandler }, ccExecutiveLeadsController.followups);
   app.get('/:id/site-visits', { preHandler }, ccExecutiveLeadsController.siteVisits);

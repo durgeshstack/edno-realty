@@ -39,6 +39,7 @@ import { partnerNotificationsRoutes } from './modules/partner-notifications/part
 import { builderBookingsRoutes } from './modules/builder-bookings/builder-bookings.routes.js';
 import { builderCommissionRoutes } from './modules/builder-commission/builder-commission.routes.js';
 import { builderCommissionRulesRoutes } from './modules/builder-commission-rules/builder-commission-rules.routes.js';
+import { builderLeadSalesRoutes } from './modules/builder-lead-sales/builder-lead-sales.routes.js';
 import { partnerCommissionRulesRoutes } from './modules/partner-commission-rules/partner-commission-rules.routes.js';
 import { projectConfigurationsRoutes } from './modules/project-configurations/project-configurations.routes.js';
 import { builderDashboardRoutes } from './modules/builder-dashboard/builder-dashboard.routes.js';
@@ -292,6 +293,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(builderCommissionRoutes, { prefix: `${env.API_PREFIX}/builder/commission` });
   await app.register(builderCommissionRulesRoutes, {
     prefix: `${env.API_PREFIX}/builder-commission-rules`,
+  });
+  await app.register(builderLeadSalesRoutes, {
+    prefix: `${env.API_PREFIX}/builder-lead-sales`,
   });
   await app.register(partnerCommissionRulesRoutes, {
     prefix: `${env.API_PREFIX}/partner-commission-rules`,

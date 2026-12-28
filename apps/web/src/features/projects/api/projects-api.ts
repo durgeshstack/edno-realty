@@ -15,11 +15,17 @@ export const projectsApi = {
   approve: async (
     id: number,
     internalNotes?: string,
-    builderCommissionPercent?: number,
+    options?: {
+      billing_model?: 'commission' | 'lead_sale';
+      builder_commission_percent?: number;
+      lead_price?: number;
+    },
   ): Promise<ProjectRecord> => {
     const res = await apiClient.post<ApiSuccessResponse<ProjectRecord>>(`/projects/${id}/approve`, {
       internal_notes: internalNotes,
-      builder_commission_percent: builderCommissionPercent,
+      billing_model: options?.billing_model ?? 'commission',
+      builder_commission_percent: options?.builder_commission_percent,
+      lead_price: options?.lead_price,
     });
     return res.data;
   },

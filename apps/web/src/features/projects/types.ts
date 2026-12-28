@@ -90,6 +90,9 @@ export interface ProjectRecord {
   location: string;
   rera_number: string;
   status: ProjectStatus;
+  billing_model?: 'commission' | 'lead_sale';
+  lead_price?: number | null;
+  builder_commission_percent?: number | null;
   builder: ProjectBuilderRef;
   city: ProjectCityRef;
   media: ProjectMediaItem[];

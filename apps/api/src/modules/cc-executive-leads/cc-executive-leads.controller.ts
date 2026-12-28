@@ -10,6 +10,7 @@ import {
   cceLogCallSchema,
   cceScheduleFollowupSchema,
   cceStatusUpdateSchema,
+  cceTransferToBuilderSchema,
   cceTransferToSalesSchema,
 } from './cc-executive-leads.schema.js';
 import { ccExecutiveLeadsService } from './cc-executive-leads.service.js';
@@ -128,6 +129,13 @@ export const ccExecutiveLeadsController = {
     const { id } = parseOrThrow(cceLeadsIdParamSchema, request.params);
     const body = parseOrThrow(cceTransferToSalesSchema, request.body ?? {});
     const res = await ccExecutiveLeadsService.transferToSales(id, body, scope, getMeta(request));
+    return sendSuccess(reply, res, res.message);
+  },
+  async transferToBuilder(request: FastifyRequest, reply: FastifyReply) {
+    const scope = await getScope(request);
+    const { id } = parseOrThrow(cceLeadsIdParamSchema, request.params);
+    const body = parseOrThrow(cceTransferToBuilderSchema, request.body ?? {});
+    const res = await ccExecutiveLeadsService.transferToBuilder(id, body, scope, getMeta(request));
     return sendSuccess(reply, res, res.message);
   },
 };

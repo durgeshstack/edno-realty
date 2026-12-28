@@ -312,4 +312,33 @@ describe('generateCommissionsForConfirmedBooking', () => {
     expect(state.insertedBc[0]?.expected_amount).toBe(150000);
     expect(state.insertedBc[0]?.commission_source).toBe('unit_flat_override');
   });
+
+  it('skips both builder_commissions and partner_commissions for lead_sale projects', async () => {
+    const state: MockState = {
+      bookingRow: {
+        id: 12,
+        booking_code: 'BOOK-LEAD-SALE',
+        project_id: 3,
+        builder_id: 1,
+        billing_model: 'lead_sale',
+        booking_date: '2026-12-28',
+        total_value: 5000000,
+        agreement_value: 4000000,
+        builder_commission_percent: 3,
+        partner_commission_percent: 1.5,
+        source_partner_id: 9,
+      },
+      insertedBc: [],
+      insertedPc: [],
+    };
+    const res = await generateCommissionsForConfirmedBooking(makeTrx(state), { bookingId: 12, entryBy: 1 });
+    expect(res).toEqual({
+      builder_commission_id: null,
+      builder_commission_created: false,
+      partner_commission_id: null,
+      partner_commission_created: false,
+    });
+    expect(state.insertedBc).toHaveLength(0);
+    expect(state.insertedPc).toHaveLength(0);
+  });
 });
