@@ -505,8 +505,8 @@ export function ProjectDetailPage({
         project={project}
         open={approveOpen}
         onOpenChange={setApproveOpen}
-        onConfirm={(builderCommissionPercent) => {
-          void approveProjectAsync(project.id, notes, builderCommissionPercent).then((res) => {
+        onConfirm={(options) => {
+          void approveProjectAsync(project.id, notes, options).then((res) => {
             if (res.ok) {
               showFeedback('ok', 'Project approved and published. Builder and city partners notified.');
             } else {

@@ -161,7 +161,17 @@ export class CcExecutiveLeadsService {
             name: fullName(r.cust_first, r.cust_last),
             mobile: maskMobileNumber(r.cust_mobile),
           },
-          project: r.project_id ? { id: num(r.project_id), name: String(r.project_name) } : null,
+          project: r.project_id
+          ? {
+              id: num(r.project_id),
+              name: String(r.project_name),
+              billing_model: r.project_billing_model === 'lead_sale' ? 'lead_sale' : 'commission',
+              lead_price:
+                r.project_lead_price !== null && r.project_lead_price !== undefined
+                  ? num(r.project_lead_price)
+                  : null,
+            }
+          : null,
           source,
           source_display: CCE_SOURCE_DISPLAY[source] ?? source.replace(/_/g, ' '),
           status,
@@ -371,6 +381,8 @@ export class CcExecutiveLeadsService {
         'cu.mobile as cust_mobile',
         'p.id as project_id',
         'p.name as project_name',
+        'p.billing_model as project_billing_model',
+        'p.lead_price as project_lead_price',
         'la.action_deadline',
         'la.sla_breached',
         'nf.next_followup_at',
@@ -396,7 +408,17 @@ export class CcExecutiveLeadsService {
           name: fullName(r.cust_first, r.cust_last),
           mobile: String(r.cust_mobile ?? '').trim(),
         },
-        project: r.project_id ? { id: num(r.project_id), name: String(r.project_name) } : null,
+        project: r.project_id
+          ? {
+              id: num(r.project_id),
+              name: String(r.project_name),
+              billing_model: r.project_billing_model === 'lead_sale' ? 'lead_sale' : 'commission',
+              lead_price:
+                r.project_lead_price !== null && r.project_lead_price !== undefined
+                  ? num(r.project_lead_price)
+                  : null,
+            }
+          : null,
         source,
         source_display: CCE_SOURCE_DISPLAY[source] ?? source.replace(/_/g, ' '),
         status,
@@ -489,6 +511,8 @@ export class CcExecutiveLeadsService {
         'p.id as project_id',
         'p.name as project_name',
         'p.location as project_location',
+        'p.billing_model as project_billing_model',
+        'p.lead_price as project_lead_price',
         'b.id as builder_id',
         'b.name as builder_name',
       )
@@ -549,6 +573,11 @@ export class CcExecutiveLeadsService {
             id: num(r.project_id),
             name: String(r.project_name),
             location: r.project_location ? String(r.project_location) : null,
+            billing_model: r.project_billing_model === 'lead_sale' ? 'lead_sale' : 'commission',
+            lead_price:
+              r.project_lead_price !== null && r.project_lead_price !== undefined
+                ? num(r.project_lead_price)
+                : null,
             builder: r.builder_id ? { id: num(r.builder_id), name: String(r.builder_name) } : null,
           }
         : null,
@@ -1265,6 +1294,146 @@ export class CcExecutiveLeadsService {
         assigned_to: input.sales_executive_id,
         assigned_name: seName,
         message: `Lead ${String(lead.lead_code)} transferred to ${seName}.`,
+      };
+    });
+
+    await this.invalidateCache(scope.execId);
+    return res;
+  }
+
+  async transferToBuilder(
+    leadId: number,
+    input: { notes?: string },
+    scope: CceScope,
+    meta: AuditMeta,
+  ) {
+    const res = await withTransaction(async (trx) => {
+      const lead = await this.assertOwnLead(leadId, scope, trx);
+      if (String(lead.assignment_queue) === 'builder') {
+        throw new ConflictError('Lead has already been transferred to the Builder.');
+      }
+      if (String(lead.assignment_queue) === 'sales') {
+        throw new ConflictError('Lead is already in the sales queue.');
+      }
+      if (CCE_CALL_BLOCKED_TERMINAL_STATUSES.has(String(lead.status))) {
+        throw new ValidationError(
+          `Cannot transfer a lead in terminal status '${String(lead.status)}'.`,
+        );
+      }
+
+      const project = await trx('projects')
+        .where({ id: Number(lead.project_id) })
+        .whereNull('deleted_at')
+        .first();
+      if (!project) {
+        throw new NotFoundError('Associated project not found.');
+      }
+      if (project.billing_model !== 'lead_sale') {
+        throw new ValidationError(
+          'Direct transfer to Builder is only allowed for Lead Sale projects. Please transfer this lead to a Sales Executive.',
+        );
+      }
+      const leadPrice = Number(project.lead_price ?? 0);
+      if (!Number.isFinite(leadPrice) || leadPrice <= 0) {
+        throw new ValidationError(
+          'This Lead Sale project does not have a valid Price per Qualified Lead configured.',
+        );
+      }
+
+      const notesText = (input.notes || 'Qualified and transferred directly to Builder').trim();
+      const leadCityId = Number(lead.city_id);
+      const builderId = Number(project.builder_id);
+
+      await trx('leads').where({ id: leadId }).update({
+        assignment_queue: 'builder',
+        current_assigned_to: null,
+        updated_at: trx.fn.now(),
+      });
+
+      await trx('lead_assignments').insert({
+        lead_id: leadId,
+        assigned_to: scope.execId,
+        assigned_by: scope.execId,
+        assignment_type: 'cce_to_builder_transfer',
+        action_deadline: null,
+        sla_breached: false,
+      });
+
+      await trx('lead_status_history').insert({
+        lead_id: leadId,
+        from_status: String(lead.status),
+        to_status: String(lead.status),
+        changed_by: scope.execId,
+        notes: `Transferred directly to Builder (${String(project.name)}) by ${scope.name} — ₹${leadPrice} lead sale charge. ${notesText}`,
+      });
+
+      // Idempotent billable charge (UNIQUE lead_id prevents double billing).
+      // Option B: No partner commission is created for lead_sale projects.
+      await trx('builder_lead_sales')
+        .insert({
+          builder_id: builderId,
+          project_id: Number(project.id),
+          lead_id: leadId,
+          unit_price_snapshot: leadPrice,
+          status: 'pending',
+          delivered_by: scope.execId,
+          delivered_at: trx.fn.now(),
+          notes: notesText,
+        })
+        .onConflict('lead_id')
+        .ignore();
+
+      await logAudit(
+        {
+          user_type: 'user',
+          user_id: scope.execId,
+          entity_type: 'lead',
+          entity_id: leadId,
+          entity_label: String(lead.lead_code),
+          city_id: leadCityId,
+          action: 'cce_to_builder_transfer',
+          old_value: { assignment_queue: 'call_center', current_assigned_to: scope.execId },
+          new_value: {
+            assignment_queue: 'builder',
+            current_assigned_to: null,
+            builder_id: builderId,
+            project_id: Number(project.id),
+            unit_price_snapshot: leadPrice,
+            notes: notesText,
+          },
+          ip_address: meta.ipAddress,
+          user_agent: meta.userAgent,
+        },
+        trx,
+      );
+
+      // Notify builder in-app
+      await trx('notifications').insert({
+        user_id: null,
+        recipient_type: 'builder',
+        recipient_id: builderId,
+        channel: 'in_app',
+        type: 'lead_delivered_to_builder',
+        title: `New Qualified Lead Delivered (${String(lead.lead_code)})`,
+        message: `Qualified lead ${String(lead.lead_code)} for ${String(project.name)} has been delivered (₹${leadPrice.toLocaleString('en-IN')}).`,
+        reference_type: 'lead',
+        reference_id: leadId,
+        data: JSON.stringify({
+          lead_code: String(lead.lead_code),
+          project_id: Number(project.id),
+          project_name: String(project.name),
+          unit_price_snapshot: leadPrice,
+          action_url: '/builder/lead-charges',
+        }),
+      });
+
+      return {
+        id: leadId,
+        lead_code: String(lead.lead_code),
+        assignment_queue: 'builder',
+        builder_id: builderId,
+        unit_price_snapshot: leadPrice,
+        message: `Lead ${String(lead.lead_code)} transferred to Builder (₹${leadPrice.toLocaleString('en-IN')} charge recorded).`,
       };
     });
 

@@ -34,6 +34,7 @@ import {
   fetchCceLeadFilters,
   fetchCceLeads,
   fetchCcePoolLeads,
+  transferCceLeadToBuilder,
   type CceLeadListItem,
   type CceLeadsQueryParams,
 } from '../api/cc-executive-leads.api';
@@ -699,22 +700,60 @@ export function CcExecutiveLeadsListPage() {
                                 <Tag className="h-3 w-3" />
                                 Status
                               </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={() =>
-                                  setTransferTarget({
-                                    id: lead.id,
-                                    lead_code: lead.lead_code,
-                                    customer_name: lead.customer.name,
-                                  })
-                                }
-                                className="h-7 gap-1 px-2.5 text-[11px]"
-                              >
-                                <Send className="h-3 w-3" />
-                                Transfer
-                              </Button>
+                              {lead.project?.billing_model === 'lead_sale' ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    const priceLabel = lead.project?.lead_price
+                                      ? `₹${Math.round(lead.project.lead_price).toLocaleString('en-IN')}`
+                                      : 'the configured lead price';
+                                    feedbackModal.warning({
+                                      title: 'Send Qualified Lead to Builder?',
+                                      description: `This will transfer ${lead.lead_code} directly to the Builder for "${lead.project?.name ?? 'this project'}" and record a postpaid charge of ${priceLabel}. This action cannot be undone.`,
+                                      primaryLabel: 'Send to Builder',
+                                      secondaryLabel: 'Cancel',
+                                      onPrimary: async () => {
+                                        try {
+                                          const res = await transferCceLeadToBuilder(lead.id);
+                                          void queryClient.invalidateQueries({ queryKey: ['cce-leads'] });
+                                          feedbackModal.success({
+                                            title: 'Sent to Builder',
+                                            description: res.message,
+                                          });
+                                        } catch (err) {
+                                          feedbackModal.error({
+                                            title: 'Transfer Failed',
+                                            description: err instanceof Error ? err.message : 'Unable to send lead to builder.',
+                                          });
+                                        }
+                                      },
+                                    });
+                                  }}
+                                  className="h-7 gap-1 border-emerald-500/30 bg-emerald-500/5 px-2.5 text-[11px] text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400"
+                                >
+                                  <Send className="h-3 w-3" />
+                                  Send to Builder
+                                </Button>
+                              ) : (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() =>
+                                    setTransferTarget({
+                                      id: lead.id,
+                                      lead_code: lead.lead_code,
+                                      customer_name: lead.customer.name,
+                                    })
+                                  }
+                                  className="h-7 gap-1 px-2.5 text-[11px]"
+                                >
+                                  <Send className="h-3 w-3" />
+                                  Transfer
+                                </Button>
+                              )}
                               <Button
                                 asChild
                                 type="button"

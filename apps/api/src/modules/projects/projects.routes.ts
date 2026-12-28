@@ -30,7 +30,9 @@ const reasonSchema = z.object({
 
 const approveSchema = z.object({
   internal_notes: z.string().trim().max(2000).optional(),
+  billing_model: z.enum(['commission', 'lead_sale']).default('commission'),
   builder_commission_percent: z.coerce.number().gt(0, 'Commission % must be greater than 0').max(100).optional(),
+  lead_price: z.coerce.number().gt(0, 'Price per qualified lead must be greater than 0').optional(),
 });
 
 const notesSchema = z.object({
@@ -256,6 +258,12 @@ async function listProjectsPayload(cityId: number | null = null) {
       location: String(r.location ?? ''),
       rera_number: String(r.rera_number ?? ''),
       status: String(r.status),
+      billing_model: r.billing_model === 'lead_sale' ? 'lead_sale' : 'commission',
+      lead_price: r.lead_price !== null && r.lead_price !== undefined ? Number(r.lead_price) : null,
+      builder_commission_percent:
+        r.builder_commission_percent !== null && r.builder_commission_percent !== undefined
+          ? Number(r.builder_commission_percent)
+          : null,
       builder: {
         id: Number(r.builder_id),
         builder_code: String(r.builder_code),
@@ -457,7 +465,10 @@ export async function projectsRoutes(app: FastifyInstance): Promise<void> {
 
   app.post('/:id/approve', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = parseOrThrow(idParamSchema, request.params);
-    const { internal_notes, builder_commission_percent } = parseOrThrow(approveSchema, request.body ?? {});
+    const { internal_notes, billing_model, builder_commission_percent, lead_price } = parseOrThrow(
+      approveSchema,
+      request.body ?? {},
+    );
     const actorId = getActorId(request);
     const actorName = getActorName(request);
     const cityId = await resolveCityScope(request);
@@ -473,16 +484,37 @@ export async function projectsRoutes(app: FastifyInstance): Promise<void> {
         target.builder_commission_percent !== null && target.builder_commission_percent !== undefined
           ? Number(target.builder_commission_percent)
           : null;
-      const effectivePct = builder_commission_percent ?? existingPct;
-      if (effectivePct === null || !Number.isFinite(effectivePct) || effectivePct <= 0) {
-        throw new ValidationError(
-          'Default Builder Commission (%) greater than 0 is required before approving a project.',
-        );
+      const existingLeadPrice =
+        target.lead_price !== null && target.lead_price !== undefined
+          ? Number(target.lead_price)
+          : null;
+      const existingBillingModel = target.billing_model === 'lead_sale' ? 'lead_sale' : 'commission';
+
+      let effectivePct: number | null = existingPct;
+      let effectiveLeadPrice: number | null = existingLeadPrice;
+
+      if (billing_model === 'lead_sale') {
+        effectiveLeadPrice = lead_price ?? existingLeadPrice;
+        if (effectiveLeadPrice === null || !Number.isFinite(effectiveLeadPrice) || effectiveLeadPrice <= 0) {
+          throw new ValidationError(
+            'Price per Qualified Lead (₹) greater than 0 is required before approving a Lead Sale project.',
+          );
+        }
+        effectivePct = builder_commission_percent ?? existingPct;
+      } else {
+        effectivePct = builder_commission_percent ?? existingPct;
+        if (effectivePct === null || !Number.isFinite(effectivePct) || effectivePct <= 0) {
+          throw new ValidationError(
+            'Default Builder Commission (%) greater than 0 is required before approving a project.',
+          );
+        }
       }
 
       await trx('projects').where({ id }).update({
         status: 'published',
+        billing_model,
         builder_commission_percent: effectivePct,
+        lead_price: billing_model === 'lead_sale' ? effectiveLeadPrice : null,
         approved_by: actorId,
         approved_at: trx.fn.now(),
         reviewed_by: actorName,
@@ -507,16 +539,30 @@ export async function projectsRoutes(app: FastifyInstance): Promise<void> {
         entity_type: 'project',
         entity_id: id,
         action: 'approve',
-        old_value: JSON.stringify({ status: target.status, builder_commission_percent: existingPct }),
+        old_value: JSON.stringify({
+          status: target.status,
+          billing_model: existingBillingModel,
+          builder_commission_percent: existingPct,
+          lead_price: existingLeadPrice,
+        }),
         new_value: JSON.stringify({
           status: 'published',
+          billing_model,
           builder_commission_percent: effectivePct,
-          summary: `Approved project "${target.name}" with ${effectivePct}% default builder commission`,
+          lead_price: billing_model === 'lead_sale' ? effectiveLeadPrice : null,
+          summary:
+            billing_model === 'lead_sale'
+              ? `Approved project "${target.name}" as lead_sale at ₹${effectiveLeadPrice} per qualified lead`
+              : `Approved project "${target.name}" with ${effectivePct}% default builder commission`,
         }),
         ip_address: request.ip,
         user_agent: request.headers['user-agent'] ?? null,
       });
-      if (builder_commission_percent !== undefined && builder_commission_percent !== existingPct) {
+      if (
+        billing_model === 'commission' &&
+        builder_commission_percent !== undefined &&
+        builder_commission_percent !== existingPct
+      ) {
         await trx('audit_logs').insert({
           user_type: 'user',
           user_id: actorId,
@@ -722,14 +768,27 @@ export async function projectsRoutes(app: FastifyInstance): Promise<void> {
         throw new ConflictError('Only draft or unpublished projects can be published directly');
       }
 
-      const commPct =
-        target.builder_commission_percent !== null && target.builder_commission_percent !== undefined
-          ? Number(target.builder_commission_percent)
-          : null;
-      if (commPct === null || !Number.isFinite(commPct) || commPct <= 0) {
-        throw new ValidationError(
-          'Default Builder Commission (%) must be set (> 0%) before publishing this project.',
-        );
+      const targetBillingModel = target.billing_model === 'lead_sale' ? 'lead_sale' : 'commission';
+      if (targetBillingModel === 'lead_sale') {
+        const lp =
+          target.lead_price !== null && target.lead_price !== undefined
+            ? Number(target.lead_price)
+            : null;
+        if (lp === null || !Number.isFinite(lp) || lp <= 0) {
+          throw new ValidationError(
+            'Price per Qualified Lead (₹) must be set (> 0) before publishing this Lead Sale project.',
+          );
+        }
+      } else {
+        const commPct =
+          target.builder_commission_percent !== null && target.builder_commission_percent !== undefined
+            ? Number(target.builder_commission_percent)
+            : null;
+        if (commPct === null || !Number.isFinite(commPct) || commPct <= 0) {
+          throw new ValidationError(
+            'Default Builder Commission (%) must be set (> 0%) before publishing this project.',
+          );
+        }
       }
 
       const fromStatus = String(target.status);

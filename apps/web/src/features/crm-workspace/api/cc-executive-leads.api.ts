@@ -16,7 +16,12 @@ export interface CceLeadListItem {
   id: number;
   lead_code: string;
   customer: { name: string; mobile: string };
-  project: { id: number; name: string } | null;
+  project: {
+    id: number;
+    name: string;
+    billing_model?: 'commission' | 'lead_sale';
+    lead_price?: number | null;
+  } | null;
   source: string;
   source_display: string;
   status: string;
@@ -70,6 +75,8 @@ export interface CceLeadDetailResponse {
     id: number;
     name: string;
     location: string | null;
+    billing_model?: 'commission' | 'lead_sale';
+    lead_price?: number | null;
     builder: { id: number; name: string } | null;
   } | null;
   assigned_to: { id: number; employee_code: string; name: string };
@@ -258,6 +265,30 @@ export async function escalateCceLead(leadId: number, payload: { reason: string 
   return res.data;
 }
 
+export async function transferCceLeadToBuilder(
+  leadId: number,
+  payload: { notes?: string } = {},
+): Promise<{
+  id: number;
+  lead_code: string;
+  assignment_queue: string;
+  builder_id: number;
+  unit_price_snapshot: number;
+  message: string;
+}> {
+  const res = await apiClient.post<
+    ApiSuccessResponse<{
+      id: number;
+      lead_code: string;
+      assignment_queue: string;
+      builder_id: number;
+      unit_price_snapshot: number;
+      message: string;
+    }>
+  >(`${BASE}/${leadId}/transfer-to-builder`, payload);
+  return res.data;
+}
+
 export async function downloadCceLeadsExcel(params: CceLeadsQueryParams): Promise<string> {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
@@ -293,7 +324,12 @@ export interface CcePoolLeadItem {
   id: number;
   lead_code: string;
   customer: { name: string; mobile: string };
-  project: { id: number; name: string } | null;
+  project: {
+    id: number;
+    name: string;
+    billing_model?: 'commission' | 'lead_sale';
+    lead_price?: number | null;
+  } | null;
   source: string;
   source_display: string;
   status: string;

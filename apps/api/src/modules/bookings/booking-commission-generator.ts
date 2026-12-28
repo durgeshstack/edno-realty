@@ -42,6 +42,7 @@ export async function generateCommissionsForConfirmedBooking(
       'b.agreement_value',
       'b.partner_id as booking_partner_id',
       'p.builder_id',
+      'p.billing_model',
       'p.builder_commission_percent',
       'p.partner_commission_percent',
       'u.builder_commission_percent as unit_commission_percent',
@@ -53,6 +54,21 @@ export async function generateCommissionsForConfirmedBooking(
     .first();
 
   if (!booking) {
+    return {
+      builder_commission_id: null,
+      builder_commission_created: false,
+      partner_commission_id: null,
+      partner_commission_created: false,
+    };
+  }
+
+  // Lead-sale projects are billed per qualified lead transferred to the builder.
+  // Skip both builder_commissions and partner_commissions on booking confirmation (Option B).
+  if (booking.billing_model === 'lead_sale') {
+    logger.info(
+      { bookingId: toNum(booking.id), projectId: toNum(booking.project_id) },
+      'Skipping booking commissions for lead_sale project',
+    );
     return {
       builder_commission_id: null,
       builder_commission_created: false,
