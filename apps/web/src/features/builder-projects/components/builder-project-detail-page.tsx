@@ -90,10 +90,6 @@ const UNIT_STATUS_OPTIONS: DropdownOption<string>[] = [
 
 type TabKey = 'basic' | 'media' | 'units' | 'history';
 
-function formatInr(amount: number): string {
-  return `₹${Math.round(amount).toLocaleString('en-IN')}`;
-}
-
 export function BuilderProjectDetailPage(): React.JSX.Element {
   const params = useParams<{ id: string }>();
   const router = useRouter();
@@ -154,7 +150,7 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
 
   // Single unit modal (add / edit)
   const [unitModalOpen, setUnitModalOpen] = React.useState(false);
-  const [editingUnit, setEditingUnit] = React.useState<BuilderProjectUnitItem | null>(null);
+  const [editingUnit] = React.useState<BuilderProjectUnitItem | null>(null);
   const [unitNumber, setUnitNumber] = React.useState('');
   const [unitFloor, setUnitFloor] = React.useState('');
   const [unitType, setUnitType] = React.useState('2 BHK');
@@ -222,8 +218,6 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
     project !== null &&
     project.status !== 'pending_approval' &&
     project.status !== 'archived';
-  const canEditUnits =
-    project !== null && (project.status === 'draft' || project.status === 'rejected');
   const canSubmit =
     project !== null && (project.status === 'draft' || project.status === 'rejected');
   const canDelete =
@@ -363,28 +357,6 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
     }
   };
 
-  const openAddUnitModal = () => {
-    setEditingUnit(null);
-    setUnitNumber('');
-    setUnitFloor('');
-    setUnitType('2 BHK');
-    setUnitArea('1200');
-    setUnitPrice('4500000');
-    setUnitStatus('available');
-    setUnitModalOpen(true);
-  };
-
-  const openEditUnitModal = (u: BuilderProjectUnitItem) => {
-    setEditingUnit(u);
-    setUnitNumber(u.unit_number);
-    setUnitFloor(u.floor ?? '');
-    setUnitType(u.unit_type);
-    setUnitArea(String(u.area_sqft));
-    setUnitPrice(String(u.price));
-    setUnitStatus(u.status);
-    setUnitModalOpen(true);
-  };
-
   const handleSaveUnit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!project) return;
@@ -437,18 +409,6 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to bulk add units.');
     } finally {
       setSavingBulk(false);
-    }
-  };
-
-  const handleDeleteUnit = async (unitId: number) => {
-    if (!project) return;
-    setErrorMsg(null);
-    try {
-      await builderProjectsApi.deleteUnit(project.id, unitId);
-      showToast('Unit deleted.');
-      await loadDetail();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to delete unit.');
     }
   };
 

@@ -24,9 +24,9 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
-import { formatINR, formatISTDateTime, formatRelativeTime } from '../data/mock-projects-data';
+import { formatISTDateTime, formatRelativeTime } from '../data/mock-projects-data';
 import { useProjectsStore } from '../stores/projects-store';
-import type { ArchiveBlockedDetails, ProjectMediaType, ProjectUnitStatus } from '../types';
+import type { ArchiveBlockedDetails, ProjectMediaType } from '../types';
 import { ProjectBuilderCommissionCard } from '@/features/commission-rules/components/project-builder-commission-card';
 import { ProjectConfigurationsTab } from '@/features/builder-projects/components/project-configurations-tab';
 import {
@@ -51,12 +51,6 @@ const MEDIA_LABELS: Record<ProjectMediaType, string> = {
   floor_plan: 'Floor Plan',
   brochure: 'Brochure',
   price_list: 'Price List',
-};
-
-const UNIT_BADGE: Record<ProjectUnitStatus, string> = {
-  available: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
-  on_hold: 'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-400',
-  blocked: 'border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-400',
 };
 
 export function ProjectDetailPage({
