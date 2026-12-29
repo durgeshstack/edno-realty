@@ -44,6 +44,8 @@ export interface GoogleMapsNamespace {
   Map: new (el: HTMLElement, options: Record<string, unknown>) => GoogleMapInstance;
   Marker: new (options: Record<string, unknown>) => GoogleMarkerInstance;
   Circle: new (options: Record<string, unknown>) => GoogleCircleInstance;
+  Size: new (width: number, height: number) => unknown;
+  Point: new (x: number, y: number) => unknown;
   SymbolPath: { CIRCLE: number };
   event: {
     clearInstanceListeners: (instance: unknown) => void;

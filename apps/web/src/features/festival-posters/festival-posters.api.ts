@@ -96,3 +96,13 @@ export async function uploadFestivalPosterImageApi(
 export async function deleteFestivalPosterApi(id: number): Promise<void> {
   await apiClient.delete(`/festival-posters/${id}`);
 }
+
+export async function generateFestivalPosterImageApi(payload: {
+  prompt: string;
+  title?: string;
+}): Promise<{ image_url: string; image_file_id?: string | null }> {
+  const res = await apiClient.post<
+    ApiSuccessResponse<{ image_url: string; image_file_id?: string | null }>
+  >('/festival-posters/generate-image', payload);
+  return res.data;
+}

@@ -1,9 +1,10 @@
 import { CollectionDetailPage } from '@/features/curated-collections/collection-detail-page';
 
-export default function CollectionSlugRoutePage({
+export default async function CollectionSlugRoutePage({
   params,
 }: {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }) {
-  return <CollectionDetailPage slug={params.slug} />;
+  const { slug } = await params;
+  return <CollectionDetailPage slug={slug} />;
 }

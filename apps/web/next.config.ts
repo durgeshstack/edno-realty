@@ -40,6 +40,7 @@ const rootEnv = loadRootEnv();
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  poweredByHeader: false,
   transpilePackages: ['@real-estate/shared', '@real-estate/validation'],
   env: {
     NEXT_PUBLIC_API_URL:

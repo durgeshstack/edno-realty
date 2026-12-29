@@ -160,6 +160,7 @@ export interface DiscoveryProjectDetailData {
   launch_date?: string | null;
   total_towers?: number | null;
   total_floors: number | null;
+  key_highlights?: string[];
   amenities: string[];
   parking: string | null;
   approved_at: string | null;
