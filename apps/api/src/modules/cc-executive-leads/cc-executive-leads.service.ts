@@ -1170,7 +1170,7 @@ export class CcExecutiveLeadsService {
 
   async transferToSales(
     leadId: number,
-    input: { sales_executive_id: number; reason?: string; notes?: string },
+    input: { sales_executive_id?: number | null; reason?: string; notes?: string },
     scope: CceScope,
     meta: AuditMeta,
   ) {
@@ -1184,44 +1184,107 @@ export class CcExecutiveLeadsService {
       }
 
       const leadCityId = Number(lead.city_id);
-      const salesExec = await trx('users')
-        .where({
-          id: input.sales_executive_id,
-          city_id: leadCityId,
-          role_slug: 'sales_executive',
-          status: 'active',
-        })
-        .whereNull('deleted_at')
-        .first();
-
-      if (!salesExec) {
-        throw new ValidationError('Selected Sales Executive is not active in this lead’s city.');
-      }
-
-      const seName = fullName(salesExec.first_name, salesExec.last_name, 'Sales Executive');
       const reasonText = (input.reason || input.notes || 'Qualified and transferred to Sales Executive').trim();
+
+      const findEligibleSalesExecs = async () =>
+        trx('users as u')
+          .leftJoin('user_cities as uc', 'uc.user_id', 'u.id')
+          .where('u.role_slug', 'sales_executive')
+          .where('u.status', 'active')
+          .whereNull('u.deleted_at')
+          .where((qb) => {
+            qb.where('u.city_id', leadCityId).orWhere('uc.city_id', leadCityId);
+          })
+          .distinct('u.id', 'u.first_name', 'u.last_name')
+          .orderBy('u.id', 'asc');
+
+      let assignedSeId: number | null = null;
+      let seName: string | null = null;
+      let assignmentMode: 'manual' | 'round_robin' | 'unassigned' = 'manual';
+      let assignmentType = 'cce_to_sales_transfer';
+
+      if (input.sales_executive_id) {
+        const eligible = await findEligibleSalesExecs();
+        const matched = eligible.find((u) => Number(u.id) === input.sales_executive_id);
+        if (!matched) {
+          throw new ValidationError('Selected Sales Executive is not active in this lead’s city.');
+        }
+        assignedSeId = Number(matched.id);
+        seName = fullName(matched.first_name, matched.last_name, 'Sales Executive');
+        assignmentMode = 'manual';
+        assignmentType = 'cce_to_sales_transfer';
+      } else {
+        // Auto-assign via atomic city round-robin cursor
+        const eligible = await findEligibleSalesExecs();
+        if (eligible.length > 0) {
+          await trx('city_round_robin_cursors')
+            .insert({ city_id: leadCityId, last_assigned_user_id: null, last_sales_executive_id: null })
+            .onConflict('city_id')
+            .ignore();
+
+          const cursor = await trx('city_round_robin_cursors')
+            .where({ city_id: leadCityId })
+            .forUpdate()
+            .first();
+
+          const lastSeId = cursor?.last_sales_executive_id
+            ? Number(cursor.last_sales_executive_id)
+            : null;
+          const activeIds = eligible.map((u) => Number(u.id));
+          const lastIdx = lastSeId !== null ? activeIds.indexOf(lastSeId) : -1;
+          const nextIdx = lastIdx >= 0 ? (lastIdx + 1) % eligible.length : 0;
+          const chosen = eligible[nextIdx]!;
+
+          assignedSeId = Number(chosen.id);
+          seName = fullName(chosen.first_name, chosen.last_name, 'Sales Executive');
+          assignmentMode = 'round_robin';
+          assignmentType = 'cce_to_sales_round_robin';
+
+          await trx('city_round_robin_cursors')
+            .where({ city_id: leadCityId })
+            .update({
+              last_sales_executive_id: assignedSeId,
+              updated_at: trx.fn.now(),
+            });
+        } else {
+          // Option B: No active SE in this city -> move to sales queue unassigned & notify managers/admins
+          assignedSeId = null;
+          seName = null;
+          assignmentMode = 'unassigned';
+          assignmentType = 'cce_to_sales_unassigned';
+        }
+      }
 
       await trx('leads').where({ id: leadId }).update({
         assignment_queue: 'sales',
-        current_assigned_to: input.sales_executive_id,
+        current_assigned_to: assignedSeId,
         updated_at: trx.fn.now(),
       });
 
-      await trx('lead_assignments').insert({
-        lead_id: leadId,
-        assigned_to: input.sales_executive_id,
-        assigned_by: scope.execId,
-        assignment_type: 'cce_to_sales_transfer',
-        action_deadline: new Date(Date.now() + 2 * 60 * 60 * 1000),
-        sla_breached: false,
-      });
+      if (assignedSeId !== null) {
+        await trx('lead_assignments').insert({
+          lead_id: leadId,
+          assigned_to: assignedSeId,
+          assigned_by: scope.execId,
+          assignment_type: assignmentType,
+          action_deadline: new Date(Date.now() + 2 * 60 * 60 * 1000),
+          sla_breached: false,
+        });
+      }
+
+      const historyNote =
+        assignmentMode === 'unassigned'
+          ? `Transferred to Sales queue (unassigned — no active Sales Executive in city) by ${scope.name}. ${reasonText}`
+          : assignmentMode === 'round_robin'
+            ? `Transferred to Sales Executive ${seName} (auto round-robin) by ${scope.name}. ${reasonText}`
+            : `Transferred to Sales Executive ${seName} by ${scope.name}. ${reasonText}`;
 
       await trx('lead_status_history').insert({
         lead_id: leadId,
         from_status: String(lead.status),
         to_status: String(lead.status),
         changed_by: scope.execId,
-        notes: `Transferred to Sales Executive ${seName} by ${scope.name}. ${reasonText}`,
+        notes: historyNote,
       });
 
       await logAudit(
@@ -1232,12 +1295,13 @@ export class CcExecutiveLeadsService {
           entity_id: leadId,
           entity_label: String(lead.lead_code),
           city_id: leadCityId,
-          action: 'cce_to_sales_transfer',
+          action: assignmentType,
           old_value: { assignment_queue: 'call_center', current_assigned_to: scope.execId },
           new_value: {
             assignment_queue: 'sales',
-            current_assigned_to: input.sales_executive_id,
+            current_assigned_to: assignedSeId,
             sales_executive_name: seName,
+            assignment_mode: assignmentMode,
             reason: reasonText,
           },
           ip_address: meta.ipAddress,
@@ -1246,7 +1310,7 @@ export class CcExecutiveLeadsService {
         trx,
       );
 
-      // Notify assigned SE, Sales Manager(s), and City Admin(s) of the lead's city
+      // Notify assigned SE (if any), Sales Manager(s), and City Admin(s) of the lead's city
       const [salesManagers, cityAdmins] = await Promise.all([
         trx('users')
           .where({ city_id: leadCityId, role_slug: 'sales_manager', status: 'active' })
@@ -1258,42 +1322,73 @@ export class CcExecutiveLeadsService {
           .pluck<{ id: number | string }[]>('id'),
       ]);
 
+      let fallbackSuperAdmins: Array<{ id: number | string }> = [];
+      if (assignmentMode === 'unassigned' && salesManagers.length === 0 && cityAdmins.length === 0) {
+        fallbackSuperAdmins = await trx('users')
+          .where({ role_slug: 'super_admin', status: 'active' })
+          .whereNull('deleted_at')
+          .pluck<{ id: number | string }[]>('id');
+      }
+
       const recipientIds = Array.from(
         new Set([
-          input.sales_executive_id,
+          ...(assignedSeId !== null ? [assignedSeId] : []),
           ...salesManagers.map((id) => Number(id)),
           ...cityAdmins.map((id) => Number(id)),
+          ...fallbackSuperAdmins.map((id) => Number(id)),
         ]),
       );
 
       if (recipientIds.length > 0) {
+        const notifMessage =
+          assignmentMode === 'unassigned'
+            ? `${scope.name} transferred lead ${String(lead.lead_code)} to the Sales queue (unassigned — no active Sales Executive in city).`
+            : assignmentMode === 'round_robin'
+              ? `${scope.name} transferred lead ${String(lead.lead_code)} to ${seName} via auto round-robin.`
+              : `${scope.name} transferred lead ${String(lead.lead_code)} directly to ${seName}.`;
+
         await trx('notifications').insert(
           recipientIds.map((uid) => ({
             user_id: uid,
             recipient_type: 'user',
             recipient_id: uid,
             channel: 'in_app',
-            type: 'lead_transferred_to_sales',
-            title: `Lead transferred to Sales (${String(lead.lead_code)})`,
-            message: `${scope.name} transferred lead ${String(lead.lead_code)} directly to ${seName}.`,
+            type:
+              assignmentMode === 'unassigned'
+                ? 'lead_transferred_to_sales_unassigned'
+                : 'lead_transferred_to_sales',
+            title:
+              assignmentMode === 'unassigned'
+                ? `Unassigned Sales Lead (${String(lead.lead_code)})`
+                : `Lead transferred to Sales (${String(lead.lead_code)})`,
+            message: notifMessage,
             reference_type: 'lead',
             reference_id: leadId,
             data: JSON.stringify({
               lead_code: String(lead.lead_code),
-              sales_executive_id: input.sales_executive_id,
+              sales_executive_id: assignedSeId,
               sales_executive_name: seName,
+              assignment_mode: assignmentMode,
             }),
           })),
         );
       }
 
+      const message =
+        assignmentMode === 'unassigned'
+          ? `Lead ${String(lead.lead_code)} moved to Sales queue (unassigned — no active Sales Executive in this city). City Admin has been notified.`
+          : assignmentMode === 'round_robin'
+            ? `Lead ${String(lead.lead_code)} auto-assigned to ${seName} (Round-Robin).`
+            : `Lead ${String(lead.lead_code)} transferred to ${seName}.`;
+
       return {
         id: leadId,
         lead_code: String(lead.lead_code),
         assignment_queue: 'sales',
-        assigned_to: input.sales_executive_id,
+        assigned_to: assignedSeId,
         assigned_name: seName,
-        message: `Lead ${String(lead.lead_code)} transferred to ${seName}.`,
+        assignment_mode: assignmentMode,
+        message,
       };
     });
 

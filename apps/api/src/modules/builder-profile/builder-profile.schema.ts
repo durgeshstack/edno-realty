@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const updateCompanyInfoSchema = z.object({
   name: z.string().trim().min(2, 'Company name must be at least 2 characters').max(200),
-  type: z.enum(['national', 'regional', 'local']),
+  type: z.enum(['international', 'national', 'regional', 'local']),
   rera_number: z.string().trim().max(50).nullable().optional(),
 });
 

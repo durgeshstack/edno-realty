@@ -26,6 +26,8 @@ import {
 } from '@/components/common/map-location-picker';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { ProjectCategoryPicker } from '@/components/common/project-category-picker';
+import { KeyHighlightsEditor } from '@/components/common/key-highlights-editor';
+import { ImageCropModal } from '@/components/common/image-crop-modal';
 import { showFeedbackFromNotice } from '@/components/common/feedback-modal';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
@@ -41,6 +43,15 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { resolveMediaUrl } from '@/lib/api-client';
+import {
+  extractFieldErrors,
+  FIELD_ERROR_CLASS,
+  FIELD_INVALID_BORDER_CLASS,
+} from '@/lib/form-errors';
+import {
+  formatDisplayDate,
+  formatPossessionStatus,
+} from '@/features/discovery/utils/format';
 import { cn } from '@/lib/utils';
 import { ProjectConfigurationsTab } from './project-configurations-tab';
 import { useQuery } from '@tanstack/react-query';
@@ -124,9 +135,11 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
   const [editAttributes, setEditAttributes] = React.useState<Record<string, unknown>>({});
   const [editDesc, setEditDesc] = React.useState('');
   const [editRera, setEditRera] = React.useState('');
-  const [editFloors, setEditFloors] = React.useState('');
-  const [editAmenities, setEditAmenities] = React.useState('');
-  const [editParking, setEditParking] = React.useState('');
+  const [editPossessionDate, setEditPossessionDate] = React.useState('');
+  const [editLaunchDate, setEditLaunchDate] = React.useState('');
+  const [editTotalTowers, setEditTotalTowers] = React.useState('');
+  const [editFieldErrors, setEditFieldErrors] = React.useState<Record<string, string>>({});
+  const [editKeyHighlights, setEditKeyHighlights] = React.useState<string[]>([]);
   const [editMapLoc, setEditMapLoc] = React.useState<MapLocationValue>({
     location: '',
     latitude: 26.9124,
@@ -143,6 +156,10 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
   // Media upload modal
   const [mediaType, setMediaType] = React.useState<ProjectMediaType>('image');
   const [videoLinkUrl, setVideoLinkUrl] = React.useState('');
+  const [cropQueue, setCropQueue] = React.useState<File[]>([]);
+  const [croppedBatch, setCroppedBatch] = React.useState<File[]>([]);
+  const [cropIndex, setCropIndex] = React.useState(0);
+  const mediaInputRef = React.useRef<HTMLInputElement | null>(null);
   const [videoLinkLabel, setVideoLinkLabel] = React.useState('');
   const [addingVideoLink, setAddingVideoLink] = React.useState(false);
   const [selectedFiles, setSelectedFiles] = React.useState<File[]>([]);
@@ -180,9 +197,13 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
     setEditAttributes((p.attributes ?? {}) as Record<string, unknown>);
     setEditDesc(p.description);
     setEditRera(p.rera_number ?? '');
-    setEditFloors(p.total_floors !== null ? String(p.total_floors) : '');
-    setEditAmenities(p.amenities ?? '');
-    setEditParking(p.parking ?? '');
+    setEditPossessionDate(p.possession_date ? p.possession_date.slice(0, 10) : '');
+    setEditLaunchDate(p.launch_date ? p.launch_date.slice(0, 10) : '');
+    setEditTotalTowers(
+      p.total_towers !== null && p.total_towers !== undefined ? String(p.total_towers) : '',
+    );
+    setEditFieldErrors({});
+    setEditKeyHighlights(Array.isArray(p.key_highlights) ? p.key_highlights : []);
     setEditMapLoc({
       location: p.location,
       latitude: p.latitude ?? 26.9124,
@@ -226,9 +247,39 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!project) return;
-    setSavingEdit(true);
     setErrorMsg(null);
+    const nextErrors: Record<string, string> = {};
+    if (editTotalTowers.trim()) {
+      const towersNum = Number(editTotalTowers);
+      if (!Number.isInteger(towersNum) || towersNum < 1) {
+        nextErrors.total_towers = 'Total towers must be a positive whole number.';
+      }
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setEditFieldErrors(nextErrors);
+      return;
+    }
+    setEditFieldErrors({});
+    setSavingEdit(true);
     try {
+      const floorsVal =
+        typeof editAttributes.total_floors === 'number'
+          ? editAttributes.total_floors
+          : editAttributes.total_floors !== undefined &&
+              editAttributes.total_floors !== null &&
+              String(editAttributes.total_floors).trim() !== ''
+            ? Number(editAttributes.total_floors)
+            : null;
+      const parkingVal =
+        editAttributes.parking !== undefined && editAttributes.parking !== null && String(editAttributes.parking).trim() !== ''
+          ? String(editAttributes.parking)
+          : null;
+      const amenitiesVal = Array.isArray(editAttributes.amenities)
+        ? editAttributes.amenities.join(', ')
+        : typeof editAttributes.amenities === 'string' && editAttributes.amenities.trim() !== ''
+          ? editAttributes.amenities.trim()
+          : null;
+
       const res = await builderProjectsApi.update(project.id, {
         name: editName.trim(),
         city_id: Number(editCityId),
@@ -241,16 +292,26 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
         place_id: editMapLoc.place_id ?? null,
         description: editDesc.trim(),
         rera_number: editRera.trim() || null,
-        total_floors: editFloors ? Number(editFloors) : null,
-        amenities: editAmenities.trim() || null,
-        parking: editParking.trim() || null,
+        possession_date: editPossessionDate.trim() || null,
+        launch_date: editLaunchDate.trim() || null,
+        total_towers: editTotalTowers.trim() ? Number(editTotalTowers) : null,
+        total_floors: floorsVal !== null && Number.isFinite(floorsVal) ? floorsVal : null,
+        amenities: amenitiesVal,
+        parking: parkingVal,
+        key_highlights: editKeyHighlights,
       });
       setProject(res);
       syncEditFields(res);
       setEditing(false);
       showToast(res.message || 'Project updated.');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to save changes.');
+      const parsed = extractFieldErrors(err);
+      if (Object.keys(parsed.fieldErrors).length > 0) {
+        setEditFieldErrors(parsed.fieldErrors);
+      }
+      if (parsed.generalError) {
+        setErrorMsg(parsed.generalError);
+      }
     } finally {
       setSavingEdit(false);
     }
@@ -603,41 +664,75 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="edit-rera">RERA Number</Label>
+                <div className="space-y-1.5" data-field="possession_date">
+                  <Label htmlFor="edit-possession-date">Possession Date</Label>
                   <Input
-                    id="edit-rera"
-                    value={editRera}
-                    onChange={(e) => setEditRera(e.target.value)}
+                    id="edit-possession-date"
+                    type="date"
+                    value={editPossessionDate}
+                    aria-invalid={Boolean(editFieldErrors.possession_date)}
+                    onChange={(e) => {
+                      setEditPossessionDate(e.target.value);
+                      setEditFieldErrors((prev) => ({ ...prev, possession_date: '' }));
+                    }}
+                    className={cn(editFieldErrors.possession_date && FIELD_INVALID_BORDER_CLASS)}
                   />
+                  {editFieldErrors.possession_date ? (
+                    <p className={FIELD_ERROR_CLASS}>{editFieldErrors.possession_date}</p>
+                  ) : null}
                 </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="edit-floors">Total Floors</Label>
+                <div className="space-y-1.5" data-field="launch_date">
+                  <Label htmlFor="edit-launch-date">Launch Date</Label>
                   <Input
-                    id="edit-floors"
+                    id="edit-launch-date"
+                    type="date"
+                    value={editLaunchDate}
+                    aria-invalid={Boolean(editFieldErrors.launch_date)}
+                    onChange={(e) => {
+                      setEditLaunchDate(e.target.value);
+                      setEditFieldErrors((prev) => ({ ...prev, launch_date: '' }));
+                    }}
+                    className={cn(editFieldErrors.launch_date && FIELD_INVALID_BORDER_CLASS)}
+                  />
+                  {editFieldErrors.launch_date ? (
+                    <p className={FIELD_ERROR_CLASS}>{editFieldErrors.launch_date}</p>
+                  ) : null}
+                </div>
+                <div className="space-y-1.5" data-field="total_towers">
+                  <Label htmlFor="edit-total-towers">Total Towers</Label>
+                  <Input
+                    id="edit-total-towers"
                     type="number"
-                    value={editFloors}
-                    onChange={(e) => setEditFloors(e.target.value)}
+                    min="1"
+                    step="1"
+                    value={editTotalTowers}
+                    aria-invalid={Boolean(editFieldErrors.total_towers)}
+                    onChange={(e) => {
+                      setEditTotalTowers(e.target.value);
+                      setEditFieldErrors((prev) => ({ ...prev, total_towers: '' }));
+                    }}
+                    placeholder="e.g. 4"
+                    className={cn(editFieldErrors.total_towers && FIELD_INVALID_BORDER_CLASS)}
                   />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="edit-parking">Parking</Label>
-                  <Input
-                    id="edit-parking"
-                    value={editParking}
-                    onChange={(e) => setEditParking(e.target.value)}
-                  />
+                  {editFieldErrors.total_towers ? (
+                    <p className={FIELD_ERROR_CLASS}>{editFieldErrors.total_towers}</p>
+                  ) : null}
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="edit-amenities">Amenities</Label>
+                <Label htmlFor="edit-rera">RERA Number</Label>
                 <Input
-                  id="edit-amenities"
-                  value={editAmenities}
-                  onChange={(e) => setEditAmenities(e.target.value)}
+                  id="edit-rera"
+                  value={editRera}
+                  onChange={(e) => setEditRera(e.target.value)}
                 />
               </div>
+
+              <KeyHighlightsEditor
+                value={editKeyHighlights}
+                onChange={setEditKeyHighlights}
+              />
 
               <div className="flex justify-end gap-2">
                 <Button
@@ -680,6 +775,20 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
                 </div>
                 <div className="grid grid-cols-2 gap-3 pt-2">
                   <div>
+                    <p className="text-xs text-muted-foreground">Possession Status</p>
+                    <p className="font-medium text-emerald-verified">
+                      {formatPossessionStatus(project.possession_date) ?? '—'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Launch Date</p>
+                    <p className="font-medium">{formatDisplayDate(project.launch_date) ?? '—'}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Total Towers</p>
+                    <p className="font-medium">{project.total_towers ?? '—'}</p>
+                  </div>
+                  <div>
                     <p className="text-xs text-muted-foreground">RERA Number</p>
                     <p className="font-medium">{project.rera_number || '—'}</p>
                   </div>
@@ -696,6 +805,25 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
                     <p className="font-medium">{project.amenities || '—'}</p>
                   </div>
                 </div>
+                {project.key_highlights && project.key_highlights.length > 0 ? (
+                  <div className="pt-2">
+                    <p className="mb-1.5 text-xs text-muted-foreground">Key Highlights</p>
+                    <ul className="space-y-1.5">
+                      {project.key_highlights.map((point, idx) => (
+                        <li
+                          key={`${point}-${idx}`}
+                          className="flex items-start gap-2 text-sm text-foreground"
+                        >
+                          <span
+                            className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold"
+                            aria-hidden="true"
+                          />
+                          <span>{point}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
               </div>
 
               <div className="space-y-2">
@@ -733,11 +861,34 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
                 <div className="space-y-1.5">
                   <Label htmlFor="media-files-input">Select Files (Multiple allowed)</Label>
                   <Input
+                    ref={mediaInputRef}
                     id="media-files-input"
                     type="file"
                     multiple
-                    onChange={(e) => setSelectedFiles(Array.from(e.target.files ?? []))}
+                    accept={mediaType === 'image' ? 'image/*' : undefined}
+                    onChange={(e) => {
+                      const files = Array.from(e.target.files ?? []);
+                      if (files.length === 0) {
+                        setSelectedFiles([]);
+                        return;
+                      }
+                      if (mediaType === 'image') {
+                        const imageFiles = files.filter((f) => f.type.startsWith('image/'));
+                        if (imageFiles.length > 0) {
+                          setCroppedBatch([]);
+                          setCropIndex(0);
+                          setCropQueue(imageFiles);
+                          return;
+                        }
+                      }
+                      setSelectedFiles(files);
+                    }}
                   />
+                  {mediaType === 'image' ? (
+                    <p className="text-[11px] text-muted-foreground">
+                      Recommended: Landscape 4:3 (1200 × 900 px). Selected photos open in a crop preview.
+                    </p>
+                  ) : null}
                 </div>
                 <div className="flex items-end">
                   <Button type="submit" disabled={uploading || selectedFiles.length === 0} className="w-full">
@@ -1148,6 +1299,35 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
           </form>
         </DialogContent>
       </Dialog>
+      {/* Image Crop Modal for 4:3 uniform project cards */}
+      <ImageCropModal
+        open={cropQueue.length > 0 && cropIndex < cropQueue.length}
+        file={cropQueue[cropIndex] ?? null}
+        aspect={4 / 3}
+        outputWidth={1200}
+        outputHeight={900}
+        progressLabel={
+          cropQueue.length > 1 ? `Image ${cropIndex + 1} of ${cropQueue.length}` : undefined
+        }
+        onCancel={() => {
+          setCropQueue([]);
+          setCroppedBatch([]);
+          setCropIndex(0);
+          if (mediaInputRef.current) mediaInputRef.current.value = '';
+        }}
+        onConfirm={(croppedFile) => {
+          const nextBatch = [...croppedBatch, croppedFile];
+          if (cropIndex + 1 < cropQueue.length) {
+            setCroppedBatch(nextBatch);
+            setCropIndex((i) => i + 1);
+          } else {
+            setSelectedFiles(nextBatch);
+            setCropQueue([]);
+            setCroppedBatch([]);
+            setCropIndex(0);
+          }
+        }}
+      />
     </PageContainer>
   );
 }

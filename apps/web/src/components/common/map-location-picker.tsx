@@ -14,6 +14,7 @@ import {
   type GoogleMapInstance,
   type GoogleMarkerInstance,
 } from '@/lib/google-maps';
+import { FIELD_ERROR_CLASS, FIELD_INVALID_BORDER_CLASS } from '@/lib/form-errors';
 import { cn } from '@/lib/utils';
 
 export interface MapSuggestion {
@@ -38,6 +39,9 @@ interface MapLocationPickerProps {
   cityName?: string;
   readOnly?: boolean;
   className?: string;
+  locationError?: string | null;
+  latitudeError?: string | null;
+  longitudeError?: string | null;
 }
 
 const CITY_CENTERS: Record<string, { lat: number; lng: number }> = {
@@ -87,6 +91,9 @@ export function MapLocationPicker({
   cityName,
   readOnly = false,
   className,
+  locationError,
+  latitudeError,
+  longitudeError,
 }: MapLocationPickerProps): React.JSX.Element {
   const [zoom, setZoom] = React.useState(14);
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -477,39 +484,48 @@ export function MapLocationPicker({
 
       {!readOnly ? (
         <>
-          <div className="space-y-1.5">
+          <div className="space-y-1.5" data-field="location">
             <Label htmlFor="project-location-text">Address / Landmark *</Label>
             <Input
               id="project-location-text"
               value={value.location}
+              aria-invalid={Boolean(locationError)}
               onChange={(e) => onChange?.({ ...value, location: e.target.value })}
               placeholder="Ajmer Road, Near Bhankrota, Jaipur"
+              className={cn(locationError && FIELD_INVALID_BORDER_CLASS)}
             />
+            {locationError ? <p className={FIELD_ERROR_CLASS}>{locationError}</p> : null}
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
+            <div className="space-y-1" data-field="latitude">
               <Label htmlFor="project-lat">Latitude *</Label>
               <Input
                 id="project-lat"
                 type="number"
                 step="0.000001"
                 value={value.latitude}
+                aria-invalid={Boolean(latitudeError)}
                 onChange={(e) =>
                   onChange?.({ ...value, latitude: Number(e.target.value) || 0 })
                 }
+                className={cn(latitudeError && FIELD_INVALID_BORDER_CLASS)}
               />
+              {latitudeError ? <p className={FIELD_ERROR_CLASS}>{latitudeError}</p> : null}
             </div>
-            <div className="space-y-1">
+            <div className="space-y-1" data-field="longitude">
               <Label htmlFor="project-lng">Longitude *</Label>
               <Input
                 id="project-lng"
                 type="number"
                 step="0.000001"
                 value={value.longitude}
+                aria-invalid={Boolean(longitudeError)}
                 onChange={(e) =>
                   onChange?.({ ...value, longitude: Number(e.target.value) || 0 })
                 }
+                className={cn(longitudeError && FIELD_INVALID_BORDER_CLASS)}
               />
+              {longitudeError ? <p className={FIELD_ERROR_CLASS}>{longitudeError}</p> : null}
             </div>
           </div>
         </>

@@ -6,7 +6,12 @@ import { Card } from '@/components/ui/card';
 import { resolveMediaUrl } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import type { DiscoveryProjectCardItem } from '../types/discovery.types';
-import { formatPriceRangeInr, formatRelativeTime } from '../utils/format';
+import {
+  formatAvailabilityLabel,
+  formatPossessionStatus,
+  formatPriceRangeInr,
+  formatRelativeTime,
+} from '../utils/format';
 
 interface DiscoveryProjectCardProps {
   project: DiscoveryProjectCardItem;
@@ -29,6 +34,7 @@ export function DiscoveryProjectCard({
 }: DiscoveryProjectCardProps) {
   const imageSrc = resolveMediaUrl(project.cover_image_url);
   const priceLabel = formatPriceRangeInr(project.price_range.min, project.price_range.max);
+  const possessionLabel = formatPossessionStatus(project.possession_date);
   const configSummary =
     project.unit_types.length > 0 ? project.unit_types.slice(0, 3).join(', ') : null;
 
@@ -108,9 +114,15 @@ export function DiscoveryProjectCard({
           </p>
 
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-            <span className="font-medium text-foreground tabular-nums">
-              {project.available_units} {project.available_units === 1 ? 'unit' : 'units'} avail.
+            <span className="font-medium text-foreground">
+              {formatAvailabilityLabel(project.available_units)}
             </span>
+            {possessionLabel ? (
+              <>
+                <span aria-hidden="true">•</span>
+                <span className="font-medium text-emerald-verified">{possessionLabel}</span>
+              </>
+            ) : null}
             {configSummary ? (
               <>
                 <span aria-hidden="true">•</span>

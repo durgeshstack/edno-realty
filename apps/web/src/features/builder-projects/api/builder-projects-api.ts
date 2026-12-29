@@ -91,8 +91,12 @@ export interface BuilderProjectDetail {
   description: string;
   rera_number: string | null;
   total_floors: number | null;
+  total_towers?: number | null;
+  possession_date?: string | null;
+  launch_date?: string | null;
   amenities: string | null;
   parking: string | null;
+  key_highlights?: string[];
   rejection_reason: string | null;
   submitted_at: string | null;
   approved_at: string | null;
@@ -135,8 +139,12 @@ export interface CreateBuilderProjectPayload {
   description: string;
   rera_number?: string | null;
   total_floors?: number | null;
+  total_towers?: number | null;
+  possession_date?: string | null;
+  launch_date?: string | null;
   amenities?: string | null;
   parking?: string | null;
+  key_highlights?: string[];
 }
 
 export interface UnitPayload {

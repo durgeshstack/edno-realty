@@ -11,6 +11,7 @@ import {
   FolderKanban,
   MapPin,
   Package,
+  Plus,
   RefreshCw,
   Wallet,
 } from 'lucide-react';
@@ -18,7 +19,7 @@ import type { DropdownOption } from '@real-estate/shared';
 import { DateRangePicker } from '@/components/common/date-range-picker';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { showFeedbackFromNotice } from '@/components/common/feedback-modal';
-import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
+import { PageContainer } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -84,11 +85,16 @@ export function BuilderDashboardPage(): React.JSX.Element {
   const [preset, setPreset] = React.useState<string>('this_month');
 
   const [summary, setSummary] = React.useState<BuilderDashboardSummaryResponse | null>(null);
-  const [pendingBookings, setPendingBookings] = React.useState<BuilderPendingBookingsResponse | null>(null);
-  const [projectStatus, setProjectStatus] = React.useState<BuilderProjectStatusResponse | null>(null);
-  const [inventoryStatus, setInventoryStatus] = React.useState<BuilderInventoryStatusResponse | null>(null);
-  const [mappedCities, setMappedCities] = React.useState<BuilderMappedCitiesResponse | null>(null);
-  const [activityFeed, setActivityFeed] = React.useState<BuilderActivityFeedResponse | null>(null);
+  const [pendingBookings, setPendingBookings] =
+    React.useState<BuilderPendingBookingsResponse | null>(null);
+  const [projectStatus, setProjectStatus] =
+    React.useState<BuilderProjectStatusResponse | null>(null);
+  const [inventoryStatus, setInventoryStatus] =
+    React.useState<BuilderInventoryStatusResponse | null>(null);
+  const [mappedCities, setMappedCities] =
+    React.useState<BuilderMappedCitiesResponse | null>(null);
+  const [activityFeed, setActivityFeed] =
+    React.useState<BuilderActivityFeedResponse | null>(null);
 
   const [loading, setLoading] = React.useState(true);
   const [refreshing, setRefreshing] = React.useState(false);
@@ -103,42 +109,39 @@ export function BuilderDashboardPage(): React.JSX.Element {
   const [rejectReason, setRejectReason] = React.useState('');
   const [acting, setActing] = React.useState(false);
 
-  const fetchAll = React.useCallback(
-    async (f: string, t: string, bypassCache = false) => {
-      if (bypassCache) setRefreshing(true);
-      else setLoading(true);
-      setErrorMsg(null);
+  const fetchAll = React.useCallback(async (f: string, t: string, bypassCache = false) => {
+    if (bypassCache) setRefreshing(true);
+    else setLoading(true);
+    setErrorMsg(null);
 
-      try {
-        const [sumRes, pbRes, psRes, isRes, mcRes, afRes] = await Promise.allSettled([
-          builderDashboardApi.getSummary(f, t, bypassCache),
-          builderDashboardApi.getPendingBookings(bypassCache),
-          builderDashboardApi.getProjectStatus(bypassCache),
-          builderDashboardApi.getInventoryStatus(bypassCache),
-          builderDashboardApi.getMappedCities(bypassCache),
-          builderDashboardApi.getActivityFeed(bypassCache),
-        ]);
+    try {
+      const [sumRes, pbRes, psRes, isRes, mcRes, afRes] = await Promise.allSettled([
+        builderDashboardApi.getSummary(f, t, bypassCache),
+        builderDashboardApi.getPendingBookings(bypassCache),
+        builderDashboardApi.getProjectStatus(bypassCache),
+        builderDashboardApi.getInventoryStatus(bypassCache),
+        builderDashboardApi.getMappedCities(bypassCache),
+        builderDashboardApi.getActivityFeed(bypassCache),
+      ]);
 
-        if (sumRes.status === 'fulfilled') setSummary(sumRes.value);
-        if (pbRes.status === 'fulfilled') setPendingBookings(pbRes.value);
-        if (psRes.status === 'fulfilled') setProjectStatus(psRes.value);
-        if (isRes.status === 'fulfilled') setInventoryStatus(isRes.value);
-        if (mcRes.status === 'fulfilled') setMappedCities(mcRes.value);
-        if (afRes.status === 'fulfilled') setActivityFeed(afRes.value);
+      if (sumRes.status === 'fulfilled') setSummary(sumRes.value);
+      if (pbRes.status === 'fulfilled') setPendingBookings(pbRes.value);
+      if (psRes.status === 'fulfilled') setProjectStatus(psRes.value);
+      if (isRes.status === 'fulfilled') setInventoryStatus(isRes.value);
+      if (mcRes.status === 'fulfilled') setMappedCities(mcRes.value);
+      if (afRes.status === 'fulfilled') setActivityFeed(afRes.value);
 
-        if (sumRes.status === 'rejected') {
-          setErrorMsg('Unable to load builder dashboard summary.');
-        } else if (bypassCache) {
-          setToastMsg('Dashboard data refreshed');
-          setTimeout(() => setToastMsg(null), 3000);
-        }
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
+      if (sumRes.status === 'rejected') {
+        setErrorMsg('Unable to load builder dashboard summary.');
+      } else if (bypassCache) {
+        setToastMsg('Dashboard data refreshed');
+        setTimeout(() => setToastMsg(null), 3000);
       }
-    },
-    [],
-  );
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
 
   React.useEffect(() => {
     void fetchAll(from, to, false);
@@ -180,6 +183,11 @@ export function BuilderDashboardPage(): React.JSX.Element {
     }
   };
 
+  const livePercent =
+    projectStatus && projectStatus.total > 0
+      ? Math.round((projectStatus.counts.published / projectStatus.total) * 100)
+      : 0;
+
   const kpiCards = [
     {
       label: 'Projects',
@@ -187,6 +195,7 @@ export function BuilderDashboardPage(): React.JSX.Element {
       delta: summary?.kpi.total_projects.delta_percent ?? null,
       href: '/builder/projects',
       icon: FolderKanban,
+      iconClass: 'text-brand-foreground',
     },
     {
       label: 'Units',
@@ -194,6 +203,7 @@ export function BuilderDashboardPage(): React.JSX.Element {
       delta: summary?.kpi.total_units.delta_percent ?? null,
       href: '/builder/inventory',
       icon: Package,
+      iconClass: 'text-muted-foreground',
     },
     {
       label: 'Bookings',
@@ -201,6 +211,7 @@ export function BuilderDashboardPage(): React.JSX.Element {
       delta: summary?.kpi.total_bookings.delta_percent ?? null,
       href: '/builder/bookings',
       icon: CheckCircle2,
+      iconClass: 'text-emerald-badge-foreground',
     },
     {
       label: 'Pending Confirm.',
@@ -208,6 +219,7 @@ export function BuilderDashboardPage(): React.JSX.Element {
       delta: summary?.kpi.pending_confirmation.delta_percent ?? null,
       href: '/builder/bookings?status=pending',
       icon: Clock,
+      iconClass: 'text-muted-foreground',
     },
     {
       label: 'Comm. Paid',
@@ -215,6 +227,7 @@ export function BuilderDashboardPage(): React.JSX.Element {
       delta: summary?.kpi.commission_received.delta_percent ?? null,
       href: '/builder/commissions',
       icon: Wallet,
+      iconClass: 'text-muted-foreground',
     },
     {
       label: 'Comm. Payable',
@@ -222,30 +235,33 @@ export function BuilderDashboardPage(): React.JSX.Element {
       delta: summary?.kpi.commission_pending.delta_percent ?? null,
       href: '/builder/commissions',
       icon: Building2,
+      iconClass: 'text-muted-foreground',
     },
   ];
 
   return (
-    <PageContainer className="space-y-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <PageHeader
-          title={
-            summary
-              ? `Builder Dashboard · ${summary.builder.name} · ${summary.builder.builder_code}`
-              : 'Builder Dashboard'
-          }
-          description={
-            summary
-              ? `Last updated: ${new Date(summary.generated_at).toLocaleTimeString('en-IN')}`
-              : 'Your projects, unit inventory, pending booking confirmations, and commission overview.'
-          }
-        />
+    <PageContainer className="mx-auto max-w-[1280px] space-y-5">
+      {/* Welcome & Controls Row */}
+      <section className="flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0 space-y-1">
+          <h1 className="truncate text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            {summary ? `Welcome, ${summary.builder.name}` : 'Welcome'}
+          </h1>
+          <p className="text-xs text-muted-foreground tabular-nums">
+            {summary
+              ? `Last updated: ${new Date(summary.generated_at).toLocaleTimeString('en-IN').toLowerCase()}`
+              : 'Your projects, unit inventory, and booking overview.'}
+          </p>
+        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="w-40">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="w-36">
             <StaticDropdown<string>
               options={PRESET_OPTIONS}
               value={preset}
+              clearable={false}
+              searchable={false}
+              className="h-9 bg-card text-xs font-medium"
               onChange={(val) => {
                 const p = typeof val === 'string' ? val : 'this_month';
                 if (p === 'custom') {
@@ -272,155 +288,122 @@ export function BuilderDashboardPage(): React.JSX.Element {
             size="sm"
             disabled={refreshing}
             onClick={() => void fetchAll(from, to, true)}
+            className="h-9 gap-1.5 bg-card text-xs font-medium"
           >
-            <RefreshCw className={cn('mr-1.5 h-3.5 w-3.5', refreshing && 'animate-spin')} />
+            <RefreshCw className={cn('h-3.5 w-3.5', refreshing && 'animate-spin')} />
             Refresh
           </Button>
         </div>
-      </div>
+      </section>
 
       {toastMsg ? (
-        <Card className="border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400">
+        <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
           {toastMsg}
-        </Card>
+        </div>
       ) : null}
 
       {errorMsg ? (
-        <Card className="flex items-center justify-between border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+        <div className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-xs text-destructive">
           <span>{errorMsg}</span>
           <Button variant="outline" size="sm" onClick={() => void fetchAll(from, to, true)}>
             Retry
           </Button>
-        </Card>
+        </div>
       ) : null}
 
-      {/* Row 1: 6 KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      {/* 6-Card KPI Strip */}
+      <section aria-label="Key metrics" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {kpiCards.map((card) => {
           const Icon = card.icon;
           return (
-            <Link key={card.label} href={card.href} className="block">
-              <Card className="h-full p-4 transition-colors hover:border-primary/40">
-                <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-                  <span>{card.label}</span>
-                  <Icon className="h-4 w-4 opacity-70" />
+            <Link key={card.label} href={card.href} className="block min-w-0">
+              <Card className="flex h-full flex-col gap-2 rounded-md border border-border bg-card p-4 transition-colors hover:border-gold/60">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-[11px] font-medium text-muted-foreground">
+                    {card.label}
+                  </span>
+                  <Icon className={cn('h-4 w-4 shrink-0', card.iconClass)} />
                 </div>
-                <p className="mt-2 text-2xl font-bold text-foreground tabular-nums">
-                  {loading && !summary ? '...' : card.value}
-                </p>
-                <p className="mt-1 text-[11px] text-muted-foreground">
+                <span className="truncate text-2xl font-bold tracking-tight text-foreground tabular-nums">
+                  {loading && !summary ? '…' : card.value}
+                </span>
+                <span className="truncate text-[11px] text-muted-foreground tabular-nums">
                   {card.delta === null
                     ? 'vs prev period: —'
                     : `vs prev period: ${card.delta >= 0 ? `+${card.delta}%` : `${card.delta}%`}`}
-                </p>
+                </span>
               </Card>
             </Link>
           );
         })}
-      </div>
+      </section>
 
-      {/* Row 2: Pending Actions + Commission Summary */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card className="space-y-4 p-5 text-sm">
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold text-foreground">Pending Actions</h2>
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/builder/projects">
-                View Projects <ArrowRight className="ml-1 h-3.5 w-3.5" />
-              </Link>
-            </Button>
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Link
-              href="/builder/projects?status=pending_approval"
-              className="rounded-lg border border-border p-3 transition-colors hover:border-primary/40"
-            >
-              <p className="text-xs text-muted-foreground">Projects Pending</p>
-              <p className="mt-1 text-xl font-bold text-foreground tabular-nums">
-                {summary ? summary.pending_actions.projects_pending_approval : '—'}
-              </p>
-            </Link>
-            <Link
-              href="/builder/bookings?status=pending"
-              className="rounded-lg border border-border p-3 transition-colors hover:border-primary/40"
-            >
-              <p className="text-xs text-muted-foreground">Bookings Pending</p>
-              <p className="mt-1 text-xl font-bold text-amber-600 tabular-nums dark:text-amber-400">
-                {summary ? summary.pending_actions.bookings_pending_confirmation : '—'}
-              </p>
-            </Link>
-            <Link
-              href="/builder/inventory?status=pending"
-              className="rounded-lg border border-border p-3 transition-colors hover:border-primary/40"
-            >
-              <p className="text-xs text-muted-foreground">Inventory Pending</p>
-              <p className="mt-1 text-xl font-bold text-foreground tabular-nums">
-                {summary ? summary.pending_actions.inventory_pending_verification : '—'}
-              </p>
-            </Link>
-          </div>
-        </Card>
+      {/* Pending Actions */}
+      <Card className="flex flex-col gap-4 rounded-md border border-border bg-card p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-bold text-foreground">Pending Actions</h2>
+          <Link
+            href="/builder/projects"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-gold-bronze hover:underline"
+          >
+            View Projects
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
 
-        <Card className="space-y-4 p-5 text-sm">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="font-semibold text-foreground">Commission Payable (All-time)</h2>
-              <p className="text-xs text-muted-foreground">
-                Commission payable to Edno Realty across your confirmed bookings
-              </p>
-            </div>
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/builder/commissions">
-                View Commission <ArrowRight className="ml-1 h-3.5 w-3.5" />
-              </Link>
-            </Button>
-          </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-lg border border-border p-3">
-              <p className="text-xs text-muted-foreground">Total Payable</p>
-              <p className="mt-1 text-base font-bold tabular-nums">
-                {summary ? formatInr(summary.commission_summary.expected_all_time) : '—'}
-              </p>
-            </div>
-            <div className="rounded-lg border border-border p-3">
-              <p className="text-xs text-muted-foreground">Paid to Company</p>
-              <p className="mt-1 text-base font-bold text-emerald-600 tabular-nums dark:text-emerald-400">
-                {summary ? formatInr(summary.commission_summary.received_all_time) : '—'}
-              </p>
-            </div>
-            <div className="rounded-lg border border-border p-3">
-              <p className="text-xs text-muted-foreground">Outstanding</p>
-              <p className="mt-1 text-base font-bold text-amber-600 tabular-nums dark:text-amber-400">
-                {summary ? formatInr(summary.commission_summary.pending) : '—'}
-              </p>
-            </div>
-            <div className="rounded-lg border border-border p-3">
-              <p className="text-xs text-muted-foreground">Reversed</p>
-              <p className="mt-1 text-base font-bold text-destructive tabular-nums">
-                {summary ? formatInr(summary.commission_summary.reversed) : '—'}
-              </p>
-            </div>
-          </div>
-        </Card>
-      </div>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <Link
+            href="/builder/projects?status=pending_approval"
+            className="flex flex-col gap-1 rounded border border-border bg-surface-low p-4 transition-colors hover:border-gold/60"
+          >
+            <span className="text-xs text-muted-foreground">Projects Pending</span>
+            <span className="text-xl font-bold text-foreground tabular-nums">
+              {summary ? summary.pending_actions.projects_pending_approval : '—'}
+            </span>
+          </Link>
+          <Link
+            href="/builder/bookings?status=pending"
+            className="flex flex-col gap-1 rounded border border-border bg-surface-low p-4 transition-colors hover:border-gold/60"
+          >
+            <span className="text-xs text-muted-foreground">Bookings Pending</span>
+            <span className="text-xl font-bold text-brand-foreground tabular-nums">
+              {summary ? summary.pending_actions.bookings_pending_confirmation : '—'}
+            </span>
+          </Link>
+          <Link
+            href="/builder/inventory?status=pending"
+            className="flex flex-col gap-1 rounded border border-border bg-surface-low p-4 transition-colors hover:border-gold/60"
+          >
+            <span className="text-xs text-muted-foreground">Inventory Pending</span>
+            <span className="text-xl font-bold text-foreground tabular-nums">
+              {summary ? summary.pending_actions.inventory_pending_verification : '—'}
+            </span>
+          </Link>
+        </div>
+      </Card>
 
-      {/* Row 3: Pending Booking Confirmations (Top 5) */}
-      <Card className="space-y-4 p-5 text-sm">
-        <div className="flex items-center justify-between">
-          <h2 className="font-semibold text-foreground">
+      {/* Pending Booking Confirmations */}
+      <Card className="flex flex-col gap-4 rounded-md border border-border bg-card p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-bold text-foreground tabular-nums">
             Pending Booking Confirmations ({pendingBookings?.total ?? 0})
           </h2>
-          <Button variant="ghost" size="sm" asChild>
-            <Link href="/builder/bookings?status=pending">
-              View All <ArrowRight className="ml-1 h-3.5 w-3.5" />
-            </Link>
-          </Button>
+          <Link
+            href="/builder/bookings?status=pending"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-gold-bronze hover:underline"
+          >
+            View All
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
 
         {!pendingBookings || pendingBookings.bookings.length === 0 ? (
-          <p className="py-4 text-center text-xs text-muted-foreground">
-            All caught up! No pending confirmations.
-          </p>
+          <div className="flex flex-col items-center justify-center gap-1.5 rounded border border-dashed border-border bg-surface-low px-4 py-8 text-center">
+            <CheckCircle2 className="h-5 w-5 text-emerald-badge-foreground" />
+            <p className="text-xs text-muted-foreground">
+              All caught up! No pending confirmations.
+            </p>
+          </div>
         ) : (
           <div className="space-y-2.5">
             {pendingBookings.bookings.map((b) => {
@@ -428,17 +411,18 @@ export function BuilderDashboardPage(): React.JSX.Element {
               return (
                 <div
                   key={b.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded border border-border bg-surface-low p-3.5 text-xs"
                 >
                   <div className="space-y-0.5">
                     <Link
                       href={`/builder/bookings/${b.id}`}
-                      className="font-mono font-semibold text-primary hover:underline"
+                      className="font-mono font-semibold text-brand-foreground hover:underline"
                     >
                       {b.booking_code}
                     </Link>{' '}
                     <span className="font-medium text-foreground">
-                      · {b.customer.name} · {b.unit.unit_number} ({b.unit.unit_type}) · {b.project.name}
+                      · {b.customer.name} · {b.unit.unit_number} ({b.unit.unit_type}) ·{' '}
+                      {b.project.name}
                     </span>
                     <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
                       <span className="font-semibold text-foreground tabular-nums">
@@ -477,50 +461,80 @@ export function BuilderDashboardPage(): React.JSX.Element {
         )}
       </Card>
 
-      {/* Row 4: Project Status + Inventory Status */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card className="space-y-4 p-5 text-sm">
-          <h2 className="font-semibold text-foreground">
-            Project Status ({projectStatus?.total ?? 0})
-          </h2>
-          {projectStatus && projectStatus.total === 0 ? (
-            <div className="space-y-2 text-xs text-muted-foreground">
-              <p>You haven&apos;t created any projects yet.</p>
-              <Button size="sm" variant="outline" asChild>
-                <Link href="/builder/projects">Create Project</Link>
-              </Button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-5">
-              {(
-                [
-                  { key: 'published', label: 'Published' },
-                  { key: 'pending_approval', label: 'Pending' },
-                  { key: 'draft', label: 'Draft' },
-                  { key: 'rejected', label: 'Rejected' },
-                  { key: 'archived', label: 'Archived' },
-                ] as const
-              ).map((st) => (
-                <Link
-                  key={st.key}
-                  href={`/builder/projects?status=${st.key}`}
-                  className="rounded-lg border border-border p-3 text-center transition-colors hover:border-primary/40"
-                >
-                  <p className="text-muted-foreground">{st.label}</p>
-                  <p className="mt-1 text-lg font-bold text-foreground tabular-nums">
-                    {projectStatus?.counts[st.key] ?? 0}
-                  </p>
-                </Link>
-              ))}
-            </div>
-          )}
+      {/* Project Status & Inventory Status */}
+      <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <Card className="flex flex-col gap-4 rounded-md border border-border bg-card p-5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-foreground tabular-nums">
+              Project Status ({projectStatus?.total ?? 0})
+            </h2>
+            <span className="rounded-full bg-emerald-tint px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-emerald-tint-foreground">
+              {livePercent}% Live
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+            {(
+              [
+                {
+                  key: 'published',
+                  label: 'Published',
+                  labelClass: 'text-emerald-badge-foreground',
+                },
+                {
+                  key: 'pending_approval',
+                  label: 'Pending',
+                  labelClass: 'text-muted-foreground',
+                },
+                {
+                  key: 'draft',
+                  label: 'Draft',
+                  labelClass: 'text-brand-foreground',
+                },
+                {
+                  key: 'rejected',
+                  label: 'Rejected',
+                  labelClass: 'text-muted-foreground',
+                },
+                {
+                  key: 'archived',
+                  label: 'Archived',
+                  labelClass: 'text-muted-foreground',
+                },
+              ] as const
+            ).map((st, idx) => (
+              <Link
+                key={st.key}
+                href={`/builder/projects?status=${st.key}`}
+                className={cn(
+                  'flex flex-col items-center justify-center gap-1 rounded border border-border bg-surface-low p-3 transition-colors hover:border-gold/60',
+                  idx === 4 && 'col-span-2 sm:col-span-1',
+                )}
+              >
+                <span className={cn('text-[11px] font-medium', st.labelClass)}>{st.label}</span>
+                <span className="text-lg font-bold text-foreground tabular-nums">
+                  {projectStatus?.counts[st.key] ?? 0}
+                </span>
+              </Link>
+            ))}
+          </div>
         </Card>
 
-        <Card className="space-y-4 p-5 text-sm">
-          <h2 className="font-semibold text-foreground">
-            Inventory Status ({inventoryStatus?.total ?? 0})
-          </h2>
-          <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-5">
+        <Card className="flex flex-col gap-4 rounded-md border border-border bg-card p-5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-foreground tabular-nums">
+              Inventory Status ({inventoryStatus?.total ?? 0})
+            </h2>
+            <Link
+              href="/builder/inventory"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-gold-bronze hover:underline"
+            >
+              Add Units
+              <Plus className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
             {(
               [
                 { key: 'available', label: 'Available' },
@@ -529,63 +543,77 @@ export function BuilderDashboardPage(): React.JSX.Element {
                 { key: 'blocked', label: 'Blocked' },
                 { key: 'on_hold', label: 'On Hold' },
               ] as const
-            ).map((st) => (
+            ).map((st, idx) => (
               <Link
                 key={st.key}
                 href={`/builder/inventory?status=${st.key}`}
-                className="rounded-lg border border-border p-3 text-center transition-colors hover:border-primary/40"
+                className={cn(
+                  'flex flex-col items-center justify-center gap-1 rounded border border-border bg-surface-low p-3 transition-colors hover:border-gold/60',
+                  idx === 4 && 'col-span-2 sm:col-span-1',
+                )}
               >
-                <p className="text-muted-foreground">{st.label}</p>
-                <p className="mt-1 text-lg font-bold text-foreground tabular-nums">
+                <span className="text-[11px] font-medium text-muted-foreground">{st.label}</span>
+                <span className="text-lg font-bold text-foreground tabular-nums">
                   {inventoryStatus?.counts[st.key] ?? 0}
-                </p>
+                </span>
               </Link>
             ))}
           </div>
         </Card>
-      </div>
+      </section>
 
-      {/* Row 5: Mapped Cities + Recent Activity */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card className="space-y-3 p-5 text-sm">
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold text-foreground">
-              Mapped Cities ({mappedCities?.cities.length ?? 0})
-            </h2>
-            <MapPin className="h-4 w-4 text-muted-foreground" />
-          </div>
-          {!mappedCities || mappedCities.cities.length === 0 ? (
-            <p className="text-xs text-muted-foreground">No cities mapped. Contact Super Admin.</p>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {mappedCities.cities.map((c) => (
-                <span
-                  key={c.id}
-                  className="inline-flex items-center rounded-full border border-border bg-muted/40 px-3 py-1 text-xs font-medium text-foreground"
-                >
-                  {c.name} ({c.state_code})
-                </span>
-              ))}
+      {/* Mapped Cities & Recent Activity */}
+      <section className="grid grid-cols-1 gap-5 lg:grid-cols-[0.85fr_1.15fr]">
+        <Card className="flex flex-col justify-between gap-4 rounded-md border border-border bg-card p-5">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-foreground tabular-nums">
+                Mapped Cities ({mappedCities?.cities.length ?? 0})
+              </h2>
+              <MapPin className="h-4 w-4 text-muted-foreground" />
             </div>
-          )}
+
+            {!mappedCities || mappedCities.cities.length === 0 ? (
+              <p className="text-xs text-muted-foreground">No cities mapped. Contact Super Admin.</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {mappedCities.cities.map((c) => (
+                  <span
+                    key={c.id}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-low px-3 py-1 text-xs font-medium text-foreground"
+                  >
+                    <span
+                      className="h-1.5 w-1.5 rounded-full bg-emerald-badge-foreground"
+                      aria-hidden="true"
+                    />
+                    {c.name} ({c.state_code})
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between border-t border-border pt-3 text-xs">
+            <span className="text-muted-foreground">RERA Compliance Desk</span>
+            <span className="font-semibold text-emerald-badge-foreground">Active</span>
+          </div>
         </Card>
 
-        <Card className="space-y-3 p-5 text-sm">
-          <h2 className="font-semibold text-foreground">Recent Activity</h2>
+        <Card className="flex flex-col gap-3 rounded-md border border-border bg-card p-5">
+          <h2 className="text-base font-bold text-foreground">Recent Activity</h2>
           {!activityFeed || activityFeed.events.length === 0 ? (
-            <p className="text-xs text-muted-foreground">No recent activity.</p>
+            <p className="py-4 text-center text-xs text-muted-foreground">No recent activity.</p>
           ) : (
-            <ul className="space-y-2 text-xs">
+            <ul className="divide-y divide-border">
               {activityFeed.events.map((ev, idx) => (
-                <li
-                  key={idx}
-                  className="flex items-center justify-between gap-3 border-b border-border pb-2 last:border-0"
-                >
+                <li key={idx} className="flex items-center justify-between gap-4 py-2.5 first:pt-0 last:pb-0">
                   <Link href={ev.link} className="min-w-0 flex-1 hover:underline">
-                    <p className="truncate font-medium text-foreground">{ev.title}</p>
-                    <p className="truncate text-muted-foreground">{ev.description}</p>
+                    <p className="truncate text-sm font-semibold text-foreground">{ev.title}</p>
+                    <p className="truncate font-mono text-[11px] text-muted-foreground">
+                      {ev.description}
+                    </p>
                   </Link>
-                  <span className="shrink-0 text-muted-foreground">
+                  <span className="shrink-0 text-[11px] font-medium tabular-nums text-muted-foreground">
                     {new Date(ev.timestamp).toLocaleDateString('en-IN')}
                   </span>
                 </li>
@@ -593,7 +621,7 @@ export function BuilderDashboardPage(): React.JSX.Element {
             </ul>
           )}
         </Card>
-      </div>
+      </section>
 
       {/* Quick Confirm / Reject Modal */}
       {actionBooking ? (

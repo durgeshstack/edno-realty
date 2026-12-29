@@ -69,26 +69,31 @@ export function CceTransferToSalesModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!lead) return;
-    if (!salesExecId) {
-      feedbackModal.error({
-        title: 'Sales Executive Required',
-        description: 'Select an active Sales Executive for this lead’s city.',
-      });
-      return;
-    }
 
     setSubmitting(true);
     try {
-      const res = await apiClient.post<ApiSuccessResponse<{ assigned_name: string }>>(
-        `/crm/cc-executive/leads/${lead.id}/transfer-to-sales`,
-        {
-          sales_executive_id: Number(salesExecId),
-          notes: notes.trim() || undefined,
-        },
-      );
+      const res = await apiClient.post<
+        ApiSuccessResponse<{
+          assigned_name: string | null;
+          assignment_mode?: 'manual' | 'round_robin' | 'unassigned';
+          message?: string;
+        }>
+      >(`/crm/cc-executive/leads/${lead.id}/transfer-to-sales`, {
+        sales_executive_id: salesExecId && salesExecId !== 'auto' ? Number(salesExecId) : null,
+        notes: notes.trim() || undefined,
+      });
       feedbackModal.success({
-        title: 'Transferred to Sales',
-        description: `Lead ${lead.lead_code} assigned directly to ${res.data.assigned_name}.`,
+        title:
+          res.data.assignment_mode === 'unassigned'
+            ? 'Moved to Sales Queue'
+            : res.data.assignment_mode === 'round_robin'
+              ? 'Auto-Assigned (Round-Robin)'
+              : 'Transferred to Sales',
+        description:
+          res.data.message ||
+          (res.data.assigned_name
+            ? `Lead ${lead.lead_code} assigned to ${res.data.assigned_name}.`
+            : `Lead ${lead.lead_code} moved to the Sales queue.`),
       });
       await onSuccess();
       onOpenChange(false);
@@ -102,10 +107,13 @@ export function CceTransferToSalesModal({
     }
   };
 
-  const options = (seQuery.data ?? []).map((se) => ({
-    value: String(se.id),
-    label: `${se.name} (${se.employee_code})`,
-  }));
+  const options = [
+    { value: 'auto', label: 'Auto-Assign (City Round-Robin)' },
+    ...(seQuery.data ?? []).map((se) => ({
+      value: String(se.id),
+      label: `${se.name} (${se.employee_code})`,
+    })),
+  ];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -121,26 +129,25 @@ export function CceTransferToSalesModal({
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
           <div className="space-y-1.5">
-            <Label className="text-xs">
-              Sales Executive <span className="text-destructive">*</span>
-            </Label>
+            <Label className="text-xs">Sales Executive (Optional)</Label>
             <StaticDropdown
               options={options}
-              value={salesExecId}
+              value={salesExecId || 'auto'}
               onChange={(v) => {
-                if (typeof v === 'string') setSalesExecId(v);
+                if (typeof v === 'string') setSalesExecId(v === 'auto' ? '' : v);
               }}
               placeholder={
                 seQuery.isLoading
                   ? 'Loading sales executives...'
-                  : options.length === 0
-                    ? 'No active Sales Executives in this city'
-                    : 'Select Sales Executive'
+                  : 'Auto-Assign (City Round-Robin)'
               }
               searchable
               clearable={false}
               className="h-9 text-xs"
             />
+            <p className="text-[11px] text-muted-foreground">
+              Leave on <strong>Auto-Assign</strong> to route the lead to the next active Sales Executive in this city via round-robin.
+            </p>
           </div>
 
           <div className="space-y-1.5">
@@ -167,7 +174,7 @@ export function CceTransferToSalesModal({
             <Button
               type="submit"
               size="sm"
-              disabled={submitting || !salesExecId}
+              disabled={submitting}
               className="gap-1.5"
             >
               {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}

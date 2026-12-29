@@ -29,7 +29,15 @@ import { EdnoLogo } from '@/components/common/edno-logo';
 import { ErrorState } from '@/components/common/states';
 import { fetchDiscoveryCities } from '@/features/discovery/api/discovery.api';
 import { DiscoveryHeader } from '@/features/discovery/components/discovery-header';
-import { formatPriceRangeInr, formatRelativeTime } from '@/features/discovery/utils/format';
+import { FestivalPosterHost } from '@/features/festival-posters/festival-poster-host';
+import {
+  formatAreaRangeSqft,
+  formatAvailabilityLabel,
+  formatDisplayDate,
+  formatPossessionStatus,
+  formatPriceRangeInr,
+  formatRelativeTime,
+} from '@/features/discovery/utils/format';
 import {
   buildUpcomingDateOptions,
   resendCustomerSiteVisitOtp,
@@ -326,6 +334,7 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
 
   return (
     <div className="flex min-h-screen flex-col bg-portal-surface text-foreground">
+      <FestivalPosterHost />
       <DiscoveryHeader
         cities={citiesQuery.data ?? []}
         selectedCityId={detail?.city.id ?? null}
@@ -434,10 +443,8 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                     {formatPriceRangeInr(detail.price_range.min, detail.price_range.max)}
                   </p>
                   <div className="flex flex-wrap items-center gap-3 pt-0.5 lg:flex-nowrap lg:justify-end">
-                    <span className="whitespace-nowrap text-xs font-medium tabular-nums text-muted-foreground">
-                      {detail.available_units_count}{' '}
-                      {detail.available_units_count === 1 ? 'unit' : 'units'} available • Zero
-                      Portal Fees
+                    <span className="whitespace-nowrap text-xs font-medium text-muted-foreground">
+                      {formatAvailabilityLabel(detail.available_units_count)} • Zero Portal Fees
                     </span>
                     <button
                       type="button"
@@ -490,25 +497,56 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                   </div>
                   <div className="flex flex-col gap-1">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                      Elevation / Parking
+                      Super Built-up Area
                     </span>
                     <span className="text-base font-bold tabular-nums text-foreground">
-                      {detail.total_floors ? `${detail.total_floors} Floors` : detail.parking || '—'}
+                      {formatAreaRangeSqft(detail.area_range?.min, detail.area_range?.max)}
                     </span>
                   </div>
                   <div className="flex flex-col gap-1">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                       Availability
                     </span>
-                    <span className="text-base font-bold tabular-nums text-emerald-verified">
-                      {detail.available_units_count} Units Open
+                    <span className="text-base font-bold text-emerald-verified">
+                      {formatAvailabilityLabel(detail.available_units_count)}
                     </span>
                   </div>
+                  {formatPossessionStatus(detail.possession_date) ? (
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                        Possession
+                      </span>
+                      <span className="text-base font-bold text-foreground">
+                        {formatPossessionStatus(detail.possession_date)}
+                      </span>
+                    </div>
+                  ) : null}
+                  {formatDisplayDate(detail.launch_date) ? (
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                        Launch Date
+                      </span>
+                      <span className="text-base font-bold text-foreground">
+                        {formatDisplayDate(detail.launch_date)}
+                      </span>
+                    </div>
+                  ) : null}
+                  {detail.total_towers ? (
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                        Total Towers
+                      </span>
+                      <span className="text-base font-bold tabular-nums text-foreground">
+                        {detail.total_towers}
+                      </span>
+                    </div>
+                  ) : null}
                 </section>
 
                 {/* About & Amenities Card */}
                 {detail.description ||
                 detail.amenities.length > 0 ||
+                (detail.key_highlights && detail.key_highlights.length > 0) ||
                 detail.parking ||
                 detail.total_floors ? (
                   <section className="flex flex-col gap-5 rounded-xl border border-border bg-card p-6 shadow-card-inner">
@@ -526,11 +564,40 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                       </div>
                     ) : null}
 
-                    {detail.amenities.length > 0 || detail.parking || detail.total_floors ? (
+                    {detail.key_highlights && detail.key_highlights.length > 0 ? (
                       <div
                         className={cn(
                           'space-y-3',
                           detail.description && 'border-t border-border pt-5',
+                        )}
+                      >
+                        <h3 className="text-sm font-bold uppercase tracking-wider text-foreground">
+                          Key Highlights
+                        </h3>
+                        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          {detail.key_highlights.map((point, idx) => (
+                            <li
+                              key={`${point}-${idx}`}
+                              className="flex items-start gap-2 rounded-lg border border-border bg-portal-surface-low px-3 py-2 text-sm text-foreground"
+                            >
+                              <span
+                                className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold"
+                                aria-hidden="true"
+                              />
+                              <span>{point}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+
+                    {detail.amenities.length > 0 || detail.parking || detail.total_floors ? (
+                      <div
+                        className={cn(
+                          'space-y-3',
+                          (detail.description ||
+                            (detail.key_highlights && detail.key_highlights.length > 0)) &&
+                            'border-t border-border pt-5',
                         )}
                       >
                         <h3 className="text-sm font-bold uppercase tracking-wider text-foreground">
@@ -571,7 +638,7 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                         Transparent Cost Sheet
                       </span>
                       <h2 className="text-2xl font-bold tracking-tight text-foreground">
-                        Available Units ({detail.available_units_count})
+                        Available Configurations
                       </h2>
                     </div>
                     <span className="text-xs text-muted-foreground">
@@ -1171,8 +1238,8 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
               <p className="truncate text-sm font-bold tabular-nums text-foreground">
                 {formatPriceRangeInr(detail.price_range.min, detail.price_range.max)}
               </p>
-              <p className="text-[11px] tabular-nums text-muted-foreground">
-                {detail.available_units_count} units avail.
+              <p className="text-[11px] text-muted-foreground">
+                {formatAvailabilityLabel(detail.available_units_count)}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">

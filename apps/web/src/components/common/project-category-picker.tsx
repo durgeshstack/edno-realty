@@ -12,6 +12,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { apiClient } from '@/lib/api-client';
+import { FIELD_ERROR_CLASS, FIELD_INVALID_BORDER_CLASS } from '@/lib/form-errors';
 import { cn } from '@/lib/utils';
 
 export interface ProjectCategoryTree {
@@ -40,6 +41,9 @@ interface ProjectCategoryPickerProps {
   attributes: Record<string, unknown>;
   onAttributesChange: (next: Record<string, unknown>) => void;
   maxSelection?: number;
+  error?: string | null;
+  attributeErrors?: Record<string, string>;
+  onAttributeErrorClear?: (key: string) => void;
 }
 
 export function ProjectCategoryPicker({
@@ -48,6 +52,9 @@ export function ProjectCategoryPicker({
   attributes,
   onAttributesChange,
   maxSelection = 5,
+  error,
+  attributeErrors = {},
+  onAttributeErrorClear,
 }: ProjectCategoryPickerProps): React.JSX.Element {
   const [expanded, setExpanded] = React.useState<Record<number, boolean>>({});
   const [amenitiesDraft, setAmenitiesDraft] = React.useState<string>(() => {
@@ -126,11 +133,16 @@ export function ProjectCategoryPicker({
 
   return (
     <div className="space-y-4">
-      <div className="space-y-2">
+      <div className="space-y-2" data-field="sub_category_ids">
         <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
           Categories &amp; Sub-Categories * (max {maxSelection})
         </Label>
-        <div className="divide-y divide-border rounded-lg border border-border bg-background">
+        <div
+          className={cn(
+            'divide-y divide-border rounded-lg border border-border bg-background',
+            error && 'border-red-500 dark:border-rose-400',
+          )}
+        >
           {tree.categories.map((cat) => {
             const isOpen = expanded[cat.id] ?? cat.code === 'RESIDENTIAL';
             return (
@@ -168,6 +180,7 @@ export function ProjectCategoryPicker({
             );
           })}
         </div>
+        {error ? <p className={FIELD_ERROR_CLASS}>{error}</p> : null}
       </div>
 
       {effective.visible.length > 0 ? (
@@ -182,6 +195,7 @@ export function ProjectCategoryPicker({
               : Array.isArray(rawVal)
                 ? rawVal.join(', ')
                 : String(rawVal ?? '');
+            const attrError = attributeErrors[key] || attributeErrors[`attributes.${key}`];
             if (meta.type === 'yes_no') {
               const normalized =
                 rawVal === true || String(rawVal ?? '').toLowerCase() === 'yes'
@@ -190,7 +204,7 @@ export function ProjectCategoryPicker({
                     ? 'No'
                     : '';
               return (
-                <div key={key} className="space-y-1.5">
+                <div key={key} className="space-y-1.5" data-field={`attributes.${key}`}>
                   <Label className="text-xs">
                     {meta.label} {isReq ? <span className="text-destructive">*</span> : null}
                   </Label>
@@ -199,23 +213,28 @@ export function ProjectCategoryPicker({
                       <button
                         key={opt}
                         type="button"
-                        onClick={() => onAttributesChange({ ...attributes, [key]: opt })}
+                        onClick={() => {
+                          onAttributesChange({ ...attributes, [key]: opt });
+                          onAttributeErrorClear?.(key);
+                        }}
                         className={cn(
                           'h-9 flex-1 rounded-md border text-xs font-medium transition-colors',
                           normalized === opt
                             ? 'border-primary bg-primary text-primary-foreground'
                             : 'border-input bg-background text-foreground hover:bg-muted',
+                          attrError && normalized !== opt && 'border-red-500 dark:border-rose-400',
                         )}
                       >
                         {opt}
                       </button>
                     ))}
                   </div>
+                  {attrError ? <p className={FIELD_ERROR_CLASS}>{attrError}</p> : null}
                 </div>
               );
             }
             return (
-              <div key={key} className="space-y-1.5">
+              <div key={key} className="space-y-1.5" data-field={`attributes.${key}`}>
                 <Label htmlFor={`attr-${key}`} className="text-xs">
                   {meta.label} {isReq ? <span className="text-destructive">*</span> : null}
                 </Label>
@@ -223,9 +242,10 @@ export function ProjectCategoryPicker({
                   id={`attr-${key}`}
                   type={meta.type}
                   value={val}
-                  required={isReq}
+                  aria-invalid={Boolean(attrError)}
                   placeholder={meta.placeholder}
                   onChange={(e) => {
+                    onAttributeErrorClear?.(key);
                     if (isAmenities) {
                       const raw = e.target.value;
                       setAmenitiesDraft(raw);
@@ -246,8 +266,12 @@ export function ProjectCategoryPicker({
                         : e.target.value;
                     onAttributesChange({ ...attributes, [key]: v });
                   }}
-                  className="h-9 bg-background text-xs"
+                  className={cn(
+                    'h-9 bg-background text-xs',
+                    attrError && FIELD_INVALID_BORDER_CLASS,
+                  )}
                 />
+                {attrError ? <p className={FIELD_ERROR_CLASS}>{attrError}</p> : null}
               </div>
             );
           })}

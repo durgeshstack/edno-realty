@@ -23,6 +23,8 @@ export function isValidPAN(value: string): boolean {
 
 export function formatBuilderType(type: BuilderType): string {
   switch (type) {
+    case 'international':
+      return 'International';
     case 'national':
       return 'National';
     case 'regional':

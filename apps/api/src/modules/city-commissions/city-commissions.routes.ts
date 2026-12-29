@@ -3,7 +3,6 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type {
   CityBuilderCommissionListItem,
   CityBuilderCommissionsStats,
-  CityCampaignBonusItem,
   CityCommissionRuleListItem,
   CityPartnerCommissionListItem,
   CityPartnerCommissionsStats,
@@ -11,7 +10,6 @@ import type {
 } from '@real-estate/shared';
 import {
   cityBuilderCommissionsQuerySchema,
-  cityCampaignBonusesQuerySchema,
   cityCommissionRulesQuerySchema,
   cityPartnerCommissionsQuerySchema,
   cityTrueUpsQuerySchema,
@@ -902,104 +900,6 @@ export async function cityCommissionsRoutes(app: FastifyInstance): Promise<void>
         actions_available: { can_edit: false, can_reverse: false, can_view_partner: true },
       },
       'Quarterly true-up retrieved',
-    );
-  });
-
-  app.get('/campaign-bonuses', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
-    const { city } = await resolveCityScope(request);
-    const query = parseOrThrow(cityCampaignBonusesQuerySchema, request.query ?? {});
-
-    const qb = db('campaign_bonuses as cb')
-      .leftJoin('projects as p', 'p.id', 'cb.project_id')
-      .where((sub) => sub.whereNull('cb.project_id').orWhere('p.city_id', city.id));
-
-    if (query.project_id) qb.where('cb.project_id', query.project_id);
-    if (query.bonus_type !== 'all') qb.where('cb.bonus_type', query.bonus_type);
-    if (query.applicability !== 'all') qb.where('cb.applicability', query.applicability);
-    if (query.is_active === 'true') qb.where('cb.is_active', true);
-    else if (query.is_active === 'false') qb.where('cb.is_active', false);
-    if (query.search) {
-      const term = `%${query.search}%`;
-      qb.where((sub) => sub.whereILike('cb.name', term).orWhereILike('cb.campaign_code', term));
-    }
-
-    const total = toNum((await qb.clone().count('* as cnt').first())?.cnt);
-    const offset = (query.page - 1) * query.limit;
-    const rows = await qb
-      .orderBy('cb.created_at', 'desc')
-      .limit(query.limit)
-      .offset(offset)
-      .select('cb.*', 'p.name as project_name');
-
-    const data: CityCampaignBonusItem[] = rows.map((r) => ({
-      id: Number(r.id),
-      campaign_code: String(r.campaign_code),
-      name: String(r.name),
-      description: r.description ? String(r.description) : null,
-      start_date: String(r.start_date).slice(0, 10),
-      end_date: String(r.end_date).slice(0, 10),
-      project: r.project_id ? { id: Number(r.project_id), name: String(r.project_name) } : null,
-      partner_category: r.partner_category ? String(r.partner_category) : null,
-      property_type: r.property_type ? String(r.property_type) : null,
-      min_units: toNum(r.min_units),
-      bonus_type: String(r.bonus_type),
-      bonus_value: toNum(r.bonus_value),
-      applicability: String(r.applicability),
-      is_active: Boolean(r.is_active),
-      created_at: toIso(r.created_at),
-    }));
-
-    return sendSuccess(
-      reply,
-      {
-        data,
-        city,
-        pagination: {
-          current_page: query.page,
-          per_page: query.limit,
-          total,
-          total_pages: Math.max(1, Math.ceil(total / query.limit)),
-        },
-      },
-      'Campaign bonuses retrieved',
-    );
-  });
-
-  app.get('/campaign-bonuses/:id', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
-    const { city } = await resolveCityScope(request);
-    const { id } = parseOrThrow(idParamSchema, request.params);
-
-    const row = await db('campaign_bonuses as cb')
-      .leftJoin('projects as p', 'p.id', 'cb.project_id')
-      .where('cb.id', id)
-      .where((sub) => sub.whereNull('cb.project_id').orWhere('p.city_id', city.id))
-      .select('cb.*', 'p.project_code', 'p.name as project_name')
-      .first();
-
-    if (!row) throw new NotFoundError('Campaign bonus not found for your city');
-
-    return sendSuccess(
-      reply,
-      {
-        id: Number(row.id),
-        campaign_code: String(row.campaign_code),
-        name: String(row.name),
-        description: row.description ? String(row.description) : null,
-        start_date: String(row.start_date).slice(0, 10),
-        end_date: String(row.end_date).slice(0, 10),
-        project: row.project_id
-          ? { id: Number(row.project_id), project_code: String(row.project_code), name: String(row.project_name), city }
-          : null,
-        partner_category: row.partner_category ? String(row.partner_category) : null,
-        property_type: row.property_type ? String(row.property_type) : null,
-        min_units: toNum(row.min_units),
-        bonus_type: String(row.bonus_type),
-        bonus_value: toNum(row.bonus_value),
-        applicability: String(row.applicability),
-        is_active: Boolean(row.is_active),
-        actions_available: { can_edit: false, can_deactivate: false },
-      },
-      'Campaign bonus retrieved',
     );
   });
 }

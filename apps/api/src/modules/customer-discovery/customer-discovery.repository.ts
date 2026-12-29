@@ -42,6 +42,7 @@ export interface RawProjectCardRow {
   builder_id: string | number;
   builder_name: string;
   rera_number: string | null;
+  possession_date?: string | Date | null;
   approved_at: string | Date | null;
   published_at: string | Date | null;
   updated_at: string | Date;
@@ -307,6 +308,7 @@ export async function searchPublishedProjects(params: SearchPublishedProjectsPar
     'b.id as builder_id',
     'b.name as builder_name',
     'p.rera_number',
+    'p.possession_date',
     'p.approved_at',
     'p.published_at',
     'p.updated_at',
@@ -603,6 +605,9 @@ export async function findPublishedProjectById(projectId: number) {
       'p.latitude',
       'p.longitude',
       'p.rera_number',
+      'p.possession_date',
+      'p.launch_date',
+      'p.total_towers',
       'p.total_floors',
       'p.amenities',
       'p.parking',

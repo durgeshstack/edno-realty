@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const cityBuildersListQuerySchema = z.object({
   search: z.string().trim().max(120).optional(),
-  type: z.enum(['national', 'regional', 'local', 'all']).optional().default('all'),
+  type: z.enum(['international', 'national', 'regional', 'local', 'all']).optional().default('all'),
   status: z.enum(['active', 'suspended', 'all']).optional().default('all'),
   project_type: z.enum(['residential', 'commercial', 'all']).optional().default('all'),
   page: z.coerce.number().int().min(1).optional().default(1),

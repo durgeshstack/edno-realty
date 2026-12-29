@@ -25,6 +25,7 @@ import {
   type MapLocationValue,
 } from '@/components/common/map-location-picker';
 import { ProjectCategoryPicker } from '@/components/common/project-category-picker';
+import { KeyHighlightsEditor } from '@/components/common/key-highlights-editor';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { showFeedbackFromNotice } from '@/components/common/feedback-modal';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
@@ -41,6 +42,12 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { resolveMediaUrl } from '@/lib/api-client';
+import {
+  extractFieldErrors,
+  FIELD_ERROR_CLASS,
+  FIELD_INVALID_BORDER_CLASS,
+  scrollToFirstFieldError,
+} from '@/lib/form-errors';
 import { cn } from '@/lib/utils';
 import {
   builderProjectsApi,
@@ -97,6 +104,8 @@ export function BuilderProjectsPage(): React.JSX.Element {
   const [createOpen, setCreateOpen] = React.useState(false);
   const [creating, setCreating] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
+  const createFormRef = React.useRef<HTMLFormElement | null>(null);
   const [name, setName] = React.useState('');
   const [formCityId, setFormCityId] = React.useState('');
   const [subCategoryIds, setSubCategoryIds] = React.useState<number[]>([]);
@@ -105,13 +114,25 @@ export function BuilderProjectsPage(): React.JSX.Element {
   const [attributes, setAttributes] = React.useState<Record<string, unknown>>({});
   const [description, setDescription] = React.useState('');
   const [reraNumber, setReraNumber] = React.useState('');
-  const [reraError, setReraError] = React.useState<string | null>(null);
+  const [possessionDate, setPossessionDate] = React.useState('');
+  const [launchDate, setLaunchDate] = React.useState('');
+  const [totalTowers, setTotalTowers] = React.useState('');
+  const [keyHighlights, setKeyHighlights] = React.useState<string[]>([]);
   const [mapLoc, setMapLoc] = React.useState<MapLocationValue>({
     location: '',
     latitude: 26.9124,
     longitude: 75.7873,
     place_id: null,
   });
+
+  const clearFieldError = React.useCallback((field: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }, []);
 
   // Delete confirmation
   const [deleteTarget, setDeleteTarget] = React.useState<BuilderProjectListItem | null>(null);
@@ -177,6 +198,7 @@ export function BuilderProjectsPage(): React.JSX.Element {
 
   const handleCitySelect = (val: string) => {
     setFormCityId(val);
+    clearFieldError('city_id');
     const city = filtersData?.cities.find((c) => String(c.id) === val);
     if (city) {
       const coords = getCityDefaultCoordinates(city.name);
@@ -184,38 +206,63 @@ export function BuilderProjectsPage(): React.JSX.Element {
     }
   };
 
+  const FIELD_ORDER = [
+    'name',
+    'city_id',
+    'sub_category_ids',
+    'possession_date',
+    'launch_date',
+    'total_towers',
+    'location',
+    'latitude',
+    'longitude',
+    'description',
+    'rera_number',
+  ];
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
 
+    const nextErrors: Record<string, string> = {};
     if (name.trim().length < 2) {
-      setFormError('Project name must be at least 2 characters.');
-      return;
+      nextErrors.name = 'Project name must be at least 2 characters.';
     }
     if (!formCityId) {
-      setFormError('Please select a mapped city.');
-      return;
+      nextErrors.city_id = 'Please select a mapped city.';
     }
     if (subCategoryIds.length === 0) {
-      setFormError('Please select at least one project sub-category.');
-      return;
+      nextErrors.sub_category_ids = 'Please select at least one project sub-category.';
+    }
+    if (!possessionDate.trim()) {
+      nextErrors.possession_date = 'Possession date is required.';
+    }
+    if (totalTowers.trim()) {
+      const towersNum = Number(totalTowers);
+      if (!Number.isInteger(towersNum) || towersNum < 1) {
+        nextErrors.total_towers = 'Total towers must be a positive whole number.';
+      }
     }
     if (reraNumber.trim()) {
       const reraCheck = validateReraNumber(reraNumber);
       if (!reraCheck.valid) {
-        setReraError(reraCheck.error ?? 'Invalid RERA format');
-        setFormError(reraCheck.error ?? 'Invalid RERA format');
-        return;
+        nextErrors.rera_number = reraCheck.error ?? 'Invalid RERA format.';
       }
     }
     if (mapLoc.location.trim().length < 5) {
-      setFormError('Please enter or select a project location (min 5 characters).');
-      return;
+      nextErrors.location = 'Please enter or select a project location (min 5 characters).';
     }
     if (description.trim().length < 10) {
-      setFormError('Description must be at least 10 characters.');
+      nextErrors.description = 'Description must be at least 10 characters.';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      scrollToFirstFieldError(createFormRef.current, nextErrors, FIELD_ORDER);
       return;
     }
+
+    setFieldErrors({});
 
     const cleanedAttrs = sanitizeProjectAttributes(attributes, subCategoryCodes, fieldConfigMap);
     const floorsVal =
@@ -245,14 +292,23 @@ export function BuilderProjectsPage(): React.JSX.Element {
         place_id: mapLoc.place_id ?? null,
         description: description.trim(),
         rera_number: reraNumber.trim() || null,
+        possession_date: possessionDate.trim(),
+        launch_date: launchDate.trim() || null,
+        total_towers: totalTowers.trim() ? Number(totalTowers) : null,
         total_floors: floorsVal,
         amenities: amenitiesVal,
         parking: parkingVal,
+        key_highlights: keyHighlights,
       });
       setCreateOpen(false);
       router.push(`/builder/projects/${created.id}`);
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Failed to create project.');
+      const parsed = extractFieldErrors(err);
+      if (Object.keys(parsed.fieldErrors).length > 0) {
+        setFieldErrors(parsed.fieldErrors);
+        scrollToFirstFieldError(createFormRef.current, parsed.fieldErrors, FIELD_ORDER);
+      }
+      setFormError(parsed.generalError);
     } finally {
       setCreating(false);
     }
@@ -504,7 +560,16 @@ export function BuilderProjectsPage(): React.JSX.Element {
       ) : null}
 
       {/* Create Project Modal */}
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+      <Dialog
+        open={createOpen}
+        onOpenChange={(open) => {
+          setCreateOpen(open);
+          if (!open) {
+            setFieldErrors({});
+            setFormError(null);
+          }
+        }}
+      >
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Create New Project (Draft)</DialogTitle>
@@ -513,7 +578,12 @@ export function BuilderProjectsPage(): React.JSX.Element {
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={(e) => void handleCreate(e)} className="space-y-4">
+          <form
+            ref={createFormRef}
+            noValidate
+            onSubmit={(e) => void handleCreate(e)}
+            className="space-y-4"
+          >
             {formError ? (
               <div className="rounded border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive">
                 {formError}
@@ -521,24 +591,37 @@ export function BuilderProjectsPage(): React.JSX.Element {
             ) : null}
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5 sm:col-span-2">
+              <div className="space-y-1.5 sm:col-span-2" data-field="name">
                 <Label htmlFor="create-name">Project Name *</Label>
                 <Input
                   id="create-name"
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  aria-invalid={Boolean(fieldErrors.name)}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    clearFieldError('name');
+                  }}
                   placeholder="Green Valley Residency"
+                  className={cn(fieldErrors.name && FIELD_INVALID_BORDER_CLASS)}
                 />
+                {fieldErrors.name ? (
+                  <p className={FIELD_ERROR_CLASS}>{fieldErrors.name}</p>
+                ) : null}
               </div>
 
-              <div className="space-y-1.5">
-                <Label>City *</Label>
+              <div className="space-y-1.5" data-field="city_id">
+                <Label htmlFor="create-city">City *</Label>
                 <StaticDropdown<string>
+                  id="create-city"
                   options={mappedCityOptions}
                   value={formCityId}
+                  invalid={Boolean(fieldErrors.city_id)}
                   onChange={(val) => handleCitySelect(typeof val === 'string' ? val : '')}
                   placeholder="Select mapped city"
                 />
+                {fieldErrors.city_id ? (
+                  <p className={FIELD_ERROR_CLASS}>{fieldErrors.city_id}</p>
+                ) : null}
               </div>
             </div>
 
@@ -548,53 +631,157 @@ export function BuilderProjectsPage(): React.JSX.Element {
                 setSubCategoryIds(ids);
                 setSubCategoryCodes(codes);
                 setFieldConfigMap(cfg);
-                setFormError(null);
+                clearFieldError('sub_category_ids');
               }}
               attributes={attributes}
               onAttributesChange={setAttributes}
+              error={fieldErrors.sub_category_ids}
+              attributeErrors={fieldErrors}
+              onAttributeErrorClear={(key) => {
+                clearFieldError(key);
+                clearFieldError(`attributes.${key}`);
+              }}
             />
 
             <MapLocationPicker
               value={mapLoc}
-              onChange={setMapLoc}
+              onChange={(next) => {
+                setMapLoc(next);
+                if (next.location !== mapLoc.location) clearFieldError('location');
+                if (next.latitude !== mapLoc.latitude) clearFieldError('latitude');
+                if (next.longitude !== mapLoc.longitude) clearFieldError('longitude');
+              }}
               cityName={selectedCityName}
+              locationError={fieldErrors.location}
+              latitudeError={fieldErrors.latitude}
+              longitudeError={fieldErrors.longitude}
             />
 
-            <div className="space-y-1.5">
+            <div className="space-y-1.5" data-field="description">
               <Label htmlFor="create-desc">Description *</Label>
               <textarea
                 id="create-desc"
                 rows={3}
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
+                aria-invalid={Boolean(fieldErrors.description)}
+                onChange={(e) => {
+                  setDescription(e.target.value);
+                  clearFieldError('description');
+                }}
                 placeholder="Describe the project, key highlights, nearby landmarks..."
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className={cn(
+                  'w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                  fieldErrors.description && FIELD_INVALID_BORDER_CLASS,
+                )}
               />
+              {fieldErrors.description ? (
+                <p className={FIELD_ERROR_CLASS}>{fieldErrors.description}</p>
+              ) : null}
             </div>
 
-            <div className="space-y-1.5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="space-y-1.5" data-field="possession_date">
+                <Label htmlFor="create-possession-date">Possession Date *</Label>
+                <Input
+                  id="create-possession-date"
+                  type="date"
+                  value={possessionDate}
+                  aria-invalid={Boolean(fieldErrors.possession_date)}
+                  onChange={(e) => {
+                    setPossessionDate(e.target.value);
+                    clearFieldError('possession_date');
+                  }}
+                  className={cn(fieldErrors.possession_date && FIELD_INVALID_BORDER_CLASS)}
+                />
+                {fieldErrors.possession_date ? (
+                  <p className={FIELD_ERROR_CLASS}>{fieldErrors.possession_date}</p>
+                ) : null}
+              </div>
+
+              <div className="space-y-1.5" data-field="launch_date">
+                <Label htmlFor="create-launch-date">Launch Date</Label>
+                <Input
+                  id="create-launch-date"
+                  type="date"
+                  value={launchDate}
+                  aria-invalid={Boolean(fieldErrors.launch_date)}
+                  onChange={(e) => {
+                    setLaunchDate(e.target.value);
+                    clearFieldError('launch_date');
+                  }}
+                  className={cn(fieldErrors.launch_date && FIELD_INVALID_BORDER_CLASS)}
+                />
+                {fieldErrors.launch_date ? (
+                  <p className={FIELD_ERROR_CLASS}>{fieldErrors.launch_date}</p>
+                ) : null}
+              </div>
+
+              <div className="space-y-1.5" data-field="total_towers">
+                <Label htmlFor="create-total-towers">Total Towers</Label>
+                <Input
+                  id="create-total-towers"
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={totalTowers}
+                  aria-invalid={Boolean(fieldErrors.total_towers)}
+                  onChange={(e) => {
+                    setTotalTowers(e.target.value);
+                    clearFieldError('total_towers');
+                  }}
+                  placeholder="e.g. 4"
+                  className={cn(fieldErrors.total_towers && FIELD_INVALID_BORDER_CLASS)}
+                />
+                {fieldErrors.total_towers ? (
+                  <p className={FIELD_ERROR_CLASS}>{fieldErrors.total_towers}</p>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="space-y-1.5" data-field="rera_number">
               <Label htmlFor="create-rera">RERA Number</Label>
               <Input
                 id="create-rera"
                 value={reraNumber}
                 onChange={(e) => {
                   setReraNumber(e.target.value.toUpperCase());
-                  setReraError(null);
+                  clearFieldError('rera_number');
                 }}
                 onBlur={() => {
                   if (reraNumber.trim()) {
                     const check = validateReraNumber(reraNumber);
-                    setReraError(check.valid ? null : (check.error ?? 'Invalid RERA format'));
+                    if (!check.valid) {
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        rera_number: check.error ?? 'Invalid RERA format',
+                      }));
+                    } else {
+                      clearFieldError('rera_number');
+                    }
                   } else {
-                    setReraError(null);
+                    clearFieldError('rera_number');
                   }
                 }}
-                aria-invalid={Boolean(reraError)}
+                aria-invalid={Boolean(fieldErrors.rera_number)}
                 placeholder="RAJ/P/2023/12345"
-                className="font-mono uppercase"
+                className={cn(
+                  'font-mono uppercase',
+                  fieldErrors.rera_number && FIELD_INVALID_BORDER_CLASS,
+                )}
               />
-              {reraError ? <p className="text-[11px] font-medium text-destructive">{reraError}</p> : null}
+              {fieldErrors.rera_number ? (
+                <p className={FIELD_ERROR_CLASS}>{fieldErrors.rera_number}</p>
+              ) : null}
             </div>
+
+            <KeyHighlightsEditor
+              value={keyHighlights}
+              onChange={(next) => {
+                setKeyHighlights(next);
+                clearFieldError('key_highlights');
+              }}
+              error={fieldErrors.key_highlights}
+            />
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>

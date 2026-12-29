@@ -18,6 +18,7 @@ import { cityExternalApi } from '../api/city-external-api';
 
 const TYPE_OPTIONS: DropdownOption<string>[] = [
   { value: 'all', label: 'All Types' },
+  { value: 'international', label: 'International' },
   { value: 'national', label: 'National' },
   { value: 'regional', label: 'Regional' },
   { value: 'local', label: 'Local' },

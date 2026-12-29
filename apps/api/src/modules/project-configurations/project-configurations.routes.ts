@@ -25,6 +25,9 @@ const upsertConfigSchema = z.object({
   area_max_sqft: z.coerce.number().min(0).nullable().optional(),
   price_min: z.coerce.number().min(0).nullable().optional(),
   price_max: z.coerce.number().min(0).nullable().optional(),
+  super_builtup_area_sqft: z.coerce.number().min(0).nullable().optional(),
+  carpet_area_sqft: z.coerce.number().min(0).nullable().optional(),
+  total_price: z.coerce.number().min(0).nullable().optional(),
   video_link: z
     .string()
     .trim()
@@ -63,6 +66,16 @@ function mapRow(r: Record<string, unknown>, projectBuilderDefault: number | null
     area_max_sqft: nullableNum(r.area_max_sqft),
     price_min: nullableNum(r.price_min),
     price_max: nullableNum(r.price_max),
+    super_builtup_area_sqft:
+      nullableNum(r.super_builtup_area_sqft) ??
+      nullableNum(r.area_max_sqft) ??
+      nullableNum(r.area_min_sqft),
+    carpet_area_sqft:
+      nullableNum(r.carpet_area_sqft) ?? nullableNum(r.area_min_sqft),
+    total_price:
+      nullableNum(r.total_price) ??
+      nullableNum(r.price_min) ??
+      nullableNum(r.price_max),
     reference_doc_url: r.reference_doc_url ? String(r.reference_doc_url) : null,
     reference_doc_name: r.reference_doc_name ? String(r.reference_doc_name) : null,
     video_link: r.video_link ? String(r.video_link) : null,
@@ -259,6 +272,9 @@ export async function projectConfigurationsRoutes(app: FastifyInstance): Promise
         .first();
 
       const actorId = req.authUser?.sub ? Number(req.authUser.sub) : null;
+      const superBuiltup = body.super_builtup_area_sqft ?? null;
+      const carpetArea = body.carpet_area_sqft ?? null;
+      const totalPrice = body.total_price ?? null;
       const [inserted] = await db('project_configurations')
         .insert({
           project_id: projectId,
@@ -266,10 +282,14 @@ export async function projectConfigurationsRoutes(app: FastifyInstance): Promise
           unit_type: body.unit_type ?? null,
           total_units: body.total_units,
           available_units: body.available_units ?? body.total_units,
-          area_min_sqft: body.area_min_sqft ?? null,
-          area_max_sqft: body.area_max_sqft ?? null,
-          price_min: body.price_min ?? null,
-          price_max: body.price_max ?? null,
+          super_builtup_area_sqft: superBuiltup,
+          carpet_area_sqft: carpetArea,
+          total_price: totalPrice,
+          // Keep legacy min/max columns in sync for discovery/filter queries.
+          area_min_sqft: carpetArea ?? superBuiltup ?? body.area_min_sqft ?? null,
+          area_max_sqft: superBuiltup ?? carpetArea ?? body.area_max_sqft ?? null,
+          price_min: totalPrice ?? body.price_min ?? null,
+          price_max: totalPrice ?? body.price_max ?? null,
           video_link: body.video_link ?? null,
           sort_order: Number(maxSortRow?.max_sort ?? 0) + 1,
           created_by: actorId,
@@ -317,6 +337,9 @@ export async function projectConfigurationsRoutes(app: FastifyInstance): Promise
       if (!existing) throw new NotFoundError('Configuration not found');
 
       const actorId = req.authUser?.sub ? Number(req.authUser.sub) : null;
+      const superBuiltup = body.super_builtup_area_sqft ?? null;
+      const carpetArea = body.carpet_area_sqft ?? null;
+      const totalPrice = body.total_price ?? null;
       const [updated] = await db('project_configurations')
         .where({ id: configId })
         .update({
@@ -324,10 +347,14 @@ export async function projectConfigurationsRoutes(app: FastifyInstance): Promise
           unit_type: body.unit_type ?? null,
           total_units: body.total_units,
           available_units: body.available_units ?? body.total_units,
-          area_min_sqft: body.area_min_sqft ?? null,
-          area_max_sqft: body.area_max_sqft ?? null,
-          price_min: body.price_min ?? null,
-          price_max: body.price_max ?? null,
+          super_builtup_area_sqft: superBuiltup,
+          carpet_area_sqft: carpetArea,
+          total_price: totalPrice,
+          // Keep legacy min/max columns in sync for discovery/filter queries.
+          area_min_sqft: carpetArea ?? superBuiltup ?? body.area_min_sqft ?? null,
+          area_max_sqft: superBuiltup ?? carpetArea ?? body.area_max_sqft ?? null,
+          price_min: totalPrice ?? body.price_min ?? null,
+          price_max: totalPrice ?? body.price_max ?? null,
           video_link: body.video_link ?? null,
           updated_by: actorId,
           updated_at: db.fn.now(),

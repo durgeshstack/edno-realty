@@ -16,8 +16,12 @@ export interface PropertyDetailData {
   place_id: string | null;
   rera_number: string | null;
   total_floors: number | null;
+  total_towers?: number | null;
+  possession_date?: string | null;
+  launch_date?: string | null;
   amenities: string[];
   parking: string | null;
+  key_highlights?: string[];
   status: string;
   approved_at: string | null;
   city: {
@@ -32,6 +36,10 @@ export interface PropertyDetailData {
     type: string | null;
   };
   price_range: {
+    min: number | null;
+    max: number | null;
+  };
+  area_range?: {
     min: number | null;
     max: number | null;
   };

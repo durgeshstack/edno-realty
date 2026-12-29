@@ -67,3 +67,75 @@ export const SORT_DROPDOWN_OPTIONS = [
 
 export const BUDGET_MAX_SLIDER = 50_000_000; // ₹5 Cr
 export const BUDGET_STEP = 500_000; // ₹5 L
+
+/**
+ * Customer-facing availability status that never exposes exact unit counts.
+ */
+export function formatAvailabilityLabel(availableUnits: number): string {
+  if (!Number.isFinite(availableUnits) || availableUnits <= 0) return 'Sold Out';
+  if (availableUnits < 30) return 'Few Units Available';
+  return 'Available';
+}
+
+export function formatAreaRangeSqft(
+  min: number | null | undefined,
+  max: number | null | undefined,
+): string {
+  const hasMin = typeof min === 'number' && Number.isFinite(min) && min > 0;
+  const hasMax = typeof max === 'number' && Number.isFinite(max) && max > 0;
+  if (!hasMin && !hasMax) return 'On Request';
+  if (hasMin && hasMax && Math.abs(min - max) < 1) {
+    return `${Math.round(min).toLocaleString('en-IN')} sqft`;
+  }
+  if (hasMin && hasMax) {
+    return `${Math.round(min).toLocaleString('en-IN')} – ${Math.round(max).toLocaleString('en-IN')} sqft`;
+  }
+  return `${Math.round((hasMin ? min : max) as number).toLocaleString('en-IN')} sqft`;
+}
+
+/**
+ * Dynamic possession status:
+ * - possession_date <= today -> "Ready to Move"
+ * - possession_date > today  -> "Possession by <Month Year>" (e.g., "Possession by March 2031")
+ * - null/invalid             -> null
+ */
+export function formatPossessionStatus(
+  possessionDate: string | null | undefined,
+): string | null {
+  if (!possessionDate) return null;
+  const datePart = possessionDate.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return null;
+
+  const [yStr, mStr, dStr] = datePart.split('-');
+  const year = Number(yStr);
+  const month = Number(mStr);
+  const day = Number(dStr);
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return null;
+
+  const today = new Date();
+  const todayLocal = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const target = new Date(year, month - 1, day);
+
+  if (target.getTime() <= todayLocal.getTime()) {
+    return 'Ready to Move';
+  }
+  const monthYear = target.toLocaleDateString('en-IN', {
+    month: 'long',
+    year: 'numeric',
+  });
+  return `Possession by ${monthYear}`;
+}
+
+export function formatDisplayDate(isoDate: string | null | undefined): string | null {
+  if (!isoDate) return null;
+  const datePart = isoDate.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return null;
+  const [yStr, mStr, dStr] = datePart.split('-');
+  const dt = new Date(Number(yStr), Number(mStr) - 1, Number(dStr));
+  if (Number.isNaN(dt.getTime())) return null;
+  return dt.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}

@@ -68,7 +68,7 @@ export const cceEscalateSchema = z.object({
 });
 
 export const cceTransferToSalesSchema = z.object({
-  sales_executive_id: z.coerce.number().int().positive('Please select a Sales Executive'),
+  sales_executive_id: z.coerce.number().int().positive().nullable().optional(),
   reason: z.string().trim().max(500).optional(),
   notes: z.string().trim().max(1000).optional(),
 });

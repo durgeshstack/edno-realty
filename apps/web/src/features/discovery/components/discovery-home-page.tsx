@@ -46,14 +46,23 @@ import {
 } from './discovery-filter-bar';
 import { BuilderOnboardingDrawer } from './builder-onboarding-drawer';
 import { DiscoveryHeader } from './discovery-header';
+import { FestivalPosterHost } from '@/features/festival-posters/festival-poster-host';
+import { FestiveBanner } from '@/features/festive-themes/festive-banner';
+import { useActiveFestiveCampaign } from '@/features/festive-themes/use-active-festive-campaign';
 import { DiscoveryMapView } from './discovery-map-view';
 import { DiscoveryProjectCard } from './discovery-project-card';
+import { PopularLocalitiesBar } from './popular-localities-bar';
+import { CuratedCollectionsSection } from '@/features/curated-collections/curated-collections-section';
 import { EnquiryModal } from './enquiry-modal';
 import { LocationSearchInput } from './location-search-input';
 import { ProjectDetailDrawer } from './project-detail-drawer';
 import { buildProjectDetailHref } from '@/features/property-detail/utils/slug';
 import { EnquiryOtpModal } from '@/features/customer-enquiry/components/enquiry-otp-modal';
 import { captureReferralCodeFromUrl } from '@/features/customer-enquiry/utils/referral';
+import {
+  detectActiveUserCity,
+  SELECTED_CITY_STORAGE_KEY,
+} from '../utils/detect-user-city';
 
 const NEXT_RADIUS_MAP: Record<DiscoveryRadiusKm, DiscoveryRadiusKm | null> = {
   1: 5,
@@ -161,7 +170,7 @@ export function DiscoveryHomePage() {
   );
 
   const page = Math.max(1, parsePositiveInt(searchParams.get('page')) ?? 1);
-  const viewMode: 'list' | 'map' = searchParams.get('view') === 'map' ? 'map' : 'list';
+  const viewMode: 'list' | 'map' = searchParams.get('view') === 'list' ? 'list' : 'map';
 
   // Local input text synced from URL so typing stays instantaneous
   const [searchText, setSearchText] = React.useState(originName || urlQuery);
@@ -185,6 +194,7 @@ export function DiscoveryHomePage() {
   } | null>(null);
   const [otpEnquiryOpen, setOtpEnquiryOpen] = React.useState(false);
   const [heroParallax, setHeroParallax] = React.useState({ rx: 0, ry: 0, scale: 1 });
+  const festiveCampaign = useActiveFestiveCampaign();
 
   // Capture partner referral code (?ref=CODE) into 30-day cookie on arrival
   React.useEffect(() => {
@@ -246,12 +256,56 @@ export function DiscoveryHomePage() {
   const pagination = projectsQuery.data?.pagination;
   const activeCity = cities.find((c) => c.id === cityId) ?? null;
 
+  // Apply saved city preference or auto-detect visitor's city once on initial load
+  const cityAutoInitRef = React.useRef(false);
+  React.useEffect(() => {
+    if (cityAutoInitRef.current || cities.length === 0) return;
+    cityAutoInitRef.current = true;
+
+    // URL param always wins if already present
+    if (searchParams.get('city_id')) return;
+
+    let saved: string | null = null;
+    try {
+      saved = window.localStorage.getItem(SELECTED_CITY_STORAGE_KEY);
+    } catch {
+      saved = null;
+    }
+
+    if (saved !== null) {
+      if (saved === 'all') return;
+      const savedId = parsePositiveInt(saved);
+      if (savedId && cities.some((c) => c.id === savedId)) {
+        setParams({ city_id: savedId }, true);
+      }
+      return;
+    }
+
+    let cancelled = false;
+    void detectActiveUserCity(cities).then((matched) => {
+      if (cancelled || !matched) return;
+      setParams({ city_id: matched.id }, true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [cities, searchParams, setParams]);
+
   const scrollToResults = () => {
     const el = document.getElementById('projects');
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const handleCityChange = (nextCityId: number | null) => {
+    try {
+      window.localStorage.setItem(
+        SELECTED_CITY_STORAGE_KEY,
+        nextCityId ? String(nextCityId) : 'all',
+      );
+    } catch {
+      // ignore storage errors
+    }
     setParams({ city_id: nextCityId, builder_id: null, page: 1 });
   };
 
@@ -369,17 +423,6 @@ export function DiscoveryHomePage() {
     filters.minPrice !== null ||
     filters.maxPrice !== null;
 
-  const cityOptions = React.useMemo(
-    () => [
-      { value: 'all', label: 'All Cities (Pan-India)' },
-      ...cities.map((c) => ({
-        value: String(c.id),
-        label: `${c.name} (${c.projects_count})`,
-      })),
-    ],
-    [cities],
-  );
-
   const handleHeroPointerMove = (e: React.PointerEvent<HTMLElement>) => {
     if (
       typeof window !== 'undefined' &&
@@ -404,6 +447,7 @@ export function DiscoveryHomePage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-portal-surface text-foreground">
+      <FestivalPosterHost />
       <DiscoveryHeader
         cities={cities}
         selectedCityId={cityId}
@@ -448,6 +492,7 @@ export function DiscoveryHomePage() {
                   Dual-Verified Pan-India Inventory
                 </span>
               </div>
+              <FestiveBanner campaign={festiveCampaign} placement="hero_badge" />
 
               <h1 className="text-3xl font-bold leading-[1.15] tracking-tight text-[#F8FAFC] sm:text-5xl lg:text-[50px]">
                 Discover Verified Homes &amp; Commercial Spaces Across India
@@ -485,31 +530,9 @@ export function DiscoveryHomePage() {
               onSubmit={handleHeroSearchSubmit}
               className="relative z-20 grid grid-cols-1 items-start gap-3 rounded-md border border-border/80 bg-card/95 p-4 shadow-lg backdrop-blur-md md:grid-cols-12 md:gap-3.5 md:p-5"
             >
-              <div className="space-y-1.5 md:col-span-3">
+              <div className={`space-y-1.5 ${hasOrigin ? 'md:col-span-8' : 'md:col-span-10'}`}>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  City
-                </label>
-                <StaticDropdown
-                  options={cityOptions}
-                  value={cityId ? String(cityId) : 'all'}
-                  onChange={(val) => {
-                    if (!val || Array.isArray(val) || val === 'all') {
-                      handleCityChange(null);
-                      return;
-                    }
-                    const parsed = Number(val);
-                    handleCityChange(Number.isFinite(parsed) && parsed > 0 ? parsed : null);
-                  }}
-                  clearable={false}
-                  searchable={cities.length > 5}
-                  placeholder="All Cities"
-                  className="h-10 rounded-lg border-border bg-card text-sm"
-                />
-              </div>
-
-              <div className={`space-y-1.5 ${hasOrigin ? 'md:col-span-5' : 'md:col-span-7'}`}>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Location, Project, or Builder
+                  Location
                 </label>
                 <LocationSearchInput
                   queryValue={searchText}
@@ -606,6 +629,7 @@ export function DiscoveryHomePage() {
         </section>
 
         {/* Main Discovery Results Section */}
+        <FestiveBanner campaign={festiveCampaign} placement="promo_card" />
         <section
           id="projects"
           className="mx-auto max-w-[1280px] scroll-mt-16 px-4 py-12 md:px-6 md:py-16 lg:px-8"
@@ -768,15 +792,36 @@ export function DiscoveryHomePage() {
               />
             )
           ) : viewMode === 'map' ? (
-            <DiscoveryMapView
-              projects={projects}
-              origin={origin}
-              radiusKm={filters.radiusKm}
-              onOriginChange={handleOriginSelect}
-              onViewDetails={openProjectDetail}
-              highlightedId={highlightedProjectId}
-              onHighlight={setHighlightedProjectId}
-            />
+            <>
+              <DiscoveryMapView
+                projects={projects}
+                origin={origin}
+                radiusKm={filters.radiusKm}
+                onOriginChange={handleOriginSelect}
+                onViewDetails={openProjectDetail}
+                highlightedId={highlightedProjectId}
+                onHighlight={setHighlightedProjectId}
+                activeCityName={activeCity?.name ?? null}
+              />
+              <PopularLocalitiesBar
+                cityName={activeCity?.name ?? null}
+                projectLocations={projects.map((p) => p.location)}
+                activeQuery={urlQuery}
+                onSelectLocality={(locality) => {
+                  setSearchText(locality);
+                  setParams({
+                    q: locality,
+                    lat: null,
+                    lng: null,
+                    origin: null,
+                    place_id: null,
+                    radius_km: null,
+                    page: 1,
+                  });
+                  scrollToResults();
+                }}
+              />
+            </>
           ) : (
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
               {projects.map((project) => (
@@ -808,6 +853,13 @@ export function DiscoveryHomePage() {
             </div>
           ) : null}
         </section>
+
+        {/* Curated Signature Collections (Edno Select, Spotlight, High Demand, Originals, Prime Verdict, First Look) */}
+        <CuratedCollectionsSection
+          cityId={cityId}
+          cityName={activeCity?.name ?? null}
+          onViewProject={openProjectDetail}
+        />
 
         {/* Project Category Showcase (Horizontal Bento Grid) */}
         <section

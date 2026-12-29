@@ -15,7 +15,13 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/u
 import { resolveMediaUrl } from '@/lib/api-client';
 import { fetchDiscoveryProjectDetail } from '../api/discovery.api';
 import type { DiscoveryProjectDetailData } from '../types/discovery.types';
-import { formatPriceRangeInr, formatRelativeTime } from '../utils/format';
+import {
+  formatAvailabilityLabel,
+  formatDisplayDate,
+  formatPossessionStatus,
+  formatPriceRangeInr,
+  formatRelativeTime,
+} from '../utils/format';
 
 interface ProjectDetailDrawerProps {
   projectId: number | null;
@@ -182,9 +188,24 @@ export function ProjectDetailDrawer({
                   <span className="rounded-full bg-portal-surface-low px-3 py-1 capitalize text-foreground">
                     {detail.project_type}
                   </span>
-                  <span className="rounded-full bg-portal-surface-low px-3 py-1 tabular-nums text-foreground">
-                    {detail.available_units} units available
+                  <span className="rounded-full bg-portal-surface-low px-3 py-1 text-foreground">
+                    {formatAvailabilityLabel(detail.available_units)}
                   </span>
+                  {formatPossessionStatus(detail.possession_date) ? (
+                    <span className="rounded-full bg-emerald-tint px-3 py-1 font-semibold text-emerald-tint-foreground">
+                      {formatPossessionStatus(detail.possession_date)}
+                    </span>
+                  ) : null}
+                  {detail.total_towers ? (
+                    <span className="rounded-full bg-portal-surface-low px-3 py-1 text-foreground">
+                      {detail.total_towers} {detail.total_towers === 1 ? 'Tower' : 'Towers'}
+                    </span>
+                  ) : null}
+                  {formatDisplayDate(detail.launch_date) ? (
+                    <span className="rounded-full bg-portal-surface-low px-3 py-1 text-foreground">
+                      Launched {formatDisplayDate(detail.launch_date)}
+                    </span>
+                  ) : null}
                   {detail.total_floors ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-portal-surface-low px-3 py-1 text-foreground">
                       <Layers className="h-3.5 w-3.5 text-gold" />
@@ -251,6 +272,29 @@ export function ProjectDetailDrawer({
                   </p>
                 )}
               </div>
+
+              {/* Key Highlights */}
+              {detail.key_highlights && detail.key_highlights.length > 0 ? (
+                <div className="space-y-2.5">
+                  <h3 className="text-sm font-bold uppercase tracking-wider text-foreground">
+                    Key Highlights
+                  </h3>
+                  <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                    {detail.key_highlights.map((point, idx) => (
+                      <li
+                        key={`${point}-${idx}`}
+                        className="flex items-start gap-2 rounded-lg border border-border bg-portal-surface-low px-3 py-1.5 text-xs font-medium text-foreground"
+                      >
+                        <span
+                          className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold"
+                          aria-hidden="true"
+                        />
+                        <span>{point}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
 
               {/* Amenities */}
               {detail.amenities.length > 0 ? (

@@ -17,8 +17,12 @@ export interface RawPublishedProjectRow {
   place_id: string | null;
   rera_number: string | null;
   total_floors: number | null;
+  total_towers?: number | null;
+  possession_date?: string | Date | null;
+  launch_date?: string | Date | null;
   amenities: string | null;
   parking: string | null;
+  key_highlights?: unknown;
   status: string;
   approved_at: string | Date | null;
   published_at: string | Date | null;
@@ -67,8 +71,12 @@ export async function findPublishedProjectById(
       'p.place_id',
       'p.rera_number',
       'p.total_floors',
+      'p.total_towers',
+      'p.possession_date',
+      'p.launch_date',
       'p.amenities',
       'p.parking',
+      'p.key_highlights',
       'p.status',
       'p.approved_at',
       'p.published_at',
@@ -115,6 +123,8 @@ export async function findProjectUnitSummary(projectId: number) {
       .select(
         db.raw('MIN(price) as min_price'),
         db.raw('MAX(price) as max_price'),
+        db.raw('MIN(area_sqft) as min_area_sqft'),
+        db.raw('MAX(area_sqft) as max_area_sqft'),
         db.raw('COUNT(*) as available_count'),
         db.raw('MAX(COALESCE(last_verified_at, updated_at)) as last_verified_at'),
       )
@@ -141,6 +151,8 @@ export async function findProjectUnitSummary(projectId: number) {
         .select(
           db.raw('MIN(price_min) as min_price'),
           db.raw('MAX(price_max) as max_price'),
+          db.raw('MIN(COALESCE(super_builtup_area_sqft, area_max_sqft, area_min_sqft)) as min_area_sqft'),
+          db.raw('MAX(COALESCE(super_builtup_area_sqft, area_max_sqft, area_min_sqft)) as max_area_sqft'),
           db.raw('COALESCE(SUM(available_units), 0) as available_count'),
           db.raw('MAX(updated_at) as last_verified_at'),
         )
@@ -162,6 +174,12 @@ export async function findProjectUnitSummary(projectId: number) {
         (cfgAggRow as { min_price?: string | number | null } | undefined)?.min_price ?? null,
       max_price:
         (cfgAggRow as { max_price?: string | number | null } | undefined)?.max_price ?? null,
+      min_area_sqft:
+        (cfgAggRow as { min_area_sqft?: string | number | null } | undefined)?.min_area_sqft ??
+        null,
+      max_area_sqft:
+        (cfgAggRow as { max_area_sqft?: string | number | null } | undefined)?.max_area_sqft ??
+        null,
       available_count: Number(
         (cfgAggRow as { available_count?: string | number } | undefined)?.available_count ?? 0,
       ),
@@ -177,6 +195,10 @@ export async function findProjectUnitSummary(projectId: number) {
   return {
     min_price: (aggRow as { min_price?: string | number | null } | undefined)?.min_price ?? null,
     max_price: (aggRow as { max_price?: string | number | null } | undefined)?.max_price ?? null,
+    min_area_sqft:
+      (aggRow as { min_area_sqft?: string | number | null } | undefined)?.min_area_sqft ?? null,
+    max_area_sqft:
+      (aggRow as { max_area_sqft?: string | number | null } | undefined)?.max_area_sqft ?? null,
     available_count: Number(
       (aggRow as { available_count?: string | number } | undefined)?.available_count ?? 0,
     ),

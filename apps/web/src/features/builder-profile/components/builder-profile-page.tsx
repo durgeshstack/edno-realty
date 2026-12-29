@@ -449,7 +449,7 @@ export function BuilderProfilePage(): React.JSX.Element {
             <div className="space-y-1.5">
               <Label>Builder Type *</Label>
               <div className="flex gap-4 text-xs">
-                {(['national', 'regional', 'local'] as const).map((t) => (
+                {(['international', 'national', 'regional', 'local'] as const).map((t) => (
                   <label key={t} className="flex items-center gap-1.5 capitalize">
                     <input
                       type="radio"

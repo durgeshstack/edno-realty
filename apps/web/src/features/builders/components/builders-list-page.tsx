@@ -49,6 +49,7 @@ import {
 } from './builder-modals';
 
 const TYPE_FILTER_OPTIONS: DropdownOption<string>[] = [
+  { value: 'international', label: 'International' },
   { value: 'national', label: 'National' },
   { value: 'regional', label: 'Regional' },
   { value: 'local', label: 'Local' },

@@ -126,7 +126,7 @@ export interface BuilderLeadSalesPageProps {
 
 export function BuilderLeadSalesPage({
   readOnly = false,
-  title = readOnly ? 'My Lead Charges' : 'Builder Lead Sales',
+  title = readOnly ? 'My Lead' : 'Builder Lead Sales',
   description = readOnly
     ? 'Qualified leads delivered directly to your projects on Lead Sale billing.'
     : 'Postpaid charges for qualified leads delivered directly to builders on Lead Sale projects.',

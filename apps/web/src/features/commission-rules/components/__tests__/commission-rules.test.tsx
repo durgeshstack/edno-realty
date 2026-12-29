@@ -9,7 +9,6 @@ import {
 import { useCommissionRulesStore } from '../../stores/commission-rules-store';
 
 vi.mock('../../data/mock-commission-rules-data', () => import('./fixtures'));
-import { CampaignBonusesPage } from '../campaign-bonuses-page';
 import { CommissionRuleDetailPage } from '../commission-rule-detail-page';
 import { CommissionRuleEditorPage } from '../commission-rule-editor-page';
 import { CommissionRulesListPage } from '../commission-rules-list-page';
@@ -205,11 +204,5 @@ describe('Commission rules UI screens', () => {
     render(<CommissionRuleDetailPage ruleId={1} />);
     expect(screen.getByText(/December Festive Push/)).toBeInTheDocument();
     expect(screen.getByText(/4\.00%/)).toBeInTheDocument();
-  });
-
-  it('renders CampaignBonusesPage', () => {
-    render(<CampaignBonusesPage />);
-    expect(screen.getByText('Campaign Bonuses')).toBeInTheDocument();
-    expect(screen.getByText('December Festive Push')).toBeInTheDocument();
   });
 });

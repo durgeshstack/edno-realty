@@ -81,6 +81,7 @@ export interface DiscoveryProjectCard {
   cover_image_url: string | null;
   distance_km: number | null;
   rera_number: string | null;
+  possession_date?: string | null;
   approved_at: string | null;
   updated_at: string;
 }
@@ -153,6 +154,9 @@ export interface DiscoveryProjectDetail {
   latitude: number | null;
   longitude: number | null;
   rera_number: string | null;
+  possession_date?: string | null;
+  launch_date?: string | null;
+  total_towers?: number | null;
   total_floors: number | null;
   amenities: string[];
   parking: string | null;
