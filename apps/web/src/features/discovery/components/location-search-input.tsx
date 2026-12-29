@@ -204,12 +204,14 @@ export function LocationSearchInput({
                 onSubmitSearch();
               }
             }}
-            placeholder="Search locality, project, builder, or RERA..."
-            aria-label="Search by location, project, or builder"
-            className="h-10 rounded-lg border-border bg-card pl-9 pr-8 text-sm focus-visible:ring-gold"
+            placeholder="Search location, locality, or landmark..."
+            aria-label="Location"
+            className="h-10 rounded-lg border-border bg-card pl-9 pr-9 text-sm focus-visible:border-gold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold"
           />
           {loading ? (
-            <Loader2 className="absolute top-1/2 right-2.5 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+            <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2">
+              <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+            </span>
           ) : queryValue || origin ? (
             <button
               type="button"

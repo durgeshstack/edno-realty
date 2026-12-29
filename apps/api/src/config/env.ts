@@ -45,7 +45,7 @@ const envSchema = z.object({
   REDIS_PASSWORD: z.string().optional().default(''),
   REDIS_DB: z.coerce.number().int().min(0).default(0),
   REDIS_KEY_PREFIX: z.string().default('re:'),
-   REDIS_USERNAME: z.string().default('default'),
+  REDIS_USERNAME: z.string().default('default'),
 
   // Storage
   STORAGE_DRIVER: z.enum(['local', 's3', 'other']).default('local'),
@@ -82,6 +82,14 @@ const envSchema = z.object({
   OLA_MAP_CLIENT_SECRET: z.string().optional().default(''),
   OLA_MAP_CLIENT_ID: z.string().optional().default(''),
   OLA_MAP_API_KEY: z.string().optional().default(''),
+
+  // Cloudflare Workers AI (Backend Only — festival poster generation)
+  CLOUDFARE_API_KEY: z.string().optional().default(''),
+  CLOUDFLARE_API_KEY: z.string().optional().default(''),
+  CLOUDFLARE_ACCOUNT_ID: z.string().optional().default(''),
+
+  // Currents News API (Backend Only — /news page)
+  NEWS_API_KEY: z.string().optional().default(''),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

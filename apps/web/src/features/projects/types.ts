@@ -27,7 +27,7 @@ export interface ProjectBuilderRef {
   id: number;
   builder_code: string;
   name: string;
-  type: 'national' | 'regional' | 'local';
+  type: 'international' | 'national' | 'regional' | 'local';
   contact_email: string;
   contact_mobile: string;
 }

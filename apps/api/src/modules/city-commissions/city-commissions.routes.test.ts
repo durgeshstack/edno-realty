@@ -19,8 +19,6 @@ describe('City Admin Commission View API (RESPONSIBILITY-CA-10)', () => {
         '/api/v1/city/partner-commissions/75',
         '/api/v1/city/quarterly-true-ups',
         '/api/v1/city/quarterly-true-ups/20',
-        '/api/v1/city/campaign-bonuses',
-        '/api/v1/city/campaign-bonuses/5',
       ];
       for (const url of getEndpoints) {
         const res = await app.inject({ method: 'GET', url });

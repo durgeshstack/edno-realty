@@ -30,6 +30,11 @@ export const listBuilderProjectsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).optional().default(20),
 });
 
+const isoDateSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD date format');
+
 export const createBuilderProjectSchema = z.object({
   name: z.string().trim().min(2, 'Name must be at least 2 characters').max(200),
   city_id: z.coerce.number().int().positive('City is required'),
@@ -47,11 +52,22 @@ export const createBuilderProjectSchema = z.object({
   description: z.string().trim().min(10, 'Description must be at least 10 characters').max(2000),
   rera_number: z.string().trim().max(50).nullable().optional(),
   total_floors: z.coerce.number().int().min(1).max(200).nullable().optional(),
+  total_towers: z.coerce.number().int().min(1, 'Total towers must be at least 1').max(500).nullable().optional(),
+  possession_date: isoDateSchema,
+  launch_date: isoDateSchema.nullable().optional(),
   amenities: z.string().trim().max(500).nullable().optional(),
   parking: z.string().trim().max(100).nullable().optional(),
+  key_highlights: z
+    .array(z.string().trim().min(1, 'Highlight cannot be empty').max(120, 'Max 120 characters per point'))
+    .max(8, 'You can add up to 8 key highlights')
+    .optional()
+    .default([]),
 });
 
 export const updateBuilderProjectSchema = createBuilderProjectSchema
+  .extend({
+    possession_date: isoDateSchema.nullable().optional(),
+  })
   .partial()
   .refine((data) => Object.keys(data).length > 0, {
     message: 'At least one field must be provided to update',

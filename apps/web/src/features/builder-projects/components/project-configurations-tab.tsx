@@ -29,6 +29,9 @@ export interface ProjectConfigurationItem {
   area_max_sqft: number | null;
   price_min: number | null;
   price_max: number | null;
+  super_builtup_area_sqft: number | null;
+  carpet_area_sqft: number | null;
+  total_price: number | null;
   reference_doc_url: string | null;
   reference_doc_name: string | null;
   video_link: string | null;
@@ -55,10 +58,9 @@ export function ProjectConfigurationsTab({
   const [variantName, setVariantName] = React.useState('');
   const [unitType, setUnitType] = React.useState('');
   const [totalUnits, setTotalUnits] = React.useState('10');
-  const [areaMin, setAreaMin] = React.useState('');
-  const [areaMax, setAreaMax] = React.useState('');
-  const [priceMin, setPriceMin] = React.useState('');
-  const [priceMax, setPriceMax] = React.useState('');
+  const [superBuiltupArea, setSuperBuiltupArea] = React.useState('');
+  const [carpetArea, setCarpetArea] = React.useState('');
+  const [totalPrice, setTotalPrice] = React.useState('');
   const [videoLink, setVideoLink] = React.useState('');
   const [docFile, setDocFile] = React.useState<File | null>(null);
   const [saving, setSaving] = React.useState(false);
@@ -79,10 +81,9 @@ export function ProjectConfigurationsTab({
     setVariantName('');
     setUnitType('');
     setTotalUnits('10');
-    setAreaMin('');
-    setAreaMax('');
-    setPriceMin('');
-    setPriceMax('');
+    setSuperBuiltupArea('');
+    setCarpetArea('');
+    setTotalPrice('');
     setVideoLink('');
     setDocFile(null);
   };
@@ -92,10 +93,27 @@ export function ProjectConfigurationsTab({
     setVariantName(c.variant_name);
     setUnitType(c.unit_type ?? '');
     setTotalUnits(String(c.total_units));
-    setAreaMin(c.area_min_sqft !== null ? String(c.area_min_sqft) : '');
-    setAreaMax(c.area_max_sqft !== null ? String(c.area_max_sqft) : '');
-    setPriceMin(c.price_min !== null ? String(c.price_min) : '');
-    setPriceMax(c.price_max !== null ? String(c.price_max) : '');
+    setSuperBuiltupArea(
+      c.super_builtup_area_sqft !== null
+        ? String(c.super_builtup_area_sqft)
+        : c.area_max_sqft !== null
+          ? String(c.area_max_sqft)
+          : '',
+    );
+    setCarpetArea(
+      c.carpet_area_sqft !== null
+        ? String(c.carpet_area_sqft)
+        : c.area_min_sqft !== null
+          ? String(c.area_min_sqft)
+          : '',
+    );
+    setTotalPrice(
+      c.total_price !== null
+        ? String(c.total_price)
+        : c.price_min !== null
+          ? String(c.price_min)
+          : '',
+    );
     setVideoLink(c.video_link ?? '');
     setDocFile(null);
     setMsg(null);
@@ -114,10 +132,9 @@ export function ProjectConfigurationsTab({
         variant_name: variantName.trim(),
         unit_type: unitType.trim() || null,
         total_units: Number(totalUnits) || 0,
-        area_min_sqft: areaMin.trim() ? Number(areaMin) : null,
-        area_max_sqft: areaMax.trim() ? Number(areaMax) : null,
-        price_min: priceMin.trim() ? Number(priceMin) : null,
-        price_max: priceMax.trim() ? Number(priceMax) : null,
+        super_builtup_area_sqft: superBuiltupArea.trim() ? Number(superBuiltupArea) : null,
+        carpet_area_sqft: carpetArea.trim() ? Number(carpetArea) : null,
+        total_price: totalPrice.trim() ? Number(totalPrice) : null,
         video_link: videoLink.trim() || null,
       };
 
@@ -237,46 +254,35 @@ export function ProjectConfigurationsTab({
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs">Area Min (sqft)</Label>
+              <Label className="text-xs">Super Built-up Area (sqft)</Label>
               <Input
                 type="number"
                 min="0"
-                value={areaMin}
-                onChange={(e) => setAreaMin(e.target.value)}
-                placeholder="e.g. 1200"
-                className="h-9 text-xs"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Area Max (sqft)</Label>
-              <Input
-                type="number"
-                min="0"
-                value={areaMax}
-                onChange={(e) => setAreaMax(e.target.value)}
+                value={superBuiltupArea}
+                onChange={(e) => setSuperBuiltupArea(e.target.value)}
                 placeholder="e.g. 1450"
                 className="h-9 text-xs"
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Price Min (₹)</Label>
+              <Label className="text-xs">Carpet Area (sqft)</Label>
               <Input
                 type="number"
                 min="0"
-                value={priceMin}
-                onChange={(e) => setPriceMin(e.target.value)}
-                placeholder="e.g. 6500000"
+                value={carpetArea}
+                onChange={(e) => setCarpetArea(e.target.value)}
+                placeholder="e.g. 1200"
                 className="h-9 text-xs"
               />
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Price Max (₹)</Label>
+            <div className="space-y-1 md:col-span-2">
+              <Label className="text-xs">Total Price (₹)</Label>
               <Input
                 type="number"
                 min="0"
-                value={priceMax}
-                onChange={(e) => setPriceMax(e.target.value)}
-                placeholder="e.g. 7500000"
+                value={totalPrice}
+                onChange={(e) => setTotalPrice(e.target.value)}
+                placeholder="e.g. 6500000"
                 className="h-9 text-xs"
               />
             </div>
@@ -318,20 +324,16 @@ export function ProjectConfigurationsTab({
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {items.map((c) => {
+            const displayPrice = c.total_price ?? c.price_min ?? c.price_max;
             const priceLabel =
-              c.price_min !== null && c.price_max !== null
-                ? `${fmtPrice(c.price_min)} – ${fmtPrice(c.price_max)}`
-                : c.price_min !== null
-                  ? `From ${fmtPrice(c.price_min)}`
-                  : c.price_max !== null
-                    ? `Up to ${fmtPrice(c.price_max)}`
-                    : 'Price on request';
-            const areaLabel =
-              c.area_min_sqft !== null && c.area_max_sqft !== null
-                ? `${c.area_min_sqft} – ${c.area_max_sqft} sqft`
-                : c.area_min_sqft !== null
-                  ? `${c.area_min_sqft} sqft`
-                  : null;
+              displayPrice !== null ? fmtPrice(displayPrice) : 'Price on request';
+            const superBuiltup = c.super_builtup_area_sqft ?? c.area_max_sqft;
+            const carpet = c.carpet_area_sqft ?? c.area_min_sqft;
+            const areaParts = [
+              superBuiltup !== null ? `Super Built-up: ${superBuiltup} sqft` : null,
+              carpet !== null ? `Carpet: ${carpet} sqft` : null,
+            ].filter(Boolean);
+            const areaLabel = areaParts.length > 0 ? areaParts.join(' · ') : null;
             return (
               <Card key={c.id} className="flex flex-col justify-between gap-3 p-4">
                 <div className="space-y-1.5">

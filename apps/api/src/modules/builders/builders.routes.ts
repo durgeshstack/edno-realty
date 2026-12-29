@@ -20,7 +20,7 @@ const builderCityParamSchema = z.object({
 
 const createBuilderSchema = z.object({
   name: z.string().trim().min(2).max(200),
-  type: z.enum(['national', 'regional', 'local']),
+  type: z.enum(['international', 'national', 'regional', 'local']),
   gstin: indianGstinSchema,
   pan: indianPanSchema,
   rera_number: z.string().trim().max(100).optional().default(''),
@@ -39,7 +39,7 @@ const createBuilderSchema = z.object({
 
 const updateBuilderSchema = z.object({
   name: z.string().trim().min(2).max(200),
-  type: z.enum(['national', 'regional', 'local']),
+  type: z.enum(['international', 'national', 'regional', 'local']),
   gstin: indianGstinSchema,
   pan: indianPanSchema,
   rera_number: z.string().trim().max(100).optional().default(''),
@@ -183,7 +183,7 @@ async function listBuildersPayload() {
       id,
       builder_code: String(r.builder_code),
       name: String(r.name),
-      type: String(r.type) as 'national' | 'regional' | 'local',
+      type: String(r.type) as 'international' | 'national' | 'regional' | 'local',
       gstin: String(r.gstin ?? ''),
       pan: String(r.pan ?? ''),
       rera_number: String(r.rera_number ?? ''),

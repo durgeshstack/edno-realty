@@ -1,7 +1,20 @@
 'use client';
 
 import * as React from 'react';
-import { Building2, Loader2, LocateFixed, MapPin, Minus, Navigation, Plus, X } from 'lucide-react';
+import {
+  ArrowRight,
+  Building2,
+  ChevronDown,
+  ChevronUp,
+  Info,
+  Loader2,
+  LocateFixed,
+  MapPin,
+  Minus,
+  Navigation,
+  Plus,
+  X,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { resolveMediaUrl } from '@/lib/api-client';
 import {
@@ -20,7 +33,11 @@ import type {
   DiscoveryRadiusKm,
   DiscoverySearchOrigin,
 } from '../types/discovery.types';
-import { formatCompactInr, formatPriceRangeInr } from '../utils/format';
+import {
+  formatCompactInr,
+  formatPossessionStatus,
+  formatPriceRangeInr,
+} from '../utils/format';
 
 interface DiscoveryMapViewProps {
   projects: DiscoveryProjectCardItem[];
@@ -30,6 +47,7 @@ interface DiscoveryMapViewProps {
   onViewDetails: (projectId: number) => void;
   highlightedId: number | null;
   onHighlight: (projectId: number | null) => void;
+  activeCityName?: string | null;
 }
 
 const DEFAULT_INDIA_CENTER = { lat: 26.9124, lng: 75.7873 };
@@ -74,6 +92,7 @@ export function DiscoveryMapView({
   onViewDetails,
   highlightedId,
   onHighlight,
+  activeCityName,
 }: DiscoveryMapViewProps) {
   const geoProjects = React.useMemo(
     () =>
@@ -97,6 +116,8 @@ export function DiscoveryMapView({
   const [center, setCenter] = React.useState(initialCenter);
   const [zoom, setZoom] = React.useState(origin ? 12 : geoProjects.length > 1 ? 11 : 12);
   const [selectedProjectId, setSelectedProjectId] = React.useState<number | null>(null);
+  const [openCluster, setOpenCluster] = React.useState<MarkerCluster | null>(null);
+  const [showAllResults, setShowAllResults] = React.useState(false);
   const [locating, setLocating] = React.useState(false);
   const [containerSize, setContainerSize] = React.useState({ width: 720, height: 520 });
   const [googleReady, setGoogleReady] = React.useState(false);
@@ -234,30 +255,42 @@ export function DiscoveryMapView({
       }
     }
 
+    const buildPinIcon = (active: boolean) => {
+      const fill = active ? '#D4AF37' : '#0F172A';
+      const stroke = active ? '#FFFFFF' : '#D4AF37';
+      const dot = active ? '#0F172A' : '#10B981';
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="34" height="44" viewBox="0 0 34 44" fill="none">
+        <path d="M17 2C8.716 2 2 8.716 2 17c0 10.2 13.4 23.4 14.3 24.3a1 1 0 0 0 1.4 0C18.6 40.4 32 27.2 32 17 32 8.716 25.284 2 17 2Z" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>
+        <circle cx="17" cy="17" r="6" fill="${dot}" stroke="#FFFFFF" stroke-width="2"/>
+      </svg>`;
+      return {
+        url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`,
+        scaledSize: new gmaps.Size(active ? 38 : 34, active ? 49 : 44),
+        anchor: new gmaps.Point(active ? 19 : 17, active ? 47 : 42),
+        labelOrigin: new gmaps.Point(active ? 19 : 17, -10),
+      };
+    };
+
     for (const p of geoProjects) {
       const isActive = highlightedId === p.id || selectedProjectId === p.id;
-      const pinLabel = p.price_range.min ? formatCompactInr(p.price_range.min) : p.name.slice(0, 10);
+      const pinLabel = p.price_range.min
+        ? `${formatCompactInr(p.price_range.min)}+`
+        : p.name.slice(0, 14);
 
       let marker = existing.get(p.id);
       if (!marker) {
         marker = new gmaps.Marker({
           position: { lat: p.latitude, lng: p.longitude },
           map,
-          title: p.name,
+          title: `${p.name} · ${pinLabel}`,
+          icon: buildPinIcon(isActive),
           label: {
             text: pinLabel,
-            color: isActive ? '#111827' : '#ffffff',
+            color: isActive ? '#D4AF37' : '#FFFFFF',
             fontSize: '11px',
             fontWeight: '700',
           },
-          icon: {
-            path: gmaps.SymbolPath.CIRCLE,
-            scale: 18,
-            fillColor: isActive ? '#d4a64a' : '#1e293b',
-            fillOpacity: 0.96,
-            strokeColor: isActive ? '#ffffff' : '#d4a64a',
-            strokeWeight: isActive ? 2.5 : 1.5,
-          },
+          zIndex: isActive ? 999 : 10,
         });
         marker.addListener('click', () => {
           setSelectedProjectId(p.id);
@@ -269,19 +302,12 @@ export function DiscoveryMapView({
       } else {
         marker.setPosition({ lat: p.latitude, lng: p.longitude });
         marker.setZIndex(isActive ? 999 : 10);
+        marker.setIcon(buildPinIcon(isActive));
         marker.setLabel({
           text: pinLabel,
-          color: isActive ? '#111827' : '#ffffff',
+          color: isActive ? '#D4AF37' : '#FFFFFF',
           fontSize: '11px',
           fontWeight: '700',
-        });
-        marker.setIcon({
-          path: gmaps.SymbolPath.CIRCLE,
-          scale: isActive ? 21 : 18,
-          fillColor: isActive ? '#d4a64a' : '#1e293b',
-          fillOpacity: 0.96,
-          strokeColor: isActive ? '#ffffff' : '#d4a64a',
-          strokeWeight: isActive ? 2.5 : 1.5,
         });
       }
     }
@@ -492,10 +518,14 @@ export function DiscoveryMapView({
     );
   };
 
+  const visibleProjects = showAllResults ? projects : projects.slice(0, 3);
+  const hiddenCount = Math.max(0, projects.length - 3);
+  const effectiveSelectedId = selectedProjectId ?? highlightedId ?? projects[0]?.id ?? null;
+
   return (
-    <div className="grid grid-cols-1 gap-4 overflow-hidden rounded-2xl border border-border bg-card shadow-card lg:grid-cols-[1.55fr_1fr]">
+    <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-[1fr_410px]">
       {/* Map Panel */}
-      <div className="relative h-[440px] overflow-hidden bg-portal-surface-low lg:h-[600px]">
+      <div className="relative min-h-[540px] overflow-hidden rounded-md border border-border bg-card lg:min-h-[560px]">
         {useGoogle ? (
           <div className="relative h-full w-full">
             <div
@@ -576,8 +606,22 @@ export function DiscoveryMapView({
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setCenter({ lat: cluster.lat, lng: cluster.lng });
-                      setZoom((z) => Math.min(17, z + 2));
+                      const first = cluster.items[0]!;
+                      const allSameSpot = cluster.items.every(
+                        (item) =>
+                          typeof item.latitude === 'number' &&
+                          typeof item.longitude === 'number' &&
+                          Math.abs(item.latitude - (first.latitude ?? 0)) < 0.0005 &&
+                          Math.abs(item.longitude - (first.longitude ?? 0)) < 0.0005,
+                      );
+                      if (allSameSpot || zoom >= 15) {
+                        setOpenCluster(cluster);
+                        setSelectedProjectId(null);
+                      } else {
+                        setOpenCluster(null);
+                        setCenter({ lat: cluster.lat, lng: cluster.lng });
+                        setZoom((z) => Math.min(17, z + 2));
+                      }
                     }}
                     style={{
                       left: `calc(50% + ${cluster.pixelX}px)`,
@@ -594,14 +638,16 @@ export function DiscoveryMapView({
 
               const p = cluster.items[0]!;
               const isActive = highlightedId === p.id || selectedProjectId === p.id;
-              const pinPrice = p.price_range.min
-                ? formatCompactInr(p.price_range.min)
-                : p.name.slice(0, 12);
+              const shortName = p.name.length > 14 ? `${p.name.slice(0, 14)}…` : p.name;
+              const pinLabel = p.price_range.min
+                ? `${formatCompactInr(p.price_range.min)}+ · ${shortName}`
+                : shortName;
 
               return (
                 <button
                   key={p.id}
                   type="button"
+                  title={p.name}
                   onClick={(e) => {
                     e.stopPropagation();
                     setSelectedProjectId(p.id);
@@ -615,13 +661,42 @@ export function DiscoveryMapView({
                     transform: 'translate(-50%, -100%)',
                   }}
                   className={cn(
-                    'absolute z-20 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-bold tabular-nums shadow-md transition-all',
-                    isActive
-                      ? 'z-30 scale-110 border-gold bg-gold text-primary'
-                      : 'border-border bg-card text-foreground hover:border-gold hover:bg-primary hover:text-primary-foreground',
+                    'group absolute z-20 flex flex-col items-center transition-transform duration-150',
+                    isActive ? 'z-30 scale-105' : 'hover:z-30 hover:scale-105',
                   )}
                 >
-                  {pinPrice}
+                  <span
+                    className={cn(
+                      'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border-2 px-3 py-1 text-[11px] font-bold tabular-nums shadow-lg transition-colors',
+                      isActive
+                        ? 'border-gold bg-primary text-primary-foreground'
+                        : 'border-border bg-card text-foreground group-hover:border-gold',
+                    )}
+                  >
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full bg-emerald-badge-foreground"
+                      aria-hidden="true"
+                    />
+                    {pinLabel}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      '-mt-px h-0 w-0 border-x-[6px] border-t-[7px] border-x-transparent drop-shadow-sm',
+                      isActive
+                        ? 'border-t-gold'
+                        : 'border-t-card group-hover:border-t-gold',
+                    )}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'mt-0.5 h-2 w-2 rounded-full ring-2',
+                      isActive
+                        ? 'bg-gold ring-gold/30'
+                        : 'bg-primary ring-card/80',
+                    )}
+                  />
                 </button>
               );
             })}
@@ -663,6 +738,51 @@ export function DiscoveryMapView({
             <LocateFixed className="h-4 w-4" />
           </Button>
         </div>
+
+        {/* Cluster Overlap Mini List Popover (handles many projects at exact same location) */}
+        {openCluster && openCluster.items.length > 1 ? (
+          <div className="absolute right-3 bottom-3 left-3 z-40 max-h-60 overflow-hidden rounded-xl border border-gold/60 bg-card shadow-xl sm:right-auto sm:w-80">
+            <div className="flex items-center justify-between border-b border-border bg-surface-low px-3.5 py-2">
+              <p className="text-xs font-bold text-foreground tabular-nums">
+                {openCluster.items.length} projects at this location
+              </p>
+              <button
+                type="button"
+                aria-label="Close cluster list"
+                onClick={() => setOpenCluster(null)}
+                className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="max-h-48 divide-y divide-border overflow-y-auto">
+              {openCluster.items.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setOpenCluster(null);
+                    setSelectedProjectId(item.id);
+                    onHighlight(item.id);
+                    onViewDetails(item.id);
+                  }}
+                  className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left transition-colors hover:bg-muted/60"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-foreground">{item.name}</p>
+                    <p className="truncate text-[11px] text-muted-foreground">
+                      {formatPriceRangeInr(item.price_range.min, item.price_range.max)}
+                      {formatPossessionStatus(item.possession_date)
+                        ? ` · ${formatPossessionStatus(item.possession_date)}`
+                        : ''}
+                    </p>
+                  </div>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0 text-gold-bronze" />
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
 
         {/* Hint pill */}
         <div className="pointer-events-none absolute top-3 left-3 z-30 rounded-full border border-border bg-card/95 px-3 py-1 text-[11px] font-medium text-muted-foreground shadow-sm backdrop-blur-sm">
@@ -724,94 +844,145 @@ export function DiscoveryMapView({
         ) : null}
       </div>
 
-      {/* Synced Results List */}
-      <div className="flex h-[380px] flex-col border-t border-border lg:h-[600px] lg:border-t-0 lg:border-l">
-        <div className="border-b border-border bg-portal-surface-low px-4 py-3">
-          <p className="text-xs font-bold uppercase tracking-wider text-foreground tabular-nums">
-            Map Results ({projects.length})
-          </p>
-          <p className="text-[11px] text-muted-foreground">
-            {geoProjects.length} pinned on map
-            {geoProjects.length < projects.length
-              ? ` • ${projects.length - geoProjects.length} awaiting coordinates`
-              : ''}
-          </p>
-        </div>
+      {/* Synced Results Sidebar (Stitch Split Layout) */}
+      <aside className="flex w-full flex-col justify-between gap-4 rounded-md border border-border bg-card p-5">
+        <div className="flex flex-col gap-4">
+          <header className="flex items-center justify-between gap-3 border-b border-border pb-4">
+            <div className="flex flex-col gap-0.5">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-foreground tabular-nums">
+                Map Results ({projects.length})
+              </h3>
+              <p className="text-xs text-muted-foreground tabular-nums">
+                Showing {visibleProjects.length} of {projects.length}
+                {geoProjects.length > 0 ? ` · ${geoProjects.length} pinned on map` : ''}
+              </p>
+            </div>
+            <span className="shrink-0 rounded-full bg-brand-muted px-2.5 py-1 text-[11px] font-semibold text-brand-foreground">
+              {activeCityName || 'Pan-India'}
+            </span>
+          </header>
 
-        <div className="flex-1 divide-y divide-border overflow-y-auto">
-          {projects.map((p) => {
-            const active = highlightedId === p.id || selectedProjectId === p.id;
-            return (
-              <div
-                key={p.id}
-                onMouseEnter={() => onHighlight(p.id)}
-                onMouseLeave={() => onHighlight(null)}
-                onClick={() => {
-                  setSelectedProjectId(p.id);
-                  if (typeof p.latitude === 'number' && typeof p.longitude === 'number') {
-                    setCenter({ lat: p.latitude, lng: p.longitude });
-                    setZoom((z) => {
-                      const next = Math.max(z, 13);
-                      googleMapRef.current?.panTo({ lat: p.latitude!, lng: p.longitude! });
-                      googleMapRef.current?.setZoom(next);
-                      return next;
-                    });
-                  }
-                }}
-                className={cn(
-                  'flex cursor-pointer items-center gap-3 p-3.5 transition-colors hover:bg-portal-surface-low/80',
-                  active && 'bg-gold-tint/30',
-                )}
-              >
-                <div className="h-14 w-16 shrink-0 overflow-hidden rounded-lg bg-portal-surface-low">
-                  {p.cover_image_url ? (
-                    <img
-                      src={resolveMediaUrl(p.cover_image_url)}
-                      alt={p.name}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-                      <Building2 className="h-5 w-5" />
-                    </div>
-                  )}
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold text-foreground">{p.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {p.builder.name} • {p.city.name}
-                  </p>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs">
-                    <span className="font-bold tabular-nums text-foreground">
-                      {formatPriceRangeInr(p.price_range.min, p.price_range.max)}
-                    </span>
-                    {p.distance_km !== null ? (
-                      <span className="inline-flex items-center gap-0.5 text-[11px] font-medium tabular-nums text-gold-bronze">
-                        <Navigation className="h-3 w-3" />
-                        {p.distance_km.toFixed(1)} km
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="shrink-0 rounded-lg text-xs"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onViewDetails(p.id);
+          <div className="flex max-h-[420px] flex-col gap-3 overflow-y-auto pr-0.5">
+            {visibleProjects.map((p) => {
+              const active = effectiveSelectedId === p.id;
+              return (
+                <article
+                  key={p.id}
+                  onMouseEnter={() => onHighlight(p.id)}
+                  onMouseLeave={() => onHighlight(null)}
+                  onClick={() => {
+                    setSelectedProjectId(p.id);
+                    if (typeof p.latitude === 'number' && typeof p.longitude === 'number') {
+                      setCenter({ lat: p.latitude, lng: p.longitude });
+                      setZoom((z) => {
+                        const next = Math.max(z, 13);
+                        googleMapRef.current?.panTo({ lat: p.latitude!, lng: p.longitude! });
+                        googleMapRef.current?.setZoom(next);
+                        return next;
+                      });
+                    }
                   }}
+                  className={cn(
+                    'flex cursor-pointer items-stretch gap-3.5 rounded-md border bg-surface-low p-3.5 transition-colors',
+                    active
+                      ? 'border-gold shadow-sm'
+                      : 'border-border hover:border-ring',
+                  )}
                 >
-                  View
-                </Button>
-              </div>
-            );
-          })}
+                  <div className="h-[88px] w-[88px] shrink-0 overflow-hidden rounded bg-muted">
+                    {p.cover_image_url ? (
+                      <img
+                        src={resolveMediaUrl(p.cover_image_url)}
+                        alt={p.name}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+                        <Building2 className="h-6 w-6" />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="truncate text-sm font-bold text-foreground">
+                          {p.name}
+                        </h4>
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-[10px] font-semibold text-emerald-badge-foreground">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-badge-foreground" aria-hidden="true" />
+                          Verified
+                        </span>
+                      </div>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {p.builder.name} · {p.city.name}
+                      </p>
+                      {formatPossessionStatus(p.possession_date) ? (
+                        <span className="text-[11px] font-semibold text-emerald-badge-foreground">
+                          {formatPossessionStatus(p.possession_date)}
+                        </span>
+                      ) : null}
+                      {p.distance_km !== null ? (
+                        <span className="inline-flex w-fit items-center gap-0.5 text-[11px] font-medium tabular-nums text-gold-bronze">
+                          <Navigation className="h-3 w-3" />
+                          {p.distance_km.toFixed(1)} km away
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <div className="mt-auto flex items-center justify-between gap-2">
+                      <span className="truncate text-xs font-semibold tabular-nums text-foreground">
+                        {formatPriceRangeInr(p.price_range.min, p.price_range.max)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onViewDetails(p.id);
+                        }}
+                        className={cn(
+                          'inline-flex shrink-0 items-center gap-1 rounded px-2.5 py-1 text-xs font-semibold transition-colors',
+                          active
+                            ? 'bg-primary text-primary-foreground hover:bg-primary/90'
+                            : 'border border-border bg-card text-foreground hover:border-ring',
+                        )}
+                      >
+                        View
+                        <ArrowRight className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          {hiddenCount > 0 ? (
+            <button
+              type="button"
+              aria-expanded={showAllResults}
+              onClick={() => setShowAllResults((prev) => !prev)}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded border border-border bg-surface-low px-4 py-2 text-xs font-semibold text-foreground transition-colors hover:border-ring hover:bg-muted"
+            >
+              <span>
+                {showAllResults ? 'Show less' : `View more (${hiddenCount} more)`}
+              </span>
+              {showAllResults ? (
+                <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+              )}
+            </button>
+          ) : null}
         </div>
-      </div>
+
+        <div className="flex items-start gap-2.5 rounded border border-border bg-surface-low p-3">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-foreground" aria-hidden="true" />
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Showing verified projects within the current map bounds. Pan or zoom the map to explore nearby developments.
+          </p>
+        </div>
+      </aside>
     </div>
   );
 }

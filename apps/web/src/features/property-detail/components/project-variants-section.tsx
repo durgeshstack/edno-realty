@@ -6,6 +6,7 @@ import { ExternalLink, FileText, Video } from 'lucide-react';
 import type { ApiSuccessResponse } from '@real-estate/shared';
 import { Button } from '@/components/ui/button';
 import { apiClient, resolveMediaUrl } from '@/lib/api-client';
+import { formatAvailabilityLabel } from '@/features/discovery/utils/format';
 import type { ProjectConfigurationItem } from '@/features/builder-projects/components/project-configurations-tab';
 
 function fmtPrice(v: number | null): string {
@@ -48,20 +49,21 @@ export function ProjectVariantsSection({
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {variants.map((v) => {
+          const displayPrice = v.total_price ?? v.price_min ?? v.price_max;
           const priceLabel =
-            v.price_min !== null && v.price_max !== null
-              ? `${fmtPrice(v.price_min)} – ${fmtPrice(v.price_max)}`
-              : v.price_min !== null
-                ? `From ${fmtPrice(v.price_min)}`
-                : v.price_max !== null
-                  ? `Up to ${fmtPrice(v.price_max)}`
+            v.total_price !== null
+              ? fmtPrice(v.total_price)
+              : v.price_min !== null && v.price_max !== null
+                ? `${fmtPrice(v.price_min)} – ${fmtPrice(v.price_max)}`
+                : displayPrice !== null
+                  ? fmtPrice(displayPrice)
                   : 'Price on request';
+          const superBuiltup = v.super_builtup_area_sqft ?? v.area_max_sqft ?? v.area_min_sqft;
+          const carpet = v.carpet_area_sqft ?? v.area_min_sqft;
           const areaLabel =
-            v.area_min_sqft !== null && v.area_max_sqft !== null
-              ? `${v.area_min_sqft} – ${v.area_max_sqft} sqft`
-              : v.area_min_sqft !== null
-                ? `${v.area_min_sqft} sqft`
-                : null;
+            superBuiltup !== null
+              ? `Super Built-up: ${superBuiltup} sqft${carpet !== null && carpet !== superBuiltup ? ` · Carpet: ${carpet} sqft` : ''}`
+              : null;
 
           return (
             <div
@@ -74,9 +76,11 @@ export function ProjectVariantsSection({
                     <h3 className="text-base font-bold text-foreground">{v.variant_name}</h3>
                     <p className="text-xs text-muted-foreground">
                       {v.unit_type ? `${v.unit_type} · ` : ''}
-                      {v.available_units} Units
-                      {areaLabel ? ` · ${areaLabel}` : ''}
+                      {formatAvailabilityLabel(v.available_units)}
                     </p>
+                    {areaLabel ? (
+                      <p className="text-xs text-muted-foreground">{areaLabel}</p>
+                    ) : null}
                   </div>
                 </div>
                 <p className="text-lg font-extrabold text-primary">{priceLabel}</p>

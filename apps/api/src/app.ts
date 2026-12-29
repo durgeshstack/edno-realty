@@ -42,6 +42,16 @@ import { builderCommissionRulesRoutes } from './modules/builder-commission-rules
 import { builderLeadSalesRoutes } from './modules/builder-lead-sales/builder-lead-sales.routes.js';
 import { partnerCommissionRulesRoutes } from './modules/partner-commission-rules/partner-commission-rules.routes.js';
 import { projectConfigurationsRoutes } from './modules/project-configurations/project-configurations.routes.js';
+import { festivalPostersRoutes } from './modules/festival-posters/festival-posters.routes.js';
+import {
+  festiveCampaignsAdminRoutes,
+  festiveCampaignsPublicRoutes,
+} from './modules/festive-campaigns/festive-campaigns.routes.js';
+import { publicNewsRoutes } from './modules/news/news.routes.js';
+import {
+  curatedCollectionsAdminRoutes,
+  curatedCollectionsPublicRoutes,
+} from './modules/curated-collections/curated-collections.routes.js';
 import { builderDashboardRoutes } from './modules/builder-dashboard/builder-dashboard.routes.js';
 import { builderInventoryRoutes } from './modules/builder-inventory/builder-inventory.routes.js';
 import { builderNotificationsRoutes } from './modules/builder-notifications/builder-notifications.routes.js';
@@ -302,6 +312,24 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
   await app.register(projectConfigurationsRoutes, {
     prefix: `${env.API_PREFIX}/project-configurations`,
+  });
+  await app.register(festivalPostersRoutes, {
+    prefix: `${env.API_PREFIX}/festival-posters`,
+  });
+  await app.register(festiveCampaignsPublicRoutes, {
+    prefix: `${env.API_PREFIX}/public`,
+  });
+  await app.register(publicNewsRoutes, {
+    prefix: `${env.API_PREFIX}/public`,
+  });
+  await app.register(curatedCollectionsPublicRoutes, {
+    prefix: `${env.API_PREFIX}/public`,
+  });
+  await app.register(curatedCollectionsAdminRoutes, {
+    prefix: `${env.API_PREFIX}/curated-collections`,
+  });
+  await app.register(festiveCampaignsAdminRoutes, {
+    prefix: `${env.API_PREFIX}/super-admin/festive-campaigns`,
   });
   await app.register(builderDashboardRoutes, { prefix: `${env.API_PREFIX}/builder/dashboard` });
   await app.register(builderInventoryRoutes, { prefix: `${env.API_PREFIX}/builder/inventory` });

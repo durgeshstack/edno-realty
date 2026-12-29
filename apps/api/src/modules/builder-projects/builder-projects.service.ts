@@ -106,6 +106,20 @@ function toIso(v: unknown): string {
   return new Date().toISOString();
 }
 
+function toDateOnly(v: unknown): string {
+  if (v instanceof Date) {
+    const y = v.getFullYear();
+    const m = String(v.getMonth() + 1).padStart(2, '0');
+    const d = String(v.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  const s = String(v);
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const dt = new Date(s);
+  if (Number.isNaN(dt.getTime())) return s;
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}
+
 async function assertMappedCity(builderId: number, cityId: number): Promise<{ id: number; name: string }> {
   const row = await db('builder_city_mappings as bcm')
     .join('cities as c', 'c.id', 'bcm.city_id')
@@ -442,8 +456,12 @@ export async function createBuilderProject(
         place_id: input.place_id ?? null,
         rera_number: normalizedRera,
         total_floors: input.total_floors ?? null,
+        total_towers: input.total_towers ?? null,
+        possession_date: input.possession_date,
+        launch_date: input.launch_date ?? null,
         amenities: input.amenities ?? null,
         parking: input.parking ?? null,
+        key_highlights: JSON.stringify(input.key_highlights ?? []),
         attributes: JSON.stringify(sanitizedAttributes),
         status: 'draft',
       })
@@ -512,8 +530,17 @@ export async function createBuilderProject(
     description: String(created.description ?? ''),
     rera_number: created.rera_number ? String(created.rera_number) : null,
     total_floors: created.total_floors !== null ? Number(created.total_floors) : null,
+    total_towers:
+      created.total_towers !== null && created.total_towers !== undefined
+        ? Number(created.total_towers)
+        : null,
+    possession_date: created.possession_date ? toDateOnly(created.possession_date) : null,
+    launch_date: created.launch_date ? toDateOnly(created.launch_date) : null,
     amenities: created.amenities ? String(created.amenities) : null,
     parking: created.parking ? String(created.parking) : null,
+    key_highlights: Array.isArray(created.key_highlights)
+      ? (created.key_highlights as unknown[]).map((h) => String(h)).filter(Boolean)
+      : [],
     media_count: 0,
     units_count: 0,
     categories: resolvedCategories,
@@ -619,8 +646,15 @@ export async function getBuilderProjectDetail(scope: BuilderScope, projectId: nu
     description: String(row.description ?? ''),
     rera_number: row.rera_number ? String(row.rera_number) : null,
     total_floors: row.total_floors !== null && row.total_floors !== undefined ? Number(row.total_floors) : null,
+    total_towers:
+      row.total_towers !== null && row.total_towers !== undefined ? Number(row.total_towers) : null,
+    possession_date: row.possession_date ? toDateOnly(row.possession_date) : null,
+    launch_date: row.launch_date ? toDateOnly(row.launch_date) : null,
     amenities: row.amenities ? String(row.amenities) : null,
     parking: row.parking ? String(row.parking) : null,
+    key_highlights: Array.isArray(row.key_highlights)
+      ? (row.key_highlights as unknown[]).map((h) => String(h)).filter(Boolean)
+      : [],
     rejection_reason: row.rejection_reason ? String(row.rejection_reason) : null,
     submitted_at: row.submitted_at ? toIso(row.submitted_at) : null,
     approved_at: row.approved_at ? toIso(row.approved_at) : null,
@@ -691,8 +725,14 @@ export async function updateBuilderProject(
   if (input.description !== undefined) updatePayload.description = input.description;
   if (input.rera_number !== undefined) updatePayload.rera_number = input.rera_number;
   if (input.total_floors !== undefined) updatePayload.total_floors = input.total_floors;
+  if (input.total_towers !== undefined) updatePayload.total_towers = input.total_towers;
+  if (input.possession_date !== undefined) updatePayload.possession_date = input.possession_date;
+  if (input.launch_date !== undefined) updatePayload.launch_date = input.launch_date;
   if (input.amenities !== undefined) updatePayload.amenities = input.amenities;
   if (input.parking !== undefined) updatePayload.parking = input.parking;
+  if (input.key_highlights !== undefined) {
+    updatePayload.key_highlights = JSON.stringify(input.key_highlights);
+  }
   if (input.attributes !== undefined) updatePayload.attributes = JSON.stringify(input.attributes);
 
   const shouldUpdateCategories = input.sub_category_ids !== undefined;

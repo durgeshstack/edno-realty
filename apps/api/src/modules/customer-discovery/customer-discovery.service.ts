@@ -268,6 +268,9 @@ export async function searchDiscoveryProjects(
         cover_image_url: coverImageUrl,
         distance_km: hasOrigin ? toNullableNumber(row.distance_km) : null,
         rera_number: row.rera_number ? String(row.rera_number) : null,
+        possession_date: row.possession_date
+          ? (toIsoString(row.possession_date)?.slice(0, 10) ?? null)
+          : null,
         approved_at: toIsoString(row.approved_at ?? row.published_at),
         updated_at: toIsoString(row.updated_at) ?? new Date().toISOString(),
       };
@@ -375,6 +378,13 @@ export async function getDiscoveryProjectDetail(
     latitude: toNullableNumber(p.latitude),
     longitude: toNullableNumber(p.longitude),
     rera_number: p.rera_number ? String(p.rera_number) : null,
+    possession_date: p.possession_date
+      ? (toIsoString(p.possession_date)?.slice(0, 10) ?? null)
+      : null,
+    launch_date: p.launch_date
+      ? (toIsoString(p.launch_date)?.slice(0, 10) ?? null)
+      : null,
+    total_towers: toNullableNumber(p.total_towers),
     total_floors: toNullableNumber(p.total_floors),
     amenities: parseAmenities(p.amenities),
     parking: p.parking ? String(p.parking) : null,

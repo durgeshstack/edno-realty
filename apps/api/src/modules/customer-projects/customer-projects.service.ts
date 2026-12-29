@@ -175,8 +175,18 @@ export async function getCustomerProjectDetail(
       place_id: project.place_id ? String(project.place_id) : null,
       rera_number: project.rera_number ? String(project.rera_number) : null,
       total_floors: toNullableNumber(project.total_floors),
+      total_towers: toNullableNumber(project.total_towers),
+      possession_date: project.possession_date
+        ? (toIsoString(project.possession_date)?.slice(0, 10) ?? null)
+        : null,
+      launch_date: project.launch_date
+        ? (toIsoString(project.launch_date)?.slice(0, 10) ?? null)
+        : null,
       amenities: parseAmenities(project.amenities),
       parking: project.parking ? String(project.parking) : null,
+      key_highlights: Array.isArray(project.key_highlights)
+        ? project.key_highlights.map((h) => String(h).trim()).filter(Boolean)
+        : [],
       status: String(project.status),
       approved_at: toIsoString(project.approved_at ?? project.published_at),
       city: {
@@ -193,6 +203,10 @@ export async function getCustomerProjectDetail(
       price_range: {
         min: toNullableNumber(unitSummary.min_price),
         max: toNullableNumber(unitSummary.max_price),
+      },
+      area_range: {
+        min: toNullableNumber(unitSummary.min_area_sqft),
+        max: toNullableNumber(unitSummary.max_area_sqft),
       },
       available_units_count: unitSummary.available_count,
       unit_types_available: unitSummary.unit_types_available,

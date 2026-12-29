@@ -1,7 +1,7 @@
 import type { ApiSuccessResponse } from '@real-estate/shared';
 import { apiClient } from '@/lib/api-client';
 
-export type BuilderType = 'national' | 'regional' | 'local';
+export type BuilderType = 'international' | 'national' | 'regional' | 'local';
 
 export interface BuilderProfileResponse {
   id: number;

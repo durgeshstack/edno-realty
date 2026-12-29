@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { formatPriceRangeInr } from '@/features/discovery/utils/format';
+import { formatAvailabilityLabel, formatPriceRangeInr } from '@/features/discovery/utils/format';
 import { resolveMediaUrl } from '@/lib/api-client';
 import type { PropertyDetailData } from '../types/property-detail.types';
 
@@ -18,7 +18,7 @@ export function buildProjectMetadata(project: PropertyDetailData | null): Metada
   const title = `${project.name}, ${locationText} | ${priceText} | EDNO Realty`;
   const description = [
     `${project.name} by ${project.builder.name} in ${locationText}.`,
-    `${project.available_units_count} units available (${priceText}).`,
+    `${formatAvailabilityLabel(project.available_units_count)} (${priceText}).`,
     project.unit_types_available.length > 0 ? project.unit_types_available.join(', ') + '.' : '',
     project.rera_number ? `RERA: ${project.rera_number}.` : '',
     'Enquire now.',
@@ -38,7 +38,7 @@ export function buildProjectMetadata(project: PropertyDetailData | null): Metada
     },
     openGraph: {
       title: `${project.name} — ${project.city.name}`,
-      description: `${project.available_units_count} units available (${priceText}). Book a site visit.`,
+      description: `${formatAvailabilityLabel(project.available_units_count)} (${priceText}). Book a site visit.`,
       url: project.share_url,
       type: 'website',
       images: ogImage ? [{ url: ogImage }] : undefined,

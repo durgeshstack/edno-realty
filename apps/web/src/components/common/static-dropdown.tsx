@@ -18,6 +18,8 @@ export interface BaseDropdownProps<TValue extends string | number = string> {
   onChange?: (value: TValue | TValue[] | null) => void;
   renderOption?: (option: DropdownOption<TValue>, selected: boolean) => React.ReactNode;
   className?: string;
+  id?: string;
+  invalid?: boolean;
 }
 
 export interface StaticDropdownProps<
@@ -41,6 +43,8 @@ export function StaticDropdown<TValue extends string | number = string>({
   onChange,
   renderOption,
   className,
+  id,
+  invalid = false,
 }: StaticDropdownProps<TValue>) {
   const [open, setOpen] = React.useState(false);
   const [search, setSearch] = React.useState('');
@@ -87,11 +91,14 @@ export function StaticDropdown<TValue extends string | number = string>({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
+          id={id}
           type="button"
           disabled={disabled}
+          aria-invalid={invalid || undefined}
           className={cn(
             'flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
             selectedValues.length === 0 && 'text-muted-foreground',
+            invalid && 'border-red-500 focus:ring-red-500/30 dark:border-rose-400',
             className,
           )}
         >

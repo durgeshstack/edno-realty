@@ -29,6 +29,7 @@ import type { BuilderDeleteBlockDetails, BuilderRecord, BuilderType } from '../t
 type MaybePromise<T> = T | Promise<T>;
 
 const TYPE_OPTIONS: DropdownOption<BuilderType>[] = [
+  { value: 'international', label: 'International' },
   { value: 'national', label: 'National' },
   { value: 'regional', label: 'Regional' },
   { value: 'local', label: 'Local' },
@@ -185,7 +186,13 @@ export function AddBuilderModal({ open, onOpenChange, onSubmit }: AddBuilderModa
                 options={TYPE_OPTIONS}
                 value={type}
                 onChange={(val) => {
-                  if (val === 'national' || val === 'regional' || val === 'local') setType(val);
+                  if (
+                    val === 'international' ||
+                    val === 'national' ||
+                    val === 'regional' ||
+                    val === 'local'
+                  )
+                    setType(val);
                 }}
                 searchable={false}
                 clearable={false}
@@ -500,7 +507,13 @@ export function EditBuilderModal({ builder, onOpenChange, onSubmit }: EditBuilde
                 options={TYPE_OPTIONS}
                 value={type}
                 onChange={(val) => {
-                  if (val === 'national' || val === 'regional' || val === 'local') setType(val);
+                  if (
+                    val === 'international' ||
+                    val === 'national' ||
+                    val === 'regional' ||
+                    val === 'local'
+                  )
+                    setType(val);
                 }}
                 searchable={false}
                 clearable={false}

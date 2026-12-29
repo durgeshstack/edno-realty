@@ -18,8 +18,23 @@ const splineSansMono = Spline_Sans_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://ednorealty.com'),
   title: 'EDNO Realty — Real Estate Management Platform',
   description: 'Next-generation real estate ecosystem launching in Jaipur.',
+  openGraph: {
+    type: 'website',
+    locale: 'en_IN',
+    siteName: 'EDNO Realty',
+    title: 'EDNO Realty — Dual-Verified Real Estate Platform',
+    description: 'Discover RERA-verified residential, commercial, and industrial projects across India.',
+    images: [{ url: '/images/Icons/edno-icon-192.png', width: 192, height: 192, alt: 'EDNO Realty' }],
+  },
+  twitter: {
+    card: 'summary',
+    title: 'EDNO Realty — Dual-Verified Real Estate Platform',
+    description: 'Discover RERA-verified residential, commercial, and industrial projects across India.',
+    images: ['/images/Icons/edno-icon-192.png'],
+  },
   icons: {
     icon: [
       { url: '/images/Icons/favicon.ico' },
