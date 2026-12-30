@@ -20,7 +20,7 @@ import {
   formatPriceRangeInr,
 } from '@/features/discovery/utils/format';
 import { resolveMediaUrl } from '@/lib/api-client';
-import { cn } from '@/lib/utils';
+import { cn, formatProjectName } from '@/lib/utils';
 import {
   fetchPublicCuratedCollections,
   type PublicCuratedCollection,
@@ -161,13 +161,13 @@ export function CuratedCollectionsSection({
             <article
               key={`${activeCollection.id}-${p.mapping_id}`}
               onClick={() => onViewProject(p.project_id)}
-              className="group flex cursor-pointer flex-col overflow-hidden rounded-xl border border-border bg-card shadow-card transition-all hover:border-gold"
+              className="group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border border-border bg-card shadow-card transition-all duration-300 ease-out will-change-transform hover:z-20 hover:-translate-y-1.5 hover:scale-[1.03] hover:border-gold hover:shadow-2xl"
             >
               <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface-low">
                 {imageSrc ? (
                   <img
                     src={imageSrc}
-                    alt={p.name}
+                    alt={formatProjectName(p.name)}
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
                   />
                 ) : (
@@ -195,7 +195,7 @@ export function CuratedCollectionsSection({
                   {p.builder_name}
                 </p>
                 <h3 className="line-clamp-1 text-sm font-bold text-foreground group-hover:text-gold-bronze">
-                  {p.name}
+                  {formatProjectName(p.name)}
                 </h3>
                 <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
                   <MapPin className="h-3 w-3 shrink-0 text-gold" />

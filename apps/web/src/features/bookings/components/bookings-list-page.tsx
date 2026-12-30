@@ -136,7 +136,7 @@ export function BookingsListPage({
     for (const bk of bookings) map.set(bk.builder.id, bk.builder.name);
     return [
       { value: 'all', label: 'All Builders' },
-      ...Array.from(map.entries()).map(([id, label]) => ({ value: String(id), label })),
+      ...Array.from(map.entries()).map(([id, label]) => ({ value: String(id), label: label.toUpperCase() })),
     ];
   }, [builders, bookings]);
 

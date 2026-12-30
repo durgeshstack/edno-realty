@@ -26,6 +26,8 @@ import {
 } from '@/components/common/map-location-picker';
 import { ProjectCategoryPicker } from '@/components/common/project-category-picker';
 import { KeyHighlightsEditor } from '@/components/common/key-highlights-editor';
+import { AmenitiesPicker } from '@/components/common/amenities-picker';
+import { serializeAmenitiesList } from '@/components/common/amenities-catalog';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { showFeedbackFromNotice } from '@/components/common/feedback-modal';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
@@ -42,6 +44,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { resolveMediaUrl } from '@/lib/api-client';
+import { formatProjectName } from '@/lib/utils';
 import {
   extractFieldErrors,
   FIELD_ERROR_CLASS,
@@ -117,7 +120,10 @@ export function BuilderProjectsPage(): React.JSX.Element {
   const [possessionDate, setPossessionDate] = React.useState('');
   const [launchDate, setLaunchDate] = React.useState('');
   const [totalTowers, setTotalTowers] = React.useState('');
+  const [billingModel, setBillingModel] = React.useState<'commission' | 'lead_sale'>('commission');
+  const [expectedLeadPrice, setExpectedLeadPrice] = React.useState('');
   const [keyHighlights, setKeyHighlights] = React.useState<string[]>([]);
+  const [selectedAmenities, setSelectedAmenities] = React.useState<string[]>([]);
   const [mapLoc, setMapLoc] = React.useState<MapLocationValue>({
     location: '',
     latitude: 26.9124,
@@ -295,8 +301,13 @@ export function BuilderProjectsPage(): React.JSX.Element {
         possession_date: possessionDate.trim(),
         launch_date: launchDate.trim() || null,
         total_towers: totalTowers.trim() ? Number(totalTowers) : null,
+        billing_model: billingModel,
+        expected_lead_price:
+          billingModel === 'lead_sale' && expectedLeadPrice.trim()
+            ? Number(expectedLeadPrice)
+            : null,
         total_floors: floorsVal,
-        amenities: amenitiesVal,
+        amenities: serializeAmenitiesList(selectedAmenities) ?? amenitiesVal,
         parking: parkingVal,
         key_highlights: keyHighlights,
       });
@@ -460,7 +471,7 @@ export function BuilderProjectsPage(): React.JSX.Element {
                     {p.cover_image_url ? (
                       <img
                         src={resolveMediaUrl(p.cover_image_url)}
-                        alt={p.name}
+                        alt={formatProjectName(p.name)}
                         className="h-full w-full object-cover"
                       />
                     ) : (
@@ -486,7 +497,7 @@ export function BuilderProjectsPage(): React.JSX.Element {
                       href={`/builder/projects/${p.id}`}
                       className="block truncate text-base font-semibold text-foreground hover:text-primary hover:underline"
                     >
-                      {p.name}
+                      {formatProjectName(p.name)}
                     </Link>
                     <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
                       <MapPin className="h-3.5 w-3.5 shrink-0" />
@@ -738,6 +749,65 @@ export function BuilderProjectsPage(): React.JSX.Element {
               </div>
             </div>
 
+            <div className="space-y-3 rounded-lg border border-border bg-surface-low/60 p-4">
+              <div className="space-y-1">
+                <Label className="text-sm font-semibold">Preferred Billing Model *</Label>
+                <p className="text-xs text-muted-foreground">
+                  Choose how you want to pay EDNO Realty. Final pricing is confirmed by Super Admin
+                  during approval.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setBillingModel('commission')}
+                  className={cn(
+                    'flex flex-col items-start gap-1 rounded-lg border p-3 text-left transition-colors',
+                    billingModel === 'commission'
+                      ? 'border-gold bg-gold-tint/60 text-foreground'
+                      : 'border-border bg-card text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  <span className="text-xs font-bold text-foreground">Commission-Based</span>
+                  <span className="text-[11px] leading-snug">
+                    Pay per confirmed booking. Partners &amp; brokers can promote this project.
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBillingModel('lead_sale')}
+                  className={cn(
+                    'flex flex-col items-start gap-1 rounded-lg border p-3 text-left transition-colors',
+                    billingModel === 'lead_sale'
+                      ? 'border-gold bg-gold-tint/60 text-foreground'
+                      : 'border-border bg-card text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  <span className="text-xs font-bold text-foreground">Lead Sale</span>
+                  <span className="text-[11px] leading-snug">
+                    Pay per qualified lead delivered directly to you. Hidden from Partners.
+                  </span>
+                </button>
+              </div>
+              {billingModel === 'lead_sale' ? (
+                <div className="space-y-1.5 pt-1" data-field="expected_lead_price">
+                  <Label htmlFor="create-expected-lead-price" className="text-xs">
+                    Expected / Suggested Lead Price (₹) — Optional
+                  </Label>
+                  <Input
+                    id="create-expected-lead-price"
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={expectedLeadPrice}
+                    onChange={(e) => setExpectedLeadPrice(e.target.value)}
+                    placeholder="e.g. 2500 (Final rate set by Super Admin)"
+                    className="h-9 bg-card text-xs"
+                  />
+                </div>
+              ) : null}
+            </div>
+
             <div className="space-y-1.5" data-field="rera_number">
               <Label htmlFor="create-rera">RERA Number</Label>
               <Input
@@ -773,6 +843,11 @@ export function BuilderProjectsPage(): React.JSX.Element {
                 <p className={FIELD_ERROR_CLASS}>{fieldErrors.rera_number}</p>
               ) : null}
             </div>
+
+            <AmenitiesPicker
+              value={selectedAmenities}
+              onChange={setSelectedAmenities}
+            />
 
             <KeyHighlightsEditor
               value={keyHighlights}

@@ -57,16 +57,6 @@ export function ProjectCategoryPicker({
   onAttributeErrorClear,
 }: ProjectCategoryPickerProps): React.JSX.Element {
   const [expanded, setExpanded] = React.useState<Record<number, boolean>>({});
-  const [amenitiesDraft, setAmenitiesDraft] = React.useState<string>(() => {
-    const raw = attributes.amenities;
-    return Array.isArray(raw) ? raw.join(', ') : String(raw ?? '');
-  });
-
-  React.useEffect(() => {
-    if (attributes.amenities === undefined) {
-      setAmenitiesDraft('');
-    }
-  }, [attributes.amenities]);
 
   const treeQuery = useQuery({
     queryKey: ['project-categories', 'tree'],
@@ -183,18 +173,17 @@ export function ProjectCategoryPicker({
         {error ? <p className={FIELD_ERROR_CLASS}>{error}</p> : null}
       </div>
 
-      {effective.visible.length > 0 ? (
+      {effective.visible.filter((key) => key !== 'amenities').length > 0 ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {effective.visible.map((key) => {
+          {effective.visible
+            .filter((key) => key !== 'amenities')
+            .map((key) => {
             const meta = FIELD_META[key];
             const isReq = effective.required.includes(key);
-            const isAmenities = key === 'amenities';
             const rawVal = attributes[key];
-            const val = isAmenities
-              ? amenitiesDraft
-              : Array.isArray(rawVal)
-                ? rawVal.join(', ')
-                : String(rawVal ?? '');
+            const val = Array.isArray(rawVal)
+              ? rawVal.join(', ')
+              : String(rawVal ?? '');
             const attrError = attributeErrors[key] || attributeErrors[`attributes.${key}`];
             if (meta.type === 'yes_no') {
               const normalized =
@@ -246,18 +235,6 @@ export function ProjectCategoryPicker({
                   placeholder={meta.placeholder}
                   onChange={(e) => {
                     onAttributeErrorClear?.(key);
-                    if (isAmenities) {
-                      const raw = e.target.value;
-                      setAmenitiesDraft(raw);
-                      onAttributesChange({
-                        ...attributes,
-                        amenities: raw
-                          .split(',')
-                          .map((s) => s.trim())
-                          .filter(Boolean),
-                      });
-                      return;
-                    }
                     const v =
                       meta.type === 'number'
                         ? e.target.value === ''

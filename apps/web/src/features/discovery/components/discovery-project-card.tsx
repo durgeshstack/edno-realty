@@ -4,7 +4,7 @@ import * as React from 'react';
 import { Building2, MapPin, Navigation, ShieldCheck } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { resolveMediaUrl } from '@/lib/api-client';
-import { cn } from '@/lib/utils';
+import { cn, formatProjectName } from '@/lib/utils';
 import type { DiscoveryProjectCardItem } from '../types/discovery.types';
 import {
   formatAvailabilityLabel,
@@ -43,7 +43,7 @@ export function DiscoveryProjectCard({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       className={cn(
-        'group flex h-full flex-col justify-between overflow-hidden rounded-md border border-border bg-card shadow-card transition-all duration-150 ease-out hover:border-ring',
+        'group relative flex h-full flex-col justify-between overflow-hidden rounded-md border border-border bg-card shadow-card transition-all duration-300 ease-out will-change-transform hover:z-20 hover:-translate-y-1.5 hover:scale-[1.03] hover:border-gold/70 hover:shadow-2xl',
         highlighted && 'border-brand ring-2 ring-brand/30',
       )}
     >
@@ -56,7 +56,7 @@ export function DiscoveryProjectCard({
           {imageSrc ? (
             <img
               src={imageSrc}
-              alt={`${project.name} in ${project.city.name}`}
+              alt={`${formatProjectName(project.name)} in ${project.city.name}`}
               className="h-full w-full object-cover object-center transition-transform duration-300 ease-out group-hover:scale-[1.03]"
             />
           ) : (
@@ -102,7 +102,7 @@ export function DiscoveryProjectCard({
             className="text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
           >
             <h3 className="line-clamp-1 text-lg font-bold leading-snug tracking-tight text-foreground transition-colors group-hover:text-gold-bronze">
-              {project.name}
+              {formatProjectName(project.name)}
             </h3>
           </button>
 

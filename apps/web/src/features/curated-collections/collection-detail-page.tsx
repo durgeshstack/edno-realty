@@ -17,6 +17,7 @@ import {
 } from '@/features/discovery/utils/format';
 import { buildProjectDetailHref } from '@/features/property-detail/utils/slug';
 import { resolveMediaUrl } from '@/lib/api-client';
+import { formatProjectName } from '@/lib/utils';
 import { fetchCuratedCollectionBySlug } from './curated-collections.api';
 
 export function CollectionDetailPage({ slug }: { slug: string }): React.JSX.Element {
@@ -119,13 +120,13 @@ export function CollectionDetailPage({ slug }: { slug: string }): React.JSX.Elem
                   <Link
                     key={p.mapping_id}
                     href={href}
-                    className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-card transition-all hover:border-gold"
+                    className="group relative flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-card transition-all duration-300 ease-out will-change-transform hover:z-20 hover:-translate-y-1.5 hover:scale-[1.03] hover:border-gold hover:shadow-2xl"
                   >
                     <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface-low">
                       {imageSrc ? (
                         <img
                           src={imageSrc}
-                          alt={p.name}
+                          alt={formatProjectName(p.name)}
                           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
                         />
                       ) : (
@@ -143,7 +144,7 @@ export function CollectionDetailPage({ slug }: { slug: string }): React.JSX.Elem
                         {p.builder_name}
                       </p>
                       <h2 className="line-clamp-1 text-base font-bold text-foreground group-hover:text-gold-bronze">
-                        {p.name}
+                        {formatProjectName(p.name)}
                       </h2>
                       <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
                         <MapPin className="h-3 w-3 shrink-0 text-gold" />

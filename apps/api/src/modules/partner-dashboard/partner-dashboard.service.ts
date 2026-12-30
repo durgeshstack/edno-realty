@@ -438,6 +438,9 @@ export async function getPartnerActivityFeed(scope: PartnerScope, bypassCache: b
           .leftJoin('projects as p', 'p.id', 'l.project_id')
           .where('l.source_partner_id', scope.id)
           .whereNull('l.deleted_at')
+          .andWhere((qb) => {
+            qb.whereNull('p.billing_model').orWhereNot('p.billing_model', 'lead_sale');
+          })
           .select(
             'l.id',
             'l.lead_code',

@@ -1,18 +1,36 @@
 'use client';
 
 import * as React from 'react';
-import { CheckCircle2, FileUp, Loader2, X } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { CheckCircle2, Loader2, X } from 'lucide-react';
+import type { DropdownOption } from '@real-estate/shared';
 import {
   INDIAN_GSTIN_REGEX,
   INDIAN_MOBILE_REGEX,
   INDIAN_PAN_REGEX,
   normalizeIndianMobile,
 } from '@real-estate/validation';
+import { StaticDropdown } from '@/components/common/static-dropdown';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ApiClientError } from '@/lib/api-client';
-import { submitCustomerEnquiry } from '../api/discovery.api';
+import {
+  extractFieldErrors,
+  FIELD_ERROR_CLASS,
+  FIELD_INVALID_BORDER_CLASS,
+} from '@/lib/form-errors';
+import { cn } from '@/lib/utils';
+import { fetchDiscoveryCities, submitBuilderOnboarding } from '../api/discovery.api';
+
+type BuilderType = 'international' | 'national' | 'regional' | 'local';
+
+const BUILDER_TYPE_OPTIONS: DropdownOption<BuilderType>[] = [
+  { value: 'international', label: 'International' },
+  { value: 'national', label: 'National' },
+  { value: 'regional', label: 'Regional' },
+  { value: 'local', label: 'Local' },
+];
 
 interface BuilderOnboardingDrawerProps {
   open: boolean;
@@ -25,108 +43,171 @@ export function BuilderOnboardingDrawer({
   onOpenChange,
   cityId,
 }: BuilderOnboardingDrawerProps) {
+  const onClose = React.useCallback(() => onOpenChange(false), [onOpenChange]);
   const [companyName, setCompanyName] = React.useState('');
-  const [directorName, setDirectorName] = React.useState('');
-  const [email, setEmail] = React.useState('');
-  const [mobile, setMobile] = React.useState('');
+  const [builderType, setBuilderType] = React.useState<BuilderType>('local');
   const [gstin, setGstin] = React.useState('');
   const [pan, setPan] = React.useState('');
   const [reraNumber, setReraNumber] = React.useState('');
-  const [agreementFileName, setAgreementFileName] = React.useState<string | null>(null);
+  const [authorizedContact, setAuthorizedContact] = React.useState('');
+  const [mobile, setMobile] = React.useState('');
+  const [contactEmail, setContactEmail] = React.useState('');
+  const [loginEmail, setLoginEmail] = React.useState('');
+  const [loginEmailTouched, setLoginEmailTouched] = React.useState(false);
+  const [selectedCityId, setSelectedCityId] = React.useState<string>(cityId ? String(cityId) : '');
+
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = React.useState<{
-    mobile?: string;
-    gstin?: string;
-    pan?: string;
-  }>({});
+  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
   const [referenceCode, setReferenceCode] = React.useState<string | null>(null);
+  const [sentToEmail, setSentToEmail] = React.useState<string>('');
+
+  const citiesQuery = useQuery({
+    queryKey: ['discovery', 'cities'],
+    enabled: open,
+    queryFn: fetchDiscoveryCities,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const cityOptions = React.useMemo<DropdownOption<string>[]>(
+    () =>
+      (citiesQuery.data ?? []).map((c) => ({
+        value: String(c.id),
+        label: c.name,
+      })),
+    [citiesQuery.data],
+  );
 
   React.useEffect(() => {
-    if (!open) {
-      setError(null);
-      setFieldErrors({});
-      setReferenceCode(null);
+    if (open && !selectedCityId) {
+      if (cityId) {
+        setSelectedCityId(String(cityId));
+      } else if (citiesQuery.data && citiesQuery.data.length > 0) {
+        setSelectedCityId(String(citiesQuery.data[0]!.id));
+      }
     }
-  }, [open]);
+  }, [citiesQuery.data, cityId, open, selectedCityId]);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
 
   if (!open) return null;
+
+  const clearError = (key: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    setError(null);
+  };
+
+  const resetForm = () => {
+    setCompanyName('');
+    setBuilderType('local');
+    setGstin('');
+    setPan('');
+    setReraNumber('');
+    setAuthorizedContact('');
+    setMobile('');
+    setContactEmail('');
+    setLoginEmail('');
+    setLoginEmailTouched(false);
+    setFieldErrors({});
+    setError(null);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    const normalizedMobile = normalizeIndianMobile(mobile);
-    const normalizedGstin = gstin.trim().toUpperCase();
-    const normalizedPan = pan.trim().toUpperCase();
-    const nextErrors: { mobile?: string; gstin?: string; pan?: string } = {};
+    const nextErrors: Record<string, string> = {};
+    if (companyName.trim().length < 2) {
+      nextErrors.company_name = 'Company name is required.';
+    }
 
-    if (!INDIAN_MOBILE_REGEX.test(normalizedMobile)) {
-      nextErrors.mobile = 'Enter a valid 10-digit Indian mobile number starting with 6-9.';
-    }
+    const normalizedGstin = gstin.trim().toUpperCase();
     if (!INDIAN_GSTIN_REGEX.test(normalizedGstin)) {
-      nextErrors.gstin = 'Enter a valid 15-character GSTIN (e.g. 08AABCA4829K1Z5).';
+      nextErrors.gstin = 'Enter a valid 15-character GSTIN (e.g. 08AAACA1234A1Z5).';
     }
-    if (normalizedPan && !INDIAN_PAN_REGEX.test(normalizedPan)) {
+
+    const normalizedPan = pan.trim().toUpperCase();
+    if (!INDIAN_PAN_REGEX.test(normalizedPan)) {
       nextErrors.pan = 'Enter a valid 10-character PAN (e.g. AAACA1234A).';
+    }
+
+    if (authorizedContact.trim().length < 2) {
+      nextErrors.full_name = 'Authorized contact name is required.';
+    }
+
+    const normalizedMobile = normalizeIndianMobile(mobile);
+    if (!INDIAN_MOBILE_REGEX.test(normalizedMobile)) {
+      nextErrors.phone = 'Enter a valid 10-digit Indian mobile number.';
+    }
+
+    const cleanContactEmail = contactEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanContactEmail)) {
+      nextErrors.contact_email = 'Enter a valid contact email.';
+    }
+
+    const cleanLoginEmail = (loginEmail.trim() || cleanContactEmail).toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanLoginEmail)) {
+      nextErrors.email = 'Enter a valid login email.';
+    }
+
+    if (!selectedCityId) {
+      nextErrors.city_id = 'Please select an operating city.';
     }
 
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
-      setError('Please fix the highlighted validation errors.');
-      return;
-    }
-    if (companyName.trim().length < 2 || directorName.trim().length < 2) {
-      setError('Please enter both company name and authorized director name.');
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setError('Please enter a valid corporate email address.');
-      return;
-    }
-    if (reraNumber.trim().length < 3) {
-      setError('Please enter your RERA Registration ID.');
       return;
     }
 
     setFieldErrors({});
     setSubmitting(true);
     try {
-      const notes = [
-        '[Builder Onboarding Application]',
-        `Company: ${companyName.trim()}`,
-        `Director: ${directorName.trim()}`,
-        `GSTIN: ${normalizedGstin}`,
-        `RERA ID: ${reraNumber.trim().toUpperCase()}`,
-        normalizedPan ? `PAN: ${normalizedPan}` : null,
-        agreementFileName ? `Agreement PDF: ${agreementFileName}` : null,
-      ]
-        .filter(Boolean)
-        .join(' | ');
-
-      const res = await submitCustomerEnquiry({
-        full_name: directorName.trim(),
-        email: email.trim(),
+      const targetCityId = Number(selectedCityId);
+      const res = await submitBuilderOnboarding({
+        company_name: companyName.trim(),
+        builder_type: builderType,
+        gstin: normalizedGstin,
+        pan: normalizedPan,
+        rera_number: reraNumber.trim() || undefined,
+        full_name: authorizedContact.trim(),
         phone: normalizedMobile,
-        city_id: cityId,
-        notes,
+        contact_email: cleanContactEmail,
+        email: cleanLoginEmail,
+        city_id: targetCityId,
+        city_ids: [targetCityId],
+        notes: [
+          'Public Builder Onboarding Form',
+          reraNumber.trim() ? `RERA: ${reraNumber.trim().toUpperCase()}` : null,
+        ]
+          .filter(Boolean)
+          .join(' | '),
       });
 
+      setSentToEmail(cleanLoginEmail);
       setReferenceCode(res.reference_code);
-      setCompanyName('');
-      setDirectorName('');
-      setEmail('');
-      setMobile('');
-      setGstin('');
-      setPan('');
-      setReraNumber('');
-      setAgreementFileName(null);
+      resetForm();
     } catch (err) {
-      setError(
-        err instanceof ApiClientError
-          ? err.message
-          : 'Unable to submit builder application. Please try again.',
-      );
+      if (err instanceof ApiClientError) {
+        const parsed = extractFieldErrors(err);
+        if (Object.keys(parsed.fieldErrors).length > 0) {
+          setFieldErrors(parsed.fieldErrors);
+        }
+        setError(parsed.generalError);
+      } else {
+        setError('Unable to submit builder onboarding. Please try again.');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -134,17 +215,17 @@ export function BuilderOnboardingDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/55 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="builder-drawer-title"
-      onClick={() => onOpenChange(false)}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div
-        className="flex h-full w-full max-w-xl flex-col overflow-y-auto border-l border-border bg-card shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border bg-card px-6 py-5">
+      <div className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
+        {/* Header */}
+        <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-5">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-gold-bronze">
               Single-Login Owner Portal
@@ -155,241 +236,304 @@ export function BuilderOnboardingDrawer({
             >
               Builder Onboarding
             </h2>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              Submit RERA &amp; GST credentials for dual-control verification.
+            <p className="mt-1 text-xs text-muted-foreground">
+              Enter company details to create your builder account and receive a 48-hour password setup invite email.
             </p>
           </div>
-          <Button
+          <button
             type="button"
-            variant="outline"
-            size="icon"
+            onClick={onClose}
             aria-label="Close builder onboarding drawer"
-            onClick={() => onOpenChange(false)}
-            className="h-9 w-9 shrink-0 rounded-full"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             <X className="h-4 w-4" />
-          </Button>
-        </header>
+          </button>
+        </div>
 
-        {referenceCode ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-4 px-8 py-12 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-tint text-emerald-tint-foreground">
-              <CheckCircle2 className="h-6 w-6" />
-            </div>
-            <h3 className="text-xl font-bold text-foreground">Builder Dossier Submitted</h3>
-            <p className="max-w-sm text-sm text-muted-foreground">
-              Reference{' '}
-              <span className="font-mono font-semibold text-foreground">{referenceCode}</span>. Your
-              RERA &amp; GST credentials are queued for dual-control compliance review. Single-login
-              owner credentials will be issued within 24 hours.
-            </p>
-            <Button type="button" onClick={() => onOpenChange(false)} className="mt-2">
-              Return to Portal
-            </Button>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="flex flex-1 flex-col gap-4 p-6">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label
-                  htmlFor="ob-bld-company"
-                  className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
-                >
-                  Company Name *
-                </Label>
-                <Input
-                  id="ob-bld-company"
-                  value={companyName}
-                  onChange={(e) => setCompanyName(e.target.value)}
-                  placeholder="Ashadeep Buildcon Pvt. Ltd."
-                  className="h-10 bg-background focus-visible:border-gold focus-visible:ring-gold"
-                  required
-                />
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto px-6 py-5">
+          {referenceCode ? (
+            <div className="flex flex-col items-center justify-center gap-4 py-12 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-tint text-emerald-tint-foreground">
+                <CheckCircle2 className="h-7 w-7" />
               </div>
               <div className="space-y-1.5">
-                <Label
-                  htmlFor="ob-bld-owner"
-                  className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
-                >
-                  Owner / Authorized Director *
-                </Label>
-                <Input
-                  id="ob-bld-owner"
-                  value={directorName}
-                  onChange={(e) => setDirectorName(e.target.value)}
-                  placeholder="Rajendra Agarwal"
-                  className="h-10 bg-background focus-visible:border-gold focus-visible:ring-gold"
-                  required
-                />
+                <h3 className="text-lg font-bold text-foreground">
+                  Builder Account Created
+                </h3>
+                <p className="max-w-sm text-sm text-muted-foreground">
+                  Reference code:{' '}
+                  <span className="font-mono font-bold text-foreground">{referenceCode}</span>
+                </p>
+                <p className="max-w-sm text-xs text-muted-foreground">
+                  We have sent a password setup invite email (valid for 48 hours) to{' '}
+                  <strong className="text-foreground">{sentToEmail}</strong>. Use the link in that email to set your password and sign in to the Builder Portal.
+                </p>
               </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label
-                  htmlFor="ob-bld-email"
-                  className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
-                >
-                  Corporate Email *
-                </Label>
-                <Input
-                  id="ob-bld-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="compliance@ashadeep.in"
-                  className="h-10 bg-background focus-visible:border-gold focus-visible:ring-gold"
-                  required
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label
-                  htmlFor="ob-bld-mobile"
-                  className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
-                >
-                  Mobile Number *
-                </Label>
-                <Input
-                  id="ob-bld-mobile"
-                  type="tel"
-                  inputMode="numeric"
-                  maxLength={10}
-                  pattern="[6-9][0-9]{9}"
-                  autoComplete="tel"
-                  value={mobile}
-                  onChange={(e) => {
-                    setMobile(e.target.value.replace(/\D/g, '').slice(0, 10));
-                    setFieldErrors((p) => ({ ...p, mobile: undefined }));
-                    setError(null);
-                  }}
-                  aria-invalid={Boolean(fieldErrors.mobile)}
-                  placeholder="+91 98290 11220"
-                  className="h-10 bg-background tabular-nums focus-visible:border-gold focus-visible:ring-gold"
-                  required
-                />
-                {fieldErrors.mobile ? (
-                  <p className="text-[11px] font-medium text-destructive">{fieldErrors.mobile}</p>
-                ) : null}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label
-                  htmlFor="ob-bld-gstin"
-                  className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
-                >
-                  GSTIN *
-                </Label>
-                <Input
-                  id="ob-bld-gstin"
-                  value={gstin}
-                  maxLength={15}
-                  onChange={(e) => {
-                    setGstin(e.target.value.toUpperCase().slice(0, 15));
-                    setFieldErrors((p) => ({ ...p, gstin: undefined }));
-                    setError(null);
-                  }}
-                  aria-invalid={Boolean(fieldErrors.gstin)}
-                  placeholder="08AABCA4829K1Z5"
-                  className="h-10 bg-background font-mono uppercase focus-visible:border-gold focus-visible:ring-gold"
-                  required
-                />
-                {fieldErrors.gstin ? (
-                  <p className="text-[11px] font-medium text-destructive">{fieldErrors.gstin}</p>
-                ) : null}
-              </div>
-              <div className="space-y-1.5">
-                <Label
-                  htmlFor="ob-bld-rera"
-                  className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
-                >
-                  RERA Registration ID *
-                </Label>
-                <Input
-                  id="ob-bld-rera"
-                  value={reraNumber}
-                  maxLength={100}
-                  onChange={(e) => {
-                    setReraNumber(e.target.value.toUpperCase());
-                    setError(null);
-                  }}
-                  placeholder="RAJ/P/2026/2481"
-                  className="h-10 bg-background font-mono uppercase focus-visible:border-gold focus-visible:ring-gold"
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label
-                htmlFor="ob-bld-pan"
-                className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
-              >
-                Company PAN (optional)
-              </Label>
-              <Input
-                id="ob-bld-pan"
-                value={pan}
-                maxLength={10}
-                onChange={(e) => {
-                  setPan(e.target.value.toUpperCase().slice(0, 10));
-                  setFieldErrors((p) => ({ ...p, pan: undefined }));
-                  setError(null);
-                }}
-                aria-invalid={Boolean(fieldErrors.pan)}
-                placeholder="AAACA1234A"
-                className="h-10 bg-background font-mono uppercase focus-visible:border-gold focus-visible:ring-gold"
-              />
-              {fieldErrors.pan ? (
-                <p className="text-[11px] font-medium text-destructive">{fieldErrors.pan}</p>
-              ) : null}
-            </div>
-
-            <div className="space-y-1.5">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Signed Platform Agreement (PDF)
-              </span>
-              <label className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-dashed border-border bg-portal-surface-low px-4 py-3 transition-colors hover:border-gold">
-                <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <FileUp className="h-4 w-4 text-gold-bronze" />
-                  <span className="truncate">
-                    {agreementFileName ?? 'Upload executed builder mandate & RERA certificate'}
-                  </span>
-                </span>
-                <span className="shrink-0 rounded border border-border bg-card px-3 py-1 text-[11px] font-semibold text-foreground">
-                  Browse File
-                </span>
-                <input
-                  type="file"
-                  accept=".pdf"
-                  className="sr-only"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    setAgreementFileName(file ? file.name : null);
-                  }}
-                />
-              </label>
-            </div>
-
-            {error ? <p className="text-xs font-medium text-destructive">{error}</p> : null}
-
-            <div className="mt-auto flex items-center justify-end gap-2.5 border-t border-border pt-4">
               <Button
                 type="button"
-                variant="outline"
-                onClick={() => onOpenChange(false)}
-                disabled={submitting}
+                onClick={() => {
+                  setReferenceCode(null);
+                  setSentToEmail('');
+                  onClose();
+                }}
+                className="mt-2"
               >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={submitting}>
-                {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                Submit Builder Application
+                Done
               </Button>
             </div>
-          </form>
-        )}
+          ) : (
+            <form
+              id="builder-onboarding-form"
+              noValidate
+              onSubmit={(e) => void handleSubmit(e)}
+              className="space-y-4"
+            >
+              {error ? (
+                <div className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-xs font-medium text-destructive">
+                  {error}
+                </div>
+              ) : null}
+
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="onboard-company" className="text-xs font-semibold">
+                    Company Name <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="onboard-company"
+                    value={companyName}
+                    aria-invalid={Boolean(fieldErrors.company_name)}
+                    onChange={(e) => {
+                      setCompanyName(e.target.value);
+                      clearError('company_name');
+                    }}
+                    placeholder="ABC Developers Pvt. Ltd."
+                    className={cn(fieldErrors.company_name && FIELD_INVALID_BORDER_CLASS)}
+                  />
+                  {fieldErrors.company_name ? (
+                    <p className={FIELD_ERROR_CLASS}>{fieldErrors.company_name}</p>
+                  ) : null}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">
+                    Type <span className="text-destructive">*</span>
+                  </Label>
+                  <StaticDropdown<BuilderType>
+                    options={BUILDER_TYPE_OPTIONS}
+                    value={builderType}
+                    onChange={(val) => {
+                      if (
+                        val === 'international' ||
+                        val === 'national' ||
+                        val === 'regional' ||
+                        val === 'local'
+                      ) {
+                        setBuilderType(val);
+                      }
+                    }}
+                    searchable={false}
+                    clearable={false}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="onboard-gstin" className="text-xs font-semibold">
+                    GSTIN <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="onboard-gstin"
+                    value={gstin}
+                    maxLength={15}
+                    aria-invalid={Boolean(fieldErrors.gstin)}
+                    onChange={(e) => {
+                      setGstin(e.target.value.toUpperCase().slice(0, 15));
+                      clearError('gstin');
+                    }}
+                    placeholder="08AAACA1234A1Z5"
+                    className={cn(
+                      'font-mono uppercase',
+                      fieldErrors.gstin && FIELD_INVALID_BORDER_CLASS,
+                    )}
+                  />
+                  {fieldErrors.gstin ? (
+                    <p className={FIELD_ERROR_CLASS}>{fieldErrors.gstin}</p>
+                  ) : null}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="onboard-pan" className="text-xs font-semibold">
+                    PAN <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="onboard-pan"
+                    value={pan}
+                    maxLength={10}
+                    aria-invalid={Boolean(fieldErrors.pan)}
+                    onChange={(e) => {
+                      setPan(e.target.value.toUpperCase().slice(0, 10));
+                      clearError('pan');
+                    }}
+                    placeholder="AAACA1234A"
+                    className={cn(
+                      'font-mono uppercase',
+                      fieldErrors.pan && FIELD_INVALID_BORDER_CLASS,
+                    )}
+                  />
+                  {fieldErrors.pan ? (
+                    <p className={FIELD_ERROR_CLASS}>{fieldErrors.pan}</p>
+                  ) : null}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="onboard-rera" className="text-xs font-semibold">
+                    RERA Number
+                  </Label>
+                  <Input
+                    id="onboard-rera"
+                    value={reraNumber}
+                    onChange={(e) => setReraNumber(e.target.value.toUpperCase())}
+                    placeholder="Optional"
+                    className="font-mono uppercase"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="onboard-contact" className="text-xs font-semibold">
+                    Authorized Contact <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="onboard-contact"
+                    value={authorizedContact}
+                    aria-invalid={Boolean(fieldErrors.full_name)}
+                    onChange={(e) => {
+                      setAuthorizedContact(e.target.value);
+                      clearError('full_name');
+                    }}
+                    placeholder="Director / Owner Name"
+                    className={cn(fieldErrors.full_name && FIELD_INVALID_BORDER_CLASS)}
+                  />
+                  {fieldErrors.full_name ? (
+                    <p className={FIELD_ERROR_CLASS}>{fieldErrors.full_name}</p>
+                  ) : null}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="onboard-mobile" className="text-xs font-semibold">
+                    Contact Mobile <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="onboard-mobile"
+                    value={mobile}
+                    aria-invalid={Boolean(fieldErrors.phone)}
+                    onChange={(e) => {
+                      setMobile(e.target.value);
+                      clearError('phone');
+                    }}
+                    placeholder="+91 98290 11220"
+                    className={cn(fieldErrors.phone && FIELD_INVALID_BORDER_CLASS)}
+                  />
+                  {fieldErrors.phone ? (
+                    <p className={FIELD_ERROR_CLASS}>{fieldErrors.phone}</p>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="onboard-contact-email" className="text-xs font-semibold">
+                    Contact Email <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="onboard-contact-email"
+                    type="email"
+                    value={contactEmail}
+                    aria-invalid={Boolean(fieldErrors.contact_email)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setContactEmail(val);
+                      if (!loginEmailTouched) setLoginEmail(val);
+                      clearError('contact_email');
+                    }}
+                    placeholder="compliance@company.com"
+                    className={cn(fieldErrors.contact_email && FIELD_INVALID_BORDER_CLASS)}
+                  />
+                  {fieldErrors.contact_email ? (
+                    <p className={FIELD_ERROR_CLASS}>{fieldErrors.contact_email}</p>
+                  ) : null}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="onboard-login-email" className="text-xs font-semibold">
+                    Login Email <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="onboard-login-email"
+                    type="email"
+                    value={loginEmail}
+                    aria-invalid={Boolean(fieldErrors.email)}
+                    onChange={(e) => {
+                      setLoginEmailTouched(true);
+                      setLoginEmail(e.target.value);
+                      clearError('email');
+                    }}
+                    placeholder="owner@company.com"
+                    className={cn(fieldErrors.email && FIELD_INVALID_BORDER_CLASS)}
+                  />
+                  {fieldErrors.email ? (
+                    <p className={FIELD_ERROR_CLASS}>{fieldErrors.email}</p>
+                  ) : null}
+                  <p className="text-[11px] text-muted-foreground">
+                    Password setup invite link will be sent here.
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">
+                  Operating City <span className="text-destructive">*</span>
+                </Label>
+                <StaticDropdown<string>
+                  options={cityOptions}
+                  value={selectedCityId}
+                  invalid={Boolean(fieldErrors.city_id)}
+                  onChange={(val) => {
+                    setSelectedCityId(typeof val === 'string' ? val : '');
+                    clearError('city_id');
+                  }}
+                  placeholder={citiesQuery.isLoading ? 'Loading cities...' : 'Select city'}
+                  clearable={false}
+                />
+                {fieldErrors.city_id ? (
+                  <p className={FIELD_ERROR_CLASS}>{fieldErrors.city_id}</p>
+                ) : null}
+              </div>
+            </form>
+          )}
+        </div>
+
+        {/* Footer */}
+        {!referenceCode ? (
+          <div className="flex items-center justify-end gap-2.5 border-t border-border px-6 py-4">
+            <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="builder-onboarding-form"
+              disabled={submitting}
+              className="gap-1.5"
+            >
+              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {submitting ? 'Submitting & Sending Invite...' : 'Submit & Send Invite Email'}
+            </Button>
+          </div>
+        ) : null}
       </div>
     </div>
   );

@@ -13,6 +13,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import { resolveMediaUrl } from '@/lib/api-client';
+import { formatProjectName } from '@/lib/utils';
 import { fetchDiscoveryProjectDetail } from '../api/discovery.api';
 import type { DiscoveryProjectDetailData } from '../types/discovery.types';
 import {
@@ -99,7 +100,7 @@ export function ProjectDetailDrawer({
           </div>
           <DrawerHeader className="mt-1.5 pr-8">
             <DrawerTitle className="text-xl font-bold tracking-tight">
-              {detail?.name ?? 'Project Details'}
+              {detail?.name ? formatProjectName(detail.name) : 'Project Details'}
             </DrawerTitle>
           </DrawerHeader>
         </div>

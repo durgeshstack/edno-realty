@@ -14,18 +14,19 @@ import {
   Lock,
   Map as MapIcon,
   MapPin,
-  Search,
   ShieldCheck,
   Trees,
   Users,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
+import { EdnoAnimatedButton } from '@/components/common/edno-animated-button';
 import { EdnoLogo } from '@/components/common/edno-logo';
 import { Pagination } from '@/components/common/pagination';
 import { EmptyState, ErrorState } from '@/components/common/states';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { useUrlState } from '@/hooks/use-url-state';
+import { formatProjectName } from '@/lib/utils';
 import {
   fetchDiscoveryCities,
   fetchDiscoveryFilters,
@@ -48,6 +49,9 @@ import { BuilderOnboardingDrawer } from './builder-onboarding-drawer';
 import { DiscoveryHeader } from './discovery-header';
 import { FestivalPosterHost } from '@/features/festival-posters/festival-poster-host';
 import { FestiveBanner } from '@/features/festive-themes/festive-banner';
+import { FestiveHeroCelebration } from '@/features/festive-themes/festive-hero-celebration';
+import { fetchPublicActiveAdvertisements } from '@/features/advertisements/advertisements.api';
+import { HeroAdvertisementShowcase } from '@/features/advertisements/hero-advertisement-showcase';
 import { useActiveFestiveCampaign } from '@/features/festive-themes/use-active-festive-campaign';
 import { DiscoveryMapView } from './discovery-map-view';
 import { DiscoveryProjectCard } from './discovery-project-card';
@@ -170,7 +174,7 @@ export function DiscoveryHomePage() {
   );
 
   const page = Math.max(1, parsePositiveInt(searchParams.get('page')) ?? 1);
-  const viewMode: 'list' | 'map' = searchParams.get('view') === 'list' ? 'list' : 'map';
+  const viewMode: 'list' | 'map' = searchParams.get('view') === 'map' ? 'map' : 'list';
 
   // Local input text synced from URL so typing stays instantaneous
   const [searchText, setSearchText] = React.useState(originName || urlQuery);
@@ -195,6 +199,20 @@ export function DiscoveryHomePage() {
   const [otpEnquiryOpen, setOtpEnquiryOpen] = React.useState(false);
   const [heroParallax, setHeroParallax] = React.useState({ rx: 0, ry: 0, scale: 1 });
   const festiveCampaign = useActiveFestiveCampaign();
+  const activeAdsQuery = useQuery({
+    queryKey: ['public', 'advertisements-active', cityId ?? 'pan-india'],
+    queryFn: () => fetchPublicActiveAdvertisements(cityId),
+    staleTime: 60 * 1000,
+  });
+  const activeHeroAds = React.useMemo(
+    () =>
+      (activeAdsQuery.data ?? []).filter(
+        (ad) =>
+          (ad.ad_type === 'video' && Boolean(ad.video_url)) ||
+          (ad.ad_type === 'carousel' && ad.slides.length > 0),
+      ),
+    [activeAdsQuery.data],
+  );
 
   // Capture partner referral code (?ref=CODE) into 30-day cookie on arrival
   React.useEffect(() => {
@@ -398,7 +416,7 @@ export function DiscoveryHomePage() {
   };
 
   const handleEnquireFromCard = (project: DiscoveryProjectCardItem) => {
-    setOtpEnquiryProject({ id: project.id, name: project.name });
+    setOtpEnquiryProject({ id: project.id, name: formatProjectName(project.name) });
     setOtpEnquiryOpen(true);
   };
 
@@ -460,72 +478,9 @@ export function DiscoveryHomePage() {
       />
 
       <main className="flex-1">
-        {/* Editorial Hero Section */}
-        <section
-          onPointerMove={handleHeroPointerMove}
-          onPointerLeave={() => setHeroParallax({ rx: 0, ry: 0, scale: 1 })}
-          className="relative z-20 flex min-h-[540px] flex-col justify-end bg-slate-950 pt-20 pb-10 md:min-h-[580px] md:pb-12"
-        >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 overflow-hidden transition-transform duration-500 ease-out"
-            style={{
-              transform: `perspective(1200px) rotateX(${heroParallax.rx}deg) rotateY(${heroParallax.ry}deg) scale(${heroParallax.scale})`,
-            }}
-          >
-            <img
-              src="/images/hero-building.jpg"
-              alt="Modern luxury residential architecture"
-              className="h-full w-full object-cover opacity-85"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#090D16]/35 via-[#090D16]/60 to-[#090D16]/95"
-            />
-          </div>
-
-          <div className="relative z-10 mx-auto flex w-full max-w-[1360px] flex-col gap-8 px-4 md:px-6 lg:px-8">
-            <div className="max-w-3xl space-y-4">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#1E293B] bg-[#0F1623]/90 px-3 py-1 text-[#34D399] backdrop-blur-sm">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" aria-hidden="true" />
-                <span className="text-[11px] font-semibold uppercase tracking-wider">
-                  Dual-Verified Pan-India Inventory
-                </span>
-              </div>
-              <FestiveBanner campaign={festiveCampaign} placement="hero_badge" />
-
-              <h1 className="text-3xl font-bold leading-[1.15] tracking-tight text-[#F8FAFC] sm:text-5xl lg:text-[50px]">
-                Discover Verified Homes &amp; Commercial Spaces Across India
-              </h1>
-
-              <p className="max-w-2xl text-sm leading-relaxed text-[#CBD5E1] md:text-base">
-                RERA-aligned residential estates, bespoke villas, and Grade-A commercial spaces.
-                Search by location, radius, or city openly with zero forced login.
-              </p>
-
-              {stats ? (
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs font-medium text-[#F8FAFC] tabular-nums">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Building2 className="h-3.5 w-3.5 text-[#93C5FD]" />
-                    {stats.total_published_projects} Published Projects
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <MapPin className="h-3.5 w-3.5 text-[#93C5FD]" />
-                    {stats.total_cities} Active {stats.total_cities === 1 ? 'City' : 'Cities'}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Users className="h-3.5 w-3.5 text-[#34D399]" />
-                    {stats.total_builders} Verified Builders
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Home className="h-3.5 w-3.5 text-[#93C5FD]" />
-                    {stats.total_available_units.toLocaleString('en-IN')} Available Units
-                  </span>
-                </div>
-              ) : null}
-            </div>
-
-            {/* Floating Frosted-Glass Smart Search Bar */}
+        {/* Editorial Hero Section — replaced by rotating Ads when active */}
+        {(() => {
+          const heroSearchForm = (
             <form
               onSubmit={handleHeroSearchSubmit}
               className="relative z-20 grid grid-cols-1 items-start gap-3 rounded-md border border-border/80 bg-card/95 p-4 shadow-lg backdrop-blur-md md:grid-cols-12 md:gap-3.5 md:p-5"
@@ -574,14 +529,95 @@ export function DiscoveryHomePage() {
                 >
                   Action
                 </span>
-                <Button type="submit" className="h-10 w-full rounded text-sm font-semibold">
-                  <Search className="h-4 w-4" />
+                <EdnoAnimatedButton type="submit" action="search" className="w-full">
                   Explore
-                </Button>
+                </EdnoAnimatedButton>
               </div>
             </form>
-          </div>
-        </section>
+          );
+
+          if (activeHeroAds.length > 0) {
+            return (
+              <HeroAdvertisementShowcase
+                ads={activeHeroAds}
+                overlayContent={heroSearchForm}
+              />
+            );
+          }
+
+          return (
+            <section
+              onPointerMove={handleHeroPointerMove}
+              onPointerLeave={() => setHeroParallax({ rx: 0, ry: 0, scale: 1 })}
+              className="relative z-20 flex min-h-[540px] flex-col justify-end bg-slate-950 pt-20 pb-10 md:min-h-[580px] md:pb-12"
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 overflow-hidden transition-transform duration-500 ease-out"
+                style={{
+                  transform: `perspective(1200px) rotateX(${heroParallax.rx}deg) rotateY(${heroParallax.ry}deg) scale(${heroParallax.scale})`,
+                }}
+              >
+                <img
+                  src="/images/hero-building.jpg"
+                  alt="Modern luxury residential architecture"
+                  className="h-full w-full object-cover opacity-85"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#090D16]/35 via-[#090D16]/60 to-[#090D16]/95"
+                />
+              </div>
+
+              <FestiveHeroCelebration campaign={festiveCampaign} />
+
+              <div className="relative z-10 mx-auto flex w-full max-w-[1360px] flex-col gap-8 px-4 md:px-6 lg:px-8">
+                <div className="max-w-3xl space-y-4">
+                  <div className="inline-flex items-center gap-2 rounded-full border border-[#1E293B] bg-[#0F1623]/90 px-3 py-1 text-[#34D399] backdrop-blur-sm">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" aria-hidden="true" />
+                    <span className="text-[11px] font-semibold uppercase tracking-wider">
+                      Dual-Verified Pan-India Inventory
+                    </span>
+                  </div>
+                  <FestiveBanner campaign={festiveCampaign} placement="hero_badge" />
+
+                  <h1 className="text-3xl font-bold leading-[1.15] tracking-tight text-[#F8FAFC] sm:text-5xl lg:text-[50px]">
+                    Discover Verified Homes &amp; Commercial Spaces Across India
+                  </h1>
+
+                  <p className="max-w-2xl text-sm leading-relaxed text-[#CBD5E1] md:text-base">
+                    RERA-aligned residential estates, bespoke villas, and Grade-A commercial spaces.
+                    Search by location, radius, or city openly with zero forced login.
+                  </p>
+
+                  {stats ? (
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs font-medium text-[#F8FAFC] tabular-nums">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Building2 className="h-3.5 w-3.5 text-[#93C5FD]" />
+                        {stats.total_published_projects} Published Projects
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <MapPin className="h-3.5 w-3.5 text-[#93C5FD]" />
+                        {stats.total_cities} Active {stats.total_cities === 1 ? 'City' : 'Cities'}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <Users className="h-3.5 w-3.5 text-[#34D399]" />
+                        {stats.total_builders} Verified Builders
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <Home className="h-3.5 w-3.5 text-[#93C5FD]" />
+                        {stats.total_available_units.toLocaleString('en-IN')} Available Units
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+
+                {/* Floating Frosted-Glass Smart Search Bar */}
+                {heroSearchForm}
+              </div>
+            </section>
+          );
+        })()}
 
         {/* Trust & Transparency Strip */}
         <section
@@ -632,7 +668,7 @@ export function DiscoveryHomePage() {
         <FestiveBanner campaign={festiveCampaign} placement="promo_card" />
         <section
           id="projects"
-          className="mx-auto max-w-[1280px] scroll-mt-16 px-4 py-12 md:px-6 md:py-16 lg:px-8"
+          className="mx-auto max-w-[1360px] scroll-mt-16 px-4 py-12 md:px-6 md:py-16 lg:px-8"
         >
           <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div className="space-y-1.5">
@@ -866,7 +902,7 @@ export function DiscoveryHomePage() {
           id="categories"
           className="border-y border-border bg-portal-surface-low py-12 md:py-16"
         >
-          <div className="mx-auto max-w-[1280px] px-4 md:px-6 lg:px-8">
+          <div className="mx-auto max-w-[1360px] px-4 md:px-6 lg:px-8">
             <div className="mb-8 space-y-1">
               <span className="text-[11px] font-bold uppercase tracking-wider text-gold-bronze">
                 Browse by Asset Class
@@ -1090,7 +1126,7 @@ export function DiscoveryHomePage() {
       <footer className="border-t border-border bg-surface-low text-foreground">
         <div className="mx-auto grid max-w-[1360px] grid-cols-1 gap-8 px-4 py-12 md:grid-cols-3 md:px-6 lg:px-8">
           <div className="space-y-3">
-            <EdnoLogo variant="horizontal" className="h-6" />
+            <EdnoLogo variant="horizontal" className="h-8" />
             <p className="max-w-sm text-[13px] leading-relaxed text-muted-foreground">
               India&apos;s dual-verified real estate discovery portal. Built for architectural
               transparency — all bookings are finalized offline at the builder&apos;s office with
@@ -1161,7 +1197,7 @@ export function DiscoveryHomePage() {
         onOpenChange={setDetailOpen}
         onEnquire={(project) => {
           setDetailOpen(false);
-          openEnquiry(`${project.name} (${project.cityName})`, project.cityId);
+          openEnquiry(`${formatProjectName(project.name)} (${project.cityName})`, project.cityId);
         }}
       />
 

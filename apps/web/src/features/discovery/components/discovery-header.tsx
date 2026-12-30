@@ -4,9 +4,9 @@ import * as React from 'react';
 import Link from 'next/link';
 import { Menu, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { EdnoAnimatedButton } from '@/components/common/edno-animated-button';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { ThemeSwitcher } from '@/components/common/theme-switcher';
-import { FestiveBanner } from '@/features/festive-themes/festive-banner';
 import { FestiveLogo } from '@/features/festive-themes/festive-logo';
 import { FestiveNavbarOverlay } from '@/features/festive-themes/festive-navbar-overlay';
 import { useActiveFestiveCampaign } from '@/features/festive-themes/use-active-festive-campaign';
@@ -48,7 +48,6 @@ export function DiscoveryHeader({
 
   return (
     <>
-      <FestiveBanner campaign={festiveCampaign} placement="top_ribbon" />
       <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md">
         <FestiveNavbarOverlay campaign={festiveCampaign} />
         <div className="relative z-10 mx-auto flex h-16 max-w-[1360px] items-center justify-between gap-4 px-4 md:px-6 lg:px-8">
@@ -56,8 +55,10 @@ export function DiscoveryHeader({
             <Link href="/" className="flex shrink-0 items-center" aria-label="EDNO Realty Home">
               <FestiveLogo
                 variant={festiveCampaign?.logo_variant}
+                themeKey={festiveCampaign?.theme_key}
+                title={festiveCampaign?.banner_headline || festiveCampaign?.name}
                 customLogoUrl={festiveCampaign?.custom_logo_url}
-                className="h-7"
+                className="h-11 md:h-12"
               />
             </Link>
 
@@ -122,20 +123,9 @@ export function DiscoveryHeader({
 
             <Button
               asChild
-              variant="ghost"
-              size="sm"
-              className="hidden h-8 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground md:inline-flex"
-            >
-              <Link href="/partner-register">Partner Register</Link>
-            </Button>
-
-            <span className="hidden h-4 w-px bg-border md:inline-block" aria-hidden="true" />
-
-            <Button
-              asChild
               variant="outline"
               size="sm"
-              className="hidden h-8 rounded border-border bg-card px-3.5 text-xs font-medium hover:border-ring/60 sm:inline-flex"
+              className="hidden h-8 px-3.5 text-xs font-semibold sm:inline-flex"
             >
               {isAuthenticated ? (
                 <Link href={dashboardHref}>Dashboard</Link>
@@ -144,14 +134,15 @@ export function DiscoveryHeader({
               )}
             </Button>
 
-            <Button
+            <EdnoAnimatedButton
               type="button"
               size="sm"
+              action="callback"
               onClick={onOpenCallback}
-              className="hidden h-8 rounded px-3.5 text-xs font-semibold sm:inline-flex"
+              className="hidden sm:inline-flex"
             >
               Request Callback
-            </Button>
+            </EdnoAnimatedButton>
 
             <Button
               type="button"
@@ -234,38 +225,32 @@ export function DiscoveryHeader({
               </Link>
             </nav>
 
-          <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-3">
-            <Button asChild variant="outline" size="sm">
-              {isAuthenticated ? (
-                <Link href={dashboardHref} onClick={() => setMobileOpen(false)}>
-                  Dashboard
-                </Link>
-              ) : (
-                <Link href="/login" onClick={() => setMobileOpen(false)}>
-                  Sign In
-                </Link>
-              )}
-            </Button>
-            <Button asChild variant="outline" size="sm">
-              <Link href="/partner-register" onClick={() => setMobileOpen(false)}>
-                Partner KYC
-              </Link>
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              className="col-span-2"
-              onClick={() => {
-                setMobileOpen(false);
-                onOpenCallback();
-              }}
-            >
-              Request Callback
-            </Button>
+            <div className="mt-3 grid grid-cols-1 gap-2 border-t border-border pt-3">
+              <Button asChild variant="outline" size="sm">
+                {isAuthenticated ? (
+                  <Link href={dashboardHref} onClick={() => setMobileOpen(false)}>
+                    Dashboard
+                  </Link>
+                ) : (
+                  <Link href="/login" onClick={() => setMobileOpen(false)}>
+                    Sign In
+                  </Link>
+                )}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setMobileOpen(false);
+                  onOpenCallback();
+                }}
+              >
+                Request Callback
+              </Button>
+            </div>
           </div>
-        </div>
-      ) : null}
-    </header >
+        ) : null}
+      </header>
     </>
   );
 }

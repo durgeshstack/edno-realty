@@ -90,6 +90,11 @@ const envSchema = z.object({
 
   // Currents News API (Backend Only — /news page)
   NEWS_API_KEY: z.string().optional().default(''),
+
+  // WhatsApp (Optional — logs and skips gracefully when unset)
+  WHATSAPP_API_URL: z.string().optional().default(''),
+  WHATSAPP_API_TOKEN: z.string().optional().default(''),
+  WHATSAPP_FROM_NUMBER: z.string().optional().default(''),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

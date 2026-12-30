@@ -188,9 +188,13 @@ export async function builderProjectsRoutes(app: FastifyInstance): Promise<void>
     const scope = await resolveBuilderScope(request.authUser!);
     const { id, mediaId } = parseOrThrow(mediaParamsSchema, request.params);
     const file = await downloadBuilderProjectMediaFile(scope, id, mediaId);
+    const safeName = file.originalName.replace(/"/g, '');
     return reply
+      .removeHeader('X-Frame-Options')
       .header('Content-Type', file.mimeType)
-      .header('Content-Disposition', `inline; filename="${file.originalName}"`)
+      .header('Content-Disposition', `inline; filename="${safeName}"`)
+      .header('Cross-Origin-Resource-Policy', 'cross-origin')
+      .header('Content-Security-Policy', "frame-ancestors 'self' http://localhost:3000 https://ednorealty.com https://*.ednorealty.com")
       .send(file.buffer);
   });
 

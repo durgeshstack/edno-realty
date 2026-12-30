@@ -28,6 +28,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { encodeRouteId } from '@/lib/url-id';
+import { formatProjectName } from '@/lib/utils';
 import { useBuildersStore } from '@/features/builders/stores/builders-store';
 import { useCitiesStore } from '@/features/cities/stores/cities-store';
 import { formatRelativeTime } from '../data/mock-projects-data';
@@ -97,7 +98,7 @@ export function ProjectsListPage({
     for (const p of projects) map.set(p.builder.id, p.builder.name);
     return [
       { value: 'all', label: 'All Builders' },
-      ...Array.from(map.entries()).map(([id, label]) => ({ value: String(id), label })),
+      ...Array.from(map.entries()).map(([id, label]) => ({ value: String(id), label: label.toUpperCase() })),
     ];
   }, [builders, projects]);
 
@@ -214,7 +215,7 @@ export function ProjectsListPage({
             }
             className="font-medium text-foreground hover:text-primary hover:underline"
           >
-            {row.name}
+            {formatProjectName(row.name)}
           </Link>
           <p className="text-[11px] text-muted-foreground">{row.location}</p>
         </div>
@@ -273,7 +274,7 @@ export function ProjectsListPage({
       cell: (row) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Actions for ${row.name}`}>
+            <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Actions for ${formatProjectName(row.name)}`}>
               <MoreVertical className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
@@ -465,7 +466,7 @@ export function ProjectsListPage({
         onOpenChange={(open) => {
           if (!open) setArchiveBlocked(null);
         }}
-        projectName={archiveBlocked?.name ?? ''}
+        projectName={formatProjectName(archiveBlocked?.name ?? '')}
         details={archiveBlocked?.details ?? null}
       />
     </PageContainer>

@@ -26,7 +26,7 @@ import {
   type GoogleMarkerInstance,
   type GoogleMapsNamespace,
 } from '@/lib/google-maps';
-import { cn } from '@/lib/utils';
+import { cn, formatProjectName } from '@/lib/utils';
 import { fetchReverseGeocode } from '../api/discovery.api';
 import type {
   DiscoveryProjectCardItem,
@@ -275,14 +275,14 @@ export function DiscoveryMapView({
       const isActive = highlightedId === p.id || selectedProjectId === p.id;
       const pinLabel = p.price_range.min
         ? `${formatCompactInr(p.price_range.min)}+`
-        : p.name.slice(0, 14);
+        : formatProjectName(p.name).slice(0, 14);
 
       let marker = existing.get(p.id);
       if (!marker) {
         marker = new gmaps.Marker({
           position: { lat: p.latitude, lng: p.longitude },
           map,
-          title: `${p.name} · ${pinLabel}`,
+          title: `${formatProjectName(p.name)} · ${pinLabel}`,
           icon: buildPinIcon(isActive),
           label: {
             text: pinLabel,
@@ -638,7 +638,8 @@ export function DiscoveryMapView({
 
               const p = cluster.items[0]!;
               const isActive = highlightedId === p.id || selectedProjectId === p.id;
-              const shortName = p.name.length > 14 ? `${p.name.slice(0, 14)}…` : p.name;
+              const displayName = formatProjectName(p.name);
+              const shortName = displayName.length > 14 ? `${displayName.slice(0, 14)}…` : displayName;
               const pinLabel = p.price_range.min
                 ? `${formatCompactInr(p.price_range.min)}+ · ${shortName}`
                 : shortName;
@@ -647,7 +648,7 @@ export function DiscoveryMapView({
                 <button
                   key={p.id}
                   type="button"
-                  title={p.name}
+                  title={displayName}
                   onClick={(e) => {
                     e.stopPropagation();
                     setSelectedProjectId(p.id);
@@ -769,7 +770,7 @@ export function DiscoveryMapView({
                   className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left transition-colors hover:bg-muted/60"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-bold text-foreground">{item.name}</p>
+                    <p className="truncate text-xs font-bold text-foreground">{formatProjectName(item.name)}</p>
                     <p className="truncate text-[11px] text-muted-foreground">
                       {formatPriceRangeInr(item.price_range.min, item.price_range.max)}
                       {formatPossessionStatus(item.possession_date)
@@ -797,7 +798,7 @@ export function DiscoveryMapView({
                 {selectedProject.cover_image_url ? (
                   <img
                     src={resolveMediaUrl(selectedProject.cover_image_url)}
-                    alt={selectedProject.name}
+                    alt={formatProjectName(selectedProject.name)}
                     className="h-full w-full object-cover"
                   />
                 ) : (
@@ -809,7 +810,7 @@ export function DiscoveryMapView({
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
                   <p className="truncate text-sm font-bold text-foreground">
-                    {selectedProject.name}
+                    {formatProjectName(selectedProject.name)}
                   </p>
                   <button
                     type="button"
@@ -857,7 +858,7 @@ export function DiscoveryMapView({
                 {geoProjects.length > 0 ? ` · ${geoProjects.length} pinned on map` : ''}
               </p>
             </div>
-            <span className="shrink-0 rounded-full bg-brand-muted px-2.5 py-1 text-[11px] font-semibold text-brand-foreground">
+            <span className="shrink-0 rounded-full bg-brand-muted px-2.5 py-1 text-[11px] font-semibold text-gold-bronze">
               {activeCityName || 'Pan-India'}
             </span>
           </header>
@@ -893,7 +894,7 @@ export function DiscoveryMapView({
                     {p.cover_image_url ? (
                       <img
                         src={resolveMediaUrl(p.cover_image_url)}
-                        alt={p.name}
+                        alt={formatProjectName(p.name)}
                         className="h-full w-full object-cover"
                       />
                     ) : (
@@ -907,7 +908,7 @@ export function DiscoveryMapView({
                     <div className="flex flex-col gap-1">
                       <div className="flex items-center justify-between gap-2">
                         <h4 className="truncate text-sm font-bold text-foreground">
-                          {p.name}
+                          {formatProjectName(p.name)}
                         </h4>
                         <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-[10px] font-semibold text-emerald-badge-foreground">
                           <span className="h-1.5 w-1.5 rounded-full bg-emerald-badge-foreground" aria-hidden="true" />
@@ -977,7 +978,7 @@ export function DiscoveryMapView({
         </div>
 
         <div className="flex items-start gap-2.5 rounded border border-border bg-surface-low p-3">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-foreground" aria-hidden="true" />
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-gold-bronze" aria-hidden="true" />
           <p className="text-xs leading-relaxed text-muted-foreground">
             Showing verified projects within the current map bounds. Pan or zoom the map to explore nearby developments.
           </p>

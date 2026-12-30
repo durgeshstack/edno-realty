@@ -28,6 +28,9 @@ import {
   Bell,
   Briefcase,
   Handshake,
+  Megaphone,
+  MessageCircleQuestion,
+  Star,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -87,6 +90,8 @@ export function getRoleDashboardPath(role?: string | null): string {
       return '/builder/dashboard';
     case 'accountant':
       return '/accountant/dashboard';
+    case 'customer':
+      return '/account';
     default:
       return '/dashboard';
   }
@@ -152,6 +157,7 @@ export function getCityAdminSidebarConfig(cityName = 'Jaipur'): SidebarConfig {
     sections: [
       {
         id: 'main',
+        label: 'Overview',
         items: [
           {
             id: 'dashboard',
@@ -174,8 +180,47 @@ export function getCityAdminSidebarConfig(cityName = 'Jaipur'): SidebarConfig {
         ],
       },
       {
+        id: 'projects-inventory',
+        label: 'Projects & Inventory',
+        items: [
+          {
+            id: 'projects',
+            label: 'Projects',
+            href: '/city-admin/projects',
+            icon: FolderKanban,
+            children: [
+              { id: 'all-projects', label: 'All Projects', href: '/city-admin/projects' },
+              {
+                id: 'project-approvals',
+                label: 'Approval Queue',
+                href: '/city-admin/projects/approvals',
+              },
+            ],
+          },
+          {
+            id: 'inventory',
+            label: 'Inventory',
+            href: '/city-admin/inventory/verification',
+            icon: Package,
+            children: [
+              {
+                id: 'inventory-verification',
+                label: 'Verification Queue',
+                href: '/city-admin/inventory/verification',
+              },
+            ],
+          },
+          {
+            id: 'city-curated-collections',
+            label: 'Curated Collections',
+            href: '/city-admin/curated-collections',
+            icon: Layers,
+          },
+        ],
+      },
+      {
         id: 'operations',
-        label: 'Operations',
+        label: 'CRM & Sales',
         items: [
           {
             id: 'leads',
@@ -217,44 +262,17 @@ export function getCityAdminSidebarConfig(cityName = 'Jaipur'): SidebarConfig {
             href: '/city-admin/customers',
             icon: User,
           },
-        ],
-      },
-      {
-        id: 'projects-inventory',
-        label: 'Projects & Inventory',
-        items: [
           {
-            id: 'projects',
-            label: 'Projects',
-            href: '/city-admin/projects',
-            icon: FolderKanban,
-            children: [
-              {
-                id: 'project-approvals',
-                label: 'Approval Queue',
-                href: '/city-admin/projects/approvals',
-              },
-              { id: 'all-projects', label: 'All Projects', href: '/city-admin/projects' },
-            ],
+            id: 'city-project-faqs',
+            label: 'Project FAQs',
+            href: '/city-admin/faqs',
+            icon: MessageCircleQuestion,
           },
           {
-            id: 'inventory',
-            label: 'Inventory',
-            href: '/city-admin/inventory/verification',
-            icon: Package,
-            children: [
-              {
-                id: 'inventory-verification',
-                label: 'Verification Queue',
-                href: '/city-admin/inventory/verification',
-              },
-            ],
-          },
-          {
-            id: 'city-curated-collections',
-            label: 'Curated Collections',
-            href: '/city-admin/curated-collections',
-            icon: Layers,
+            id: 'city-reviews',
+            label: 'Reviews & Ratings',
+            href: '/city-admin/reviews',
+            icon: Star,
           },
         ],
       },
@@ -327,7 +345,7 @@ export function getCityAdminSidebarConfig(cityName = 'Jaipur'): SidebarConfig {
       },
       {
         id: 'admin',
-        label: 'Admin',
+        label: 'System',
         items: [
           {
             id: 'audit-logs',
@@ -520,6 +538,18 @@ export function getBuilderSidebarConfig(builderName = 'Builder Portal'): Sidebar
             href: '/builder/lead-charges',
             icon: Banknote,
           },
+          {
+            id: 'builder-advertisements',
+            label: 'Advertisement Management',
+            href: '/builder/advertisements',
+            icon: Megaphone,
+          },
+          {
+            id: 'builder-project-faqs',
+            label: 'Project FAQs',
+            href: '/builder/faqs',
+            icon: MessageCircleQuestion,
+          },
         ],
       },
       {
@@ -567,6 +597,7 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
     sections: [
       {
         id: 'main',
+        label: 'Overview',
         items: [
           {
             id: 'sa-dashboard',
@@ -577,11 +608,24 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
         ],
       },
       {
-        id: 'platform',
-        label: 'Platform',
+        id: 'platform-masters',
+        label: 'Platform & Masters',
         items: [
           { id: 'cities', label: 'Cities', href: '/super-admin/cities', icon: MapPin },
           { id: 'builders', label: 'Builders', href: '/super-admin/builders', icon: Building2 },
+          { id: 'partners', label: 'Partners', href: '/super-admin/partners', icon: Users },
+          {
+            id: 'partner-approvals',
+            label: 'Partner Approvals',
+            href: '/super-admin/partners/pending',
+            icon: CheckCircle2,
+          },
+        ],
+      },
+      {
+        id: 'projects-merchandising',
+        label: 'Projects & Merchandising',
+        items: [
           { id: 'sa-projects', label: 'Projects', href: '/super-admin/projects', icon: FolderKanban },
           {
             id: 'sa-project-approvals',
@@ -596,11 +640,55 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
             icon: Package,
           },
           {
+            id: 'sa-curated-collections',
+            label: 'Curated Collections',
+            href: '/super-admin/curated-collections',
+            icon: Layers,
+          },
+          {
+            id: 'sa-festive-themes',
+            label: 'Festive Themes',
+            href: '/super-admin/festive-themes',
+            icon: Palette,
+          },
+          {
+            id: 'sa-advertisements',
+            label: 'Advertisement Management',
+            href: '/super-admin/advertisements',
+            icon: Megaphone,
+          },
+        ],
+      },
+      {
+        id: 'crm-sales',
+        label: 'CRM & Sales',
+        items: [
+          { id: 'sa-leads', label: 'Leads', href: '/super-admin/leads', icon: UserPlus },
+          { id: 'sa-customers', label: 'Customers', href: '/super-admin/customers', icon: Users },
+          {
             id: 'sa-bookings',
             label: 'Bookings',
             href: '/super-admin/bookings',
             icon: CheckCircle2,
           },
+          {
+            id: 'sa-project-faqs',
+            label: 'Project FAQs',
+            href: '/super-admin/faqs',
+            icon: MessageCircleQuestion,
+          },
+          {
+            id: 'sa-reviews',
+            label: 'Reviews & Ratings',
+            href: '/super-admin/reviews',
+            icon: Star,
+          },
+        ],
+      },
+      {
+        id: 'commission-rules',
+        label: 'Commission Rules',
+        items: [
           {
             id: 'sa-builder-commission-rules',
             label: 'Builder Commission Rule',
@@ -612,34 +700,6 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
             label: 'Partner Commission Rule',
             href: '/super-admin/partner-commission-rules',
             icon: Handshake,
-          },
-          {
-            id: 'sa-festive-themes',
-            label: 'Festive Themes',
-            href: '/super-admin/festive-themes',
-            icon: Palette,
-          },
-          {
-            id: 'sa-curated-collections',
-            label: 'Curated Collections',
-            href: '/super-admin/curated-collections',
-            icon: Layers,
-          },
-          { id: 'sa-leads', label: 'Leads', href: '/super-admin/leads', icon: UserPlus },
-          { id: 'sa-customers', label: 'Customers', href: '/super-admin/customers', icon: Users },
-          { id: 'partners', label: 'Partners', href: '/super-admin/partners', icon: Users },
-          {
-            id: 'partner-approvals',
-            label: 'Partner Approvals',
-            href: '/super-admin/partners/pending',
-            icon: CheckCircle2,
-          },
-          { id: 'roles', label: 'Roles & Permissions', href: '/super-admin/roles', icon: ShieldCheck },
-          {
-            id: 'sa-users',
-            label: 'Users',
-            href: '/super-admin/users',
-            icon: Users,
           },
         ],
       },
@@ -654,12 +714,6 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
             icon: Wallet,
           },
           {
-            id: 'sa-payouts',
-            label: 'Payout Requests',
-            href: '/super-admin/finance/payouts',
-            icon: Banknote,
-          },
-          {
             id: 'sa-builder-commissions',
             label: 'Builder Commissions',
             href: '/super-admin/finance/builder-commissions',
@@ -672,10 +726,16 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
             icon: Banknote,
           },
           {
+            id: 'sa-payouts',
+            label: 'Payout Requests',
+            href: '/super-admin/finance/payouts',
+            icon: Banknote,
+          },
+          {
             id: 'sa-clawbacks',
             label: 'Clawbacks',
             href: '/super-admin/finance/clawbacks',
-            icon: ScrollText,
+            icon: RotateCcw,
           },
           {
             id: 'sa-transactions',
@@ -693,7 +753,7 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
       },
       {
         id: 'sa-reports',
-        label: 'Reports Center',
+        label: 'Reports',
         items: [
           {
             id: 'sa-reports-hub',
@@ -711,8 +771,15 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
       },
       {
         id: 'system',
-        label: 'System',
+        label: 'Access & System',
         items: [
+          {
+            id: 'sa-users',
+            label: 'Users',
+            href: '/super-admin/users',
+            icon: Users,
+          },
+          { id: 'roles', label: 'Roles & Permissions', href: '/super-admin/roles', icon: ShieldCheck },
           { id: 'sa-audit', label: 'Audit Logs', href: '/admin/audit-logs', icon: ScrollText },
           { id: 'sa-login-history', label: 'Login History', href: '/admin/login-history', icon: ShieldCheck },
           { id: 'sa-settings', label: 'Settings', href: '/admin/settings', icon: Settings },
@@ -739,6 +806,7 @@ export function getAccountantSidebarConfig(subtitle = 'Finance Portal'): Sidebar
     sections: [
       {
         id: 'acc-main',
+        label: 'Overview',
         items: [
           {
             id: 'acc-dashboard',
@@ -750,7 +818,7 @@ export function getAccountantSidebarConfig(subtitle = 'Finance Portal'): Sidebar
       },
       {
         id: 'acc-commission',
-        label: 'Commission',
+        label: 'Commissions & Payouts',
         items: [
           {
             id: 'acc-builder-commission',
@@ -798,7 +866,7 @@ export function getAccountantSidebarConfig(subtitle = 'Finance Portal'): Sidebar
       },
       {
         id: 'acc-finance-erp',
-        label: 'Finance ERP',
+        label: 'Accounting & ERP',
         items: [
           {
             id: 'acc-invoices',
@@ -826,7 +894,7 @@ export function getAccountantSidebarConfig(subtitle = 'Finance Portal'): Sidebar
           },
           {
             id: 'acc-journal-entries',
-            label: 'Journal Entries (view)',
+            label: 'Journal Entries (View)',
             href: '/accountant/journal-entries',
             icon: BookOpen,
           },
@@ -858,7 +926,7 @@ export function getAccountantSidebarConfig(subtitle = 'Finance Portal'): Sidebar
       },
       {
         id: 'acc-admin',
-        label: 'Admin',
+        label: 'Account',
         items: [
           {
             id: 'acc-account',

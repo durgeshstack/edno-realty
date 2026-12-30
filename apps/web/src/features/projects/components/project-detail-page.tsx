@@ -23,7 +23,7 @@ import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
+import { cn, formatProjectName } from '@/lib/utils';
 import { formatISTDateTime, formatRelativeTime } from '../data/mock-projects-data';
 import { useProjectsStore } from '../stores/projects-store';
 import type { ArchiveBlockedDetails, ProjectMediaType } from '../types';
@@ -185,7 +185,7 @@ export function ProjectDetailPage({
       </div>
 
       <PageHeader
-        title={`${project.status === 'pending_approval' ? 'Review: ' : ''}${project.name}`}
+        title={`${project.status === 'pending_approval' ? 'Review: ' : ''}${formatProjectName(project.name)}`}
         description={`${project.builder.name} (${project.builder.builder_code}) · ${project.city.name} (${project.city.state_code}) · Submitted ${formatRelativeTime(project.submitted_at)}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -280,7 +280,7 @@ export function ProjectDetailPage({
             <dl className="grid gap-4 text-sm sm:grid-cols-2">
               <div>
                 <dt className="text-xs text-muted-foreground">Project Name</dt>
-                <dd className="font-medium text-foreground">{project.name}</dd>
+                <dd className="font-medium text-foreground">{formatProjectName(project.name)}</dd>
               </div>
               <div>
                 <dt className="text-xs text-muted-foreground">Project Code</dt>
@@ -569,7 +569,7 @@ export function ProjectDetailPage({
         onOpenChange={(open) => {
           if (!open) setArchiveBlocked(null);
         }}
-        projectName={project.name}
+        projectName={formatProjectName(project.name)}
         details={archiveBlocked}
       />
     </PageContainer>

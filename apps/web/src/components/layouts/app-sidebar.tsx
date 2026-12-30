@@ -130,9 +130,9 @@ export function AppSidebar({ config }: AppSidebarProps) {
           <Link
             href="/"
             aria-label="EDNO Realty home"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-border bg-surface-low transition-colors duration-150 ease-out hover:border-ring/60"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-border bg-surface-low transition-colors duration-150 ease-out hover:border-ring/60"
           >
-            <EdnoLogo variant="symbol" className="h-6 w-6" />
+            <EdnoLogo variant="symbol" className="h-7 w-7" />
           </Link>
           {!isCollapsed ? (
             <div className="min-w-0">

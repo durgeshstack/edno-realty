@@ -133,3 +133,39 @@ export async function submitCustomerEnquiry(payload: {
   );
   return res.data;
 }
+
+export async function submitBuilderOnboarding(payload: {
+  company_name: string;
+  builder_type: 'international' | 'national' | 'regional' | 'local';
+  gstin: string;
+  pan: string;
+  rera_number?: string;
+  full_name: string;
+  phone: string;
+  contact_email: string;
+  email: string;
+  city_id?: number;
+  city_ids?: number[];
+  notes?: string;
+}): Promise<{ reference_code: string }> {
+  const res = await apiClient.post<ApiSuccessResponse<{ reference_code: string }>>(
+    '/public/early-access',
+    {
+      role: 'builder',
+      company_name: payload.company_name,
+      builder_type: payload.builder_type,
+      gstin: payload.gstin,
+      pan: payload.pan,
+      rera_number: payload.rera_number || '',
+      full_name: payload.full_name,
+      phone: payload.phone,
+      contact_email: payload.contact_email,
+      email: payload.email,
+      city_id: payload.city_id,
+      city_ids: payload.city_ids,
+      notes: payload.notes || '',
+    },
+    { skipAuth: true },
+  );
+  return res.data;
+}

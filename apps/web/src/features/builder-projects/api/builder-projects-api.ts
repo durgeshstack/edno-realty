@@ -94,6 +94,10 @@ export interface BuilderProjectDetail {
   total_towers?: number | null;
   possession_date?: string | null;
   launch_date?: string | null;
+  billing_model?: 'commission' | 'lead_sale';
+  expected_lead_price?: number | null;
+  lead_price?: number | null;
+  builder_commission_percent?: number | null;
   amenities: string | null;
   parking: string | null;
   key_highlights?: string[];
@@ -142,6 +146,8 @@ export interface CreateBuilderProjectPayload {
   total_towers?: number | null;
   possession_date?: string | null;
   launch_date?: string | null;
+  billing_model?: 'commission' | 'lead_sale';
+  expected_lead_price?: number | null;
   amenities?: string | null;
   parking?: string | null;
   key_highlights?: string[];

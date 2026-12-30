@@ -26,10 +26,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { EdnoLogo } from '@/components/common/edno-logo';
+import { AmenitiesGrid } from '@/components/common/amenities-grid';
 import { ErrorState } from '@/components/common/states';
 import { fetchDiscoveryCities } from '@/features/discovery/api/discovery.api';
 import { DiscoveryHeader } from '@/features/discovery/components/discovery-header';
 import { FestivalPosterHost } from '@/features/festival-posters/festival-poster-host';
+import { ProjectFaqsSection } from '@/features/project-faqs/project-faqs-section';
+import { ProjectReviewsSection } from '@/features/reviews/project-reviews-section';
 import {
   formatAreaRangeSqft,
   formatAvailabilityLabel,
@@ -52,7 +55,7 @@ import {
   getStoredReferralCode,
 } from '@/features/customer-enquiry/utils/referral';
 import { ApiClientError, resolveMediaUrl } from '@/lib/api-client';
-import { cn } from '@/lib/utils';
+import { cn, formatProjectName } from '@/lib/utils';
 import {
   fetchProjectMap,
   fetchProjectMedia,
@@ -388,7 +391,7 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                   {detail.city.name}
                 </Link>
                 <span aria-hidden="true">/</span>
-                <span className="text-foreground">{detail.name}</span>
+                <span className="text-foreground">{formatProjectName(detail.name)}</span>
               </nav>
 
               <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end lg:gap-8">
@@ -420,7 +423,7 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                   </div>
 
                   <h1 className="text-3xl font-bold leading-tight tracking-tight text-foreground md:text-[40px]">
-                    {detail.name}
+                    {formatProjectName(detail.name)}
                   </h1>
                   <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground md:text-base">
                     By <span className="font-bold text-foreground">{detail.builder.name}</span>
@@ -462,7 +465,7 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
             {/* Stitch 9/3 Architectural Media Gallery */}
             <section aria-label="Property Gallery">
               <ProjectGallery
-                projectName={detail.name}
+                projectName={formatProjectName(detail.name)}
                 media={media}
                 onOpenDocument={(doc) => setActiveDoc(doc)}
               />
@@ -594,37 +597,32 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                     {detail.amenities.length > 0 || detail.parking || detail.total_floors ? (
                       <div
                         className={cn(
-                          'space-y-3',
+                          'space-y-4',
                           (detail.description ||
                             (detail.key_highlights && detail.key_highlights.length > 0)) &&
                             'border-t border-border pt-5',
                         )}
                       >
-                        <h3 className="text-sm font-bold uppercase tracking-wider text-foreground">
-                          Amenities &amp; Highlights
-                        </h3>
-                        <div className="flex flex-wrap gap-2">
-                          {detail.amenities.map((amenity) => (
-                            <span
-                              key={amenity}
-                              className="rounded-lg border border-border bg-portal-surface-low px-3 py-1.5 text-xs font-medium text-foreground"
-                            >
-                              {amenity}
-                            </span>
-                          ))}
-                          {detail.parking ? (
-                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-portal-surface-low px-3 py-1.5 text-xs font-medium text-foreground">
-                              <Car className="h-3.5 w-3.5 text-gold" />
-                              {detail.parking}
-                            </span>
-                          ) : null}
-                          {detail.total_floors ? (
-                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-portal-surface-low px-3 py-1.5 text-xs font-medium text-foreground">
-                              <Layers className="h-3.5 w-3.5 text-gold" />
-                              {detail.total_floors} Floors
-                            </span>
-                          ) : null}
-                        </div>
+                        <AmenitiesGrid
+                          amenities={detail.amenities}
+                          projectName={formatProjectName(detail.name)}
+                        />
+                        {detail.parking || detail.total_floors ? (
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            {detail.parking ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-portal-surface-low px-3 py-1.5 text-xs font-medium text-foreground">
+                                <Car className="h-3.5 w-3.5 text-gold" />
+                                {detail.parking}
+                              </span>
+                            ) : null}
+                            {detail.total_floors ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-portal-surface-low px-3 py-1.5 text-xs font-medium text-foreground">
+                                <Layers className="h-3.5 w-3.5 text-gold" />
+                                {detail.total_floors} Floors
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : null}
                       </div>
                     ) : null}
                   </section>
@@ -648,6 +646,8 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
 
                   <ProjectVariantsSection
                     projectId={detail.id}
+                    projectName={detail.name}
+                    possessionLabel={formatPossessionStatus(detail.possession_date)}
                     onEnquire={() => openEnquiry('Enquire Now')}
                   />
 
@@ -778,7 +778,7 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                     <h2 className="text-2xl font-bold tracking-tight text-foreground">Location</h2>
                   </div>
                   <ProjectMapPreview
-                    projectName={detail.name}
+                    projectName={formatProjectName(detail.name)}
                     location={detail.location}
                     cityName={detail.city.name}
                     mapData={mapQuery.data ?? null}
@@ -824,7 +824,7 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                     Schedule Site Visit
                   </h2>
                   <p className="text-sm text-muted-foreground">
-                    Guided tour of {detail.name} with our {detail.city.name} verification desk.
+                    Guided tour of {formatProjectName(detail.name)} with our {detail.city.name} verification desk.
                   </p>
                 </div>
 
@@ -1126,6 +1126,17 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
               </aside>
             </div>
 
+            {/* Verified Ratings & Reviews */}
+            <ProjectReviewsSection
+              projectId={detail.id}
+              projectName={detail.name}
+              builderId={detail.builder.id}
+              builderName={detail.builder.name}
+            />
+
+            {/* Project Buyer Q&A / FAQs */}
+            <ProjectFaqsSection projectId={detail.id} projectName={detail.name} />
+
             {/* Related Verified Properties (Stitch card parity) */}
             {similarProjects.length > 0 ? (
               <section
@@ -1154,7 +1165,7 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                   {similarProjects.map((sp) => (
                     <article
                       key={sp.id}
-                      className="group flex h-full flex-col justify-between overflow-hidden rounded-xl border border-border bg-card shadow-card transition-colors hover:border-gold"
+                      className="group relative flex h-full flex-col justify-between overflow-hidden rounded-xl border border-border bg-card shadow-card transition-all duration-300 ease-out will-change-transform hover:z-20 hover:-translate-y-1.5 hover:scale-[1.03] hover:border-gold hover:shadow-2xl"
                     >
                       <div>
                         <Link
@@ -1164,7 +1175,7 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                           {sp.cover_image_url ? (
                             <img
                               src={resolveMediaUrl(sp.cover_image_url)}
-                              alt={sp.name}
+                              alt={formatProjectName(sp.name)}
                               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                             />
                           ) : (
@@ -1191,7 +1202,7 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                           </div>
                           <Link href={buildProjectDetailHref(sp.id, sp.name)}>
                             <h3 className="truncate text-lg font-bold text-foreground transition-colors group-hover:text-gold-bronze">
-                              {sp.name}
+                              {formatProjectName(sp.name)}
                             </h3>
                           </Link>
                           <p className="truncate text-xs text-muted-foreground">
@@ -1311,7 +1322,7 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
         <ShareProjectModal
           open={shareOpen}
           onOpenChange={setShareOpen}
-          projectName={detail.name}
+          projectName={formatProjectName(detail.name)}
           shareUrl={detail.share_url}
         />
       ) : null}
@@ -1323,7 +1334,7 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
           onOpenChange={setEnquiryOpen}
           mode={enquiryMode}
           projectId={detail.id}
-          projectName={detail.name}
+          projectName={formatProjectName(detail.name)}
         />
       ) : null}
 
@@ -1336,44 +1347,86 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
             </DialogTitle>
           </DialogHeader>
           {activeDoc ? (
-            <div className="space-y-3">
-              <div className="flex h-[65vh] items-center justify-center overflow-hidden rounded-xl border border-border bg-portal-surface-low">
-                {/\.(jpe?g|png|webp)$/i.test(activeDoc.file_name || activeDoc.url || '') ? (
-                  <img
-                    src={resolveMediaUrl(activeDoc.signed_url || activeDoc.url)}
-                    alt={activeDoc.label || activeDoc.file_name || 'Project media'}
-                    className="h-full w-full object-contain"
-                  />
-                ) : (
-                  <iframe
-                    src={resolveMediaUrl(activeDoc.signed_url || activeDoc.url)}
-                    title={activeDoc.label || 'Document preview'}
-                    className="h-full w-full"
-                  />
-                )}
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button asChild variant="outline" size="sm">
-                  <a
-                    href={resolveMediaUrl(activeDoc.signed_url || activeDoc.url)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Open in New Tab
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </a>
-                </Button>
-                <Button asChild size="sm">
-                  <a
-                    href={resolveMediaUrl(activeDoc.signed_url || activeDoc.url)}
-                    download={activeDoc.file_name || undefined}
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    Download
-                  </a>
-                </Button>
-              </div>
-            </div>
+            (() => {
+              const docUrl = resolveMediaUrl(activeDoc.signed_url || activeDoc.url);
+              const nameOrUrl = activeDoc.file_name || activeDoc.url || '';
+              const isImage = /\.(jpe?g|png|webp|gif)$/i.test(nameOrUrl);
+              const isOffice = /\.(pptx?|xlsx?|docx?|csv)(\?|#|$)/i.test(nameOrUrl);
+              const isPdf =
+                /\.pdf(\?|#|$)/i.test(nameOrUrl) ||
+                (!isOffice &&
+                  (activeDoc.media_type === 'brochure' ||
+                    activeDoc.media_type === 'floor_plan'));
+              const isPublicHttps = /^https:\/\//i.test(docUrl);
+              const officeEmbedUrl =
+                isOffice && isPublicHttps
+                  ? `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(docUrl)}`
+                  : null;
+
+              return (
+                <div className="space-y-3">
+                  <div className="flex h-[65vh] items-center justify-center overflow-hidden rounded-xl border border-border bg-portal-surface-low">
+                    {isImage ? (
+                      <img
+                        src={docUrl}
+                        alt={activeDoc.label || activeDoc.file_name || 'Project media'}
+                        className="h-full w-full object-contain"
+                      />
+                    ) : isPdf ? (
+                      <iframe
+                        src={docUrl}
+                        title={activeDoc.label || 'PDF preview'}
+                        className="h-full w-full bg-white"
+                      />
+                    ) : officeEmbedUrl ? (
+                      <iframe
+                        src={officeEmbedUrl}
+                        title={activeDoc.label || 'Document preview'}
+                        className="h-full w-full bg-white"
+                      />
+                    ) : isOffice ? (
+                      <div className="flex max-w-sm flex-col items-center gap-3 px-6 text-center">
+                        <FileText className="h-12 w-12 text-gold" />
+                        <p className="text-sm font-semibold text-foreground">
+                          {activeDoc.file_name || activeDoc.label || 'Office Document'}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Browser cannot preview local PPT/Excel/Word files inline. Click{' '}
+                          <strong>Download</strong> below to open it in Microsoft Office or LibreOffice.
+                        </p>
+                      </div>
+                    ) : (
+                      <iframe
+                        src={docUrl}
+                        title={activeDoc.label || 'Document preview'}
+                        className="h-full w-full bg-white"
+                      />
+                    )}
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <Button asChild variant="outline" size="sm">
+                      <a
+                        href={docUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Open in New Tab
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </Button>
+                    <Button asChild size="sm">
+                      <a
+                        href={docUrl}
+                        download={activeDoc.file_name || undefined}
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Download
+                      </a>
+                    </Button>
+                  </div>
+                </div>
+              );
+            })()
           ) : null}
         </DialogContent>
       </Dialog>

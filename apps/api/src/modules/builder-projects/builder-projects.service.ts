@@ -459,6 +459,11 @@ export async function createBuilderProject(
         total_towers: input.total_towers ?? null,
         possession_date: input.possession_date,
         launch_date: input.launch_date ?? null,
+        billing_model: input.billing_model ?? 'commission',
+        expected_lead_price:
+          (input.billing_model ?? 'commission') === 'lead_sale'
+            ? (input.expected_lead_price ?? null)
+            : null,
         amenities: input.amenities ?? null,
         parking: input.parking ?? null,
         key_highlights: JSON.stringify(input.key_highlights ?? []),
@@ -536,6 +541,15 @@ export async function createBuilderProject(
         : null,
     possession_date: created.possession_date ? toDateOnly(created.possession_date) : null,
     launch_date: created.launch_date ? toDateOnly(created.launch_date) : null,
+    billing_model: created.billing_model === 'lead_sale' ? 'lead_sale' : 'commission',
+    expected_lead_price:
+      created.expected_lead_price !== null && created.expected_lead_price !== undefined
+        ? Number(created.expected_lead_price)
+        : null,
+    lead_price:
+      created.lead_price !== null && created.lead_price !== undefined
+        ? Number(created.lead_price)
+        : null,
     amenities: created.amenities ? String(created.amenities) : null,
     parking: created.parking ? String(created.parking) : null,
     key_highlights: Array.isArray(created.key_highlights)
@@ -650,6 +664,19 @@ export async function getBuilderProjectDetail(scope: BuilderScope, projectId: nu
       row.total_towers !== null && row.total_towers !== undefined ? Number(row.total_towers) : null,
     possession_date: row.possession_date ? toDateOnly(row.possession_date) : null,
     launch_date: row.launch_date ? toDateOnly(row.launch_date) : null,
+    billing_model: row.billing_model === 'lead_sale' ? 'lead_sale' : 'commission',
+    expected_lead_price:
+      row.expected_lead_price !== null && row.expected_lead_price !== undefined
+        ? Number(row.expected_lead_price)
+        : null,
+    lead_price:
+      row.lead_price !== null && row.lead_price !== undefined
+        ? Number(row.lead_price)
+        : null,
+    builder_commission_percent:
+      row.builder_commission_percent !== null && row.builder_commission_percent !== undefined
+        ? Number(row.builder_commission_percent)
+        : null,
     amenities: row.amenities ? String(row.amenities) : null,
     parking: row.parking ? String(row.parking) : null,
     key_highlights: Array.isArray(row.key_highlights)
@@ -728,6 +755,21 @@ export async function updateBuilderProject(
   if (input.total_towers !== undefined) updatePayload.total_towers = input.total_towers;
   if (input.possession_date !== undefined) updatePayload.possession_date = input.possession_date;
   if (input.launch_date !== undefined) updatePayload.launch_date = input.launch_date;
+  // Builders can only change billing_model while project is NOT yet published/pending
+  const canChangeBilling =
+    existing.status === 'draft' || existing.status === 'rejected';
+  if (canChangeBilling && input.billing_model !== undefined) {
+    updatePayload.billing_model = input.billing_model;
+    if (input.billing_model !== 'lead_sale') {
+      updatePayload.expected_lead_price = null;
+    }
+  }
+  if (canChangeBilling && input.expected_lead_price !== undefined) {
+    updatePayload.expected_lead_price =
+      (input.billing_model ?? existing.billing_model) === 'lead_sale'
+        ? input.expected_lead_price
+        : null;
+  }
   if (input.amenities !== undefined) updatePayload.amenities = input.amenities;
   if (input.parking !== undefined) updatePayload.parking = input.parking;
   if (input.key_highlights !== undefined) {

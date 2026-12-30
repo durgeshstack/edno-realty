@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
+import { cn, formatProjectName } from '@/lib/utils';
 import {
   builderInventoryApi,
   type BuilderUnitDetailResponse,
@@ -200,7 +200,7 @@ export function BuilderUnitDetailPage(): React.JSX.Element {
         >
           <ArrowLeft className="h-3.5 w-3.5" /> Back to Inventory
         </Link>
-        <PageHeader title={`${unit.unit_number} · ${unit.project.name}`} />
+        <PageHeader title={`${unit.unit_number} · ${formatProjectName(unit.project.name)}`} />
       </div>
 
       {toastMsg ? (

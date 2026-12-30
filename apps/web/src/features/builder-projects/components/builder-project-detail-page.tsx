@@ -27,6 +27,8 @@ import {
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { ProjectCategoryPicker } from '@/components/common/project-category-picker';
 import { KeyHighlightsEditor } from '@/components/common/key-highlights-editor';
+import { AmenitiesPicker } from '@/components/common/amenities-picker';
+import { parseAmenitiesList, serializeAmenitiesList } from '@/components/common/amenities-catalog';
 import { ImageCropModal } from '@/components/common/image-crop-modal';
 import { showFeedbackFromNotice } from '@/components/common/feedback-modal';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
@@ -43,6 +45,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { resolveMediaUrl } from '@/lib/api-client';
+import { formatProjectName } from '@/lib/utils';
 import {
   extractFieldErrors,
   FIELD_ERROR_CLASS,
@@ -140,6 +143,7 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
   const [editTotalTowers, setEditTotalTowers] = React.useState('');
   const [editFieldErrors, setEditFieldErrors] = React.useState<Record<string, string>>({});
   const [editKeyHighlights, setEditKeyHighlights] = React.useState<string[]>([]);
+  const [editAmenities, setEditAmenities] = React.useState<string[]>([]);
   const [editMapLoc, setEditMapLoc] = React.useState<MapLocationValue>({
     location: '',
     latitude: 26.9124,
@@ -204,6 +208,7 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
     );
     setEditFieldErrors({});
     setEditKeyHighlights(Array.isArray(p.key_highlights) ? p.key_highlights : []);
+    setEditAmenities(parseAmenitiesList(p.amenities));
     setEditMapLoc({
       location: p.location,
       latitude: p.latitude ?? 26.9124,
@@ -296,7 +301,7 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
         launch_date: editLaunchDate.trim() || null,
         total_towers: editTotalTowers.trim() ? Number(editTotalTowers) : null,
         total_floors: floorsVal !== null && Number.isFinite(floorsVal) ? floorsVal : null,
-        amenities: amenitiesVal,
+        amenities: serializeAmenitiesList(editAmenities) ?? amenitiesVal,
         parking: parkingVal,
         key_highlights: editKeyHighlights,
       });
@@ -509,7 +514,7 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
             <ArrowLeft className="h-3.5 w-3.5" /> Back to Projects
           </Link>
           <div className="flex flex-wrap items-center gap-3">
-            <PageHeader title={`${project.name} (${project.project_code})`} />
+            <PageHeader title={`${formatProjectName(project.name)} (${project.project_code})`} />
             <span
               className={cn(
                 'inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium capitalize',
@@ -517,6 +522,18 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
               )}
             >
               {project.status.replace('_', ' ')}
+            </span>
+            <span className="inline-flex items-center rounded-full border border-gold/40 bg-gold-tint px-2.5 py-0.5 text-xs font-semibold text-gold-tint-foreground">
+              {project.billing_model === 'lead_sale' ? 'Lead Sale' : 'Commission-Based'}
+              {project.billing_model === 'lead_sale'
+                ? project.lead_price
+                  ? ` · ₹${project.lead_price.toLocaleString('en-IN')}/lead`
+                  : project.expected_lead_price
+                    ? ` · Suggested ₹${project.expected_lead_price.toLocaleString('en-IN')}`
+                    : ' · Rate Pending Approval'
+                : project.builder_commission_percent
+                  ? ` · ${project.builder_commission_percent}%`
+                  : ' · Rate Pending Approval'}
             </span>
           </div>
         </div>
@@ -732,6 +749,11 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
               <KeyHighlightsEditor
                 value={editKeyHighlights}
                 onChange={setEditKeyHighlights}
+              />
+
+              <AmenitiesPicker
+                value={editAmenities}
+                onChange={setEditAmenities}
               />
 
               <div className="flex justify-end gap-2">
@@ -1104,7 +1126,7 @@ export function BuilderProjectDetailPage(): React.JSX.Element {
           <DialogHeader>
             <DialogTitle>Delete Project?</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete <strong>{project.name}</strong>? This action cannot be undone.
+              Are you sure you want to delete <strong>{formatProjectName(project.name)}</strong>? This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

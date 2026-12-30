@@ -450,8 +450,20 @@ export async function projectConfigurationsRoutes(app: FastifyInstance): Promise
         mimeType: filePart.mimetype,
         buffer: filePart.buffer,
         uploadedBy: null,
-        allowedMimeTypes: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
-        maxSizeBytes: 10 * 1024 * 1024,
+        allowedMimeTypes: [
+          'application/pdf',
+          'image/jpeg',
+          'image/png',
+          'image/webp',
+          'application/vnd.ms-powerpoint',
+          'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+          'application/vnd.ms-excel',
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'application/msword',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          'text/csv',
+        ],
+        maxSizeBytes: 20 * 1024 * 1024,
         metadata: { project_id: projectId, configuration_id: configId },
       });
 
@@ -471,13 +483,18 @@ export async function projectConfigurationsRoutes(app: FastifyInstance): Promise
     },
   );
 
-  // Public file download for configuration reference docs
+  // Public file download/preview for configuration reference docs
   app.get('/files/:fileId', async (req: FastifyRequest, reply: FastifyReply) => {
     const { fileId } = parseOrThrow(z.object({ fileId: z.string().trim().min(1) }), req.params);
     const file = await storageService.downloadFile(fileId);
+    const safeName = file.originalName.replace(/"/g, '');
     return reply
+      .removeHeader('X-Frame-Options')
       .header('Content-Type', file.mimeType)
-      .header('Content-Disposition', `inline; filename="${file.originalName}"`)
+      .header('Content-Disposition', `inline; filename="${safeName}"`)
+      .header('Cross-Origin-Resource-Policy', 'cross-origin')
+      .header('Content-Security-Policy', "frame-ancestors 'self' http://localhost:3000 https://ednorealty.com https://*.ednorealty.com")
+      .header('Cache-Control', 'public, max-age=3600')
       .send(file.buffer);
   });
 

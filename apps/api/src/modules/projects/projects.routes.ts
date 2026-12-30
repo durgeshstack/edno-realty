@@ -259,6 +259,10 @@ async function listProjectsPayload(cityId: number | null = null) {
       rera_number: String(r.rera_number ?? ''),
       status: String(r.status),
       billing_model: r.billing_model === 'lead_sale' ? 'lead_sale' : 'commission',
+      expected_lead_price:
+        r.expected_lead_price !== null && r.expected_lead_price !== undefined
+          ? Number(r.expected_lead_price)
+          : null,
       lead_price: r.lead_price !== null && r.lead_price !== undefined ? Number(r.lead_price) : null,
       builder_commission_percent:
         r.builder_commission_percent !== null && r.builder_commission_percent !== undefined

@@ -4,72 +4,72 @@
 
 @layer base {
   :root {
-    /* Edno Realty Design System — Light Mode */
-    --background: 210 40% 98%;          /* #F8FAFC surface */
-    --foreground: 222.2 47.4% 11.2%;    /* #0F172A on-surface */
+    /* Edno Realty Design System — Light Mode (matched to EDNO Navy #0F2C4C + Antique Gold #B88935 logo) */
+    --background: 40 28% 97.5%;          /* #FAF9F6 warm alabaster canvas */
+    --foreground: 212 67% 17.8%;         /* #0F2C4C EDNO logo deep navy */
 
-    --card: 0 0% 100%;                  /* #FFFFFF surface-container */
-    --card-foreground: 222.2 47.4% 11.2%;
+    --card: 0 0% 100%;                   /* #FFFFFF crisp elevated card */
+    --card-foreground: 212 67% 17.8%;    /* #0F2C4C */
 
-    --popover: 0 0% 100%;               /* #FFFFFF */
-    --popover-foreground: 222.2 47.4% 11.2%;
+    --popover: 0 0% 100%;                /* #FFFFFF */
+    --popover-foreground: 212 67% 17.8%; /* #0F2C4C */
 
-    --surface-low: 210 40% 96.1%;       /* #F1F5F9 recessed input wells */
-    --surface-high: 214.3 31.8% 91.4%;  /* #E2E8F0 */
-    --active-tint: 214 100% 97%;        /* #EFF6FF */
-    --active-tint-foreground: 222.2 47.4% 11.2%;
+    --surface-low: 40 23% 93.5%;         /* #F2EFE9 warm stone input well */
+    --surface-high: 39 24% 87.3%;        /* #E7E1D6 subtle elevated fill */
+    --active-tint: 40 65% 95.5%;         /* #FBF6EC soft champagne hover */
+    --active-tint-foreground: 212 67% 17.8%; /* #0F2C4C */
 
-    --primary: 222.2 47.4% 11.2%;       /* #0F172A */
-    --primary-foreground: 0 0% 100%;    /* #FFFFFF */
+    --primary: 212 67% 17.8%;            /* #0F2C4C EDNO logo deep navy */
+    --primary-foreground: 0 0% 100%;     /* #FFFFFF */
 
-    --secondary: 210 40% 96.1%;         /* #F1F5F9 */
-    --secondary-foreground: 222.2 47.4% 11.2%;
+    --secondary: 40 23% 93.5%;           /* #F2EFE9 */
+    --secondary-foreground: 212 67% 17.8%; /* #0F2C4C */
 
-    --muted: 210 40% 96.1%;             /* #F1F5F9 */
-    --muted-foreground: 215.4 19.3% 34.5%; /* #475569 on-surface-variant */
+    --muted: 40 23% 93.5%;               /* #F2EFE9 */
+    --muted-foreground: 212 19% 36.1%;   /* #4A5B6E slate-navy readable body */
 
-    --accent: 214 100% 97%;             /* #EFF6FF hover / subtle active */
-    --accent-foreground: 222.2 47.4% 11.2%;
+    --accent: 40 65% 95.5%;              /* #FBF6EC champagne hover */
+    --accent-foreground: 212 67% 17.8%;  /* #0F2C4C */
 
-    --brand-accent: 221.2 83.2% 53.3%;  /* #2563EB indigo-blue focus/selection */
+    --brand-accent: 38 55% 46.7%;        /* #B88935 EDNO logo antique gold */
     --brand-accent-foreground: 0 0% 100%;
 
     /* Semantic badge containers */
-    --indigo-container: 214 95% 93%;    /* #DBEAFE */
-    --indigo-container-foreground: 224.3 76.3% 48%; /* #1D4ED8 */
-    --emerald-container: 149 80% 90%;   /* #D1FAE5 */
-    --emerald-container-foreground: 162.9 93.5% 24.3%; /* #047857 */
-    --slate-container: 210 40% 96.1%;   /* #F1F5F9 */
-    --slate-container-foreground: 215.3 25% 26.7%; /* #334155 */
+    --indigo-container: 212 52% 92%;     /* #DFEAFA soft navy tint */
+    --indigo-container-foreground: 212 67% 22%; /* #123760 deep navy */
+    --emerald-container: 152 60% 90%;    /* #D4F4E6 soft emerald */
+    --emerald-container-foreground: 163 88% 19.8%; /* #065F46 forest emerald */
+    --slate-container: 40 20% 92%;       /* #EFECE6 warm stone */
+    --slate-container-foreground: 212 30% 26%; /* #2E4257 */
 
-    --destructive: 0 72.2% 50.6%;       /* #DC2626 */
+    --destructive: 0 72.2% 50.6%;        /* #DC2626 */
     --destructive-foreground: 0 0% 100%;
-    --error-container: 0 93.3% 94.1%;   /* #FEE2E2 */
+    --error-container: 0 93.3% 94.1%;    /* #FEE2E2 */
     --error-container-foreground: 0 73.7% 41.8%; /* #B91C1C */
 
-    --success: 162.9 93.5% 24.3%;       /* #047857 */
+    --success: 163 88% 19.8%;            /* #065F46 */
     --success-foreground: 0 0% 100%;
 
-    --warning: 38 92% 50%;
+    --warning: 38 85% 46%;
     --warning-foreground: 0 0% 100%;
 
-    /* Portal semantic tokens aligned with Edno Realty Design System */
-    --portal-surface: 210 40% 98%;
-    --portal-surface-low: 210 40% 96.1%;
-    --gold: 35 39% 54%;
-    --gold-bronze: 37 52% 31%;
-    --gold-tint: 32 100% 93%;
-    --gold-tint-foreground: 38 100% 13%;
-    --emerald-verified: 162.9 93.5% 24.3%;
-    --emerald-tint: 149 80% 90%;
-    --emerald-tint-foreground: 162.9 93.5% 24.3%;
+    /* Portal semantic tokens aligned with EDNO logo */
+    --portal-surface: 40 28% 97.5%;      /* #FAF9F6 */
+    --portal-surface-low: 40 23% 93.5%;  /* #F2EFE9 */
+    --gold: 38 55% 46.7%;                /* #B88935 EDNO logo antique gold */
+    --gold-bronze: 39 64% 33.1%;         /* #8B641E WCAG-safe bronze text */
+    --gold-tint: 42 64% 89%;             /* #F5EAD1 champagne badge */
+    --gold-tint-foreground: 39 72% 21.4%; /* #5E420F */
+    --emerald-verified: 163 88% 19.8%;   /* #065F46 */
+    --emerald-tint: 152 60% 90%;         /* #D4F4E6 */
+    --emerald-tint-foreground: 163 88% 19.8%;
 
-    --border: 214.3 31.8% 91.4%;        /* #E2E8F0 outline-variant */
-    --input: 214.3 31.8% 91.4%;         /* #E2E8F0 */
-    --outline: 215.4 16.3% 46.9%;       /* #64748B */
-    --ring: 221.2 83.2% 53.3%;          /* #2563EB */
+    --border: 39 21% 84.1%;              /* #DFD9CE warm hairline */
+    --input: 39 21% 84.1%;               /* #DFD9CE */
+    --outline: 212 16% 48%;              /* #677A8E */
+    --ring: 38 55% 46.7%;                /* #B88935 antique gold focus ring */
 
-    --radius: 0.5rem;                   /* 8px default */
+    --radius: 0.5rem;                    /* 8px default */
   }
 
   .dark {
@@ -323,8 +323,388 @@
   .festive-float-spark,
   .festive-snow-fall,
   .festive-tricolor-sweep,
-  .festive-gold-sweep {
+  .festive-gold-sweep,
+  .edno-logo-swap-a,
+  .edno-logo-swap-b,
+  .edno-logo-confetti,
+  .hero-confetti-piece,
+  .hero-ember-rise,
+  .edno-galaxy-btn::before,
+  .edno-galaxy-btn__stars,
+  .edno-loader__ring,
+  .edno-loader__logo {
     animation: none !important;
+  }
+}
+
+@keyframes edno-logo-slide-a {
+  0%, 43.1% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-440px);
+  }
+  50.12%, 93.1% {
+    transform: translateY(440px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes edno-logo-slide-b {
+  0%, 43.1% {
+    transform: translateY(440px);
+  }
+  50%, 93.1% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(-440px);
+  }
+}
+
+@keyframes edno-logo-confetti-fall {
+  0% {
+    transform: translateY(-12px);
+    opacity: 0;
+  }
+  30%, 70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+}
+
+.edno-logo-swap-a,
+.edno-logo-swap-b {
+  animation: 8.12s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+.edno-logo-swap-a {
+  animation-name: edno-logo-slide-a;
+}
+
+.edno-logo-swap-b {
+  animation-name: edno-logo-slide-b;
+  transform: translateY(440px);
+}
+
+.edno-logo-confetti {
+  animation: edno-logo-confetti-fall 1.6s ease-in-out infinite;
+}
+
+@keyframes hero-confetti-fall {
+  0% {
+    transform: translateY(-24px) translateX(0px) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.85;
+  }
+  50% {
+    transform: translateY(280px) translateX(18px) rotate(180deg);
+    opacity: 0.7;
+  }
+  88% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translateY(600px) translateX(-14px) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+@keyframes hero-ember-rise {
+  0% {
+    transform: translateY(0px) translateX(0px) scale(0.85);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  65% {
+    transform: translateY(-340px) translateX(16px) scale(1.1);
+    opacity: 0.75;
+  }
+  100% {
+    transform: translateY(-560px) translateX(-12px) scale(0.4);
+    opacity: 0;
+  }
+}
+
+.hero-confetti-piece {
+  animation: hero-confetti-fall 8s linear infinite;
+}
+
+.hero-ember-rise {
+  animation: hero-ember-rise 6s ease-out infinite;
+}
+
+/* ── EDNO Reusable Animated Button (Inverted high-contrast Light/Dark) ───── */
+.edno-galaxy-btn {
+  /* Light mode → DARK Navy button for crisp contrast */
+  --edno-galaxy-bg: #0f2c4c;
+  --edno-galaxy-text: #ffffff;
+  --edno-galaxy-primary: #d4af37;
+  --edno-galaxy-secondary: #3b82f6;
+  --edno-galaxy-accent: #b88935;
+  --edno-galaxy-star: #fde68a;
+  --edno-galaxy-shadow: rgba(15, 44, 76, 0.32);
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75em;
+  border: none;
+  background: var(--edno-galaxy-bg);
+  color: var(--edno-galaxy-text);
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  box-shadow: 0 0.5em 1.5em -0.5em var(--edno-galaxy-shadow);
+}
+
+.dark .edno-galaxy-btn {
+  /* Dark mode → LIGHT Ivory button for crisp contrast */
+  --edno-galaxy-bg: #faf9f6;
+  --edno-galaxy-text: #0f2c4c;
+  --edno-galaxy-primary: #b88935;
+  --edno-galaxy-secondary: #3b82f6;
+  --edno-galaxy-accent: #d4af37;
+  --edno-galaxy-star: #b88935;
+  --edno-galaxy-shadow: rgba(212, 175, 55, 0.28);
+}
+
+.edno-galaxy-btn:focus-visible {
+  outline: 2px solid var(--edno-galaxy-primary);
+  outline-offset: 4px;
+}
+
+.edno-galaxy-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.edno-galaxy-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.edno-galaxy-btn__content {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  color: var(--edno-galaxy-text);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+/* Keep direct SVG icons inside animated primary buttons crisp and animated */
+.edno-galaxy-btn__content > svg,
+.edno-galaxy-btn > svg {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  color: var(--edno-galaxy-text);
+  transition: transform 0.3s ease;
+}
+
+.edno-galaxy-btn:hover:not(:disabled) .edno-galaxy-btn__content > svg,
+.edno-galaxy-btn:hover:not(:disabled) > svg {
+  transform: translateX(0.15em) rotate(-8deg);
+}
+
+.edno-galaxy-btn--subtle {
+  --edno-galaxy-bg: #faf9f6;
+  --edno-galaxy-text: #0f2c4c;
+  --edno-galaxy-primary: #b88935;
+  --edno-galaxy-secondary: #3b82f6;
+  --edno-galaxy-accent: #d4af37;
+  --edno-galaxy-star: #b88935;
+  --edno-galaxy-shadow: rgba(15, 44, 76, 0.14);
+}
+
+.dark .edno-galaxy-btn--subtle {
+  --edno-galaxy-bg: #111827;
+  --edno-galaxy-text: #f8fafc;
+  --edno-galaxy-primary: #d4af37;
+  --edno-galaxy-secondary: #60a5fa;
+  --edno-galaxy-accent: #b88935;
+  --edno-galaxy-star: #fde68a;
+  --edno-galaxy-shadow: rgba(0, 0, 0, 0.35);
+}
+
+.edno-galaxy-btn--subtle::before {
+  opacity: 0.32;
+}
+
+.edno-galaxy-btn--subtle:hover:not(:disabled)::before {
+  opacity: 0.85;
+}
+
+.edno-galaxy-btn--destructive {
+  --edno-galaxy-bg: #dc2626;
+  --edno-galaxy-text: #ffffff;
+  --edno-galaxy-primary: #f43f5e;
+  --edno-galaxy-secondary: #fb7185;
+  --edno-galaxy-accent: #f97316;
+  --edno-galaxy-star: #fecdd3;
+  --edno-galaxy-shadow: rgba(220, 38, 38, 0.3);
+}
+
+.edno-galaxy-btn--plain::before,
+.edno-galaxy-btn--plain::after {
+  display: none !important;
+}
+
+.edno-galaxy-btn--plain {
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+}
+
+.edno-galaxy-btn__icon {
+  flex-shrink: 0;
+  transition: transform 0.3s ease;
+}
+
+.edno-galaxy-btn:hover:not(:disabled) .edno-galaxy-btn__icon {
+  transform: translateX(0.2em) rotate(-10deg);
+}
+
+.edno-galaxy-btn::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  z-index: -2;
+  background: conic-gradient(
+    from 0deg,
+    var(--edno-galaxy-bg) 0deg,
+    var(--edno-galaxy-primary) 60deg,
+    var(--edno-galaxy-secondary) 120deg,
+    var(--edno-galaxy-bg) 180deg,
+    var(--edno-galaxy-accent) 240deg,
+    var(--edno-galaxy-primary) 300deg,
+    var(--edno-galaxy-bg) 360deg
+  );
+  border-radius: inherit;
+  animation: edno-rotate-nebula 4s linear infinite;
+  filter: blur(8px);
+  opacity: 0.75;
+  transition: opacity 0.3s ease;
+}
+
+.edno-galaxy-btn:hover:not(:disabled)::before {
+  opacity: 1;
+  animation-duration: 2s;
+}
+
+.edno-galaxy-btn::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  background: var(--edno-galaxy-bg);
+  border-radius: inherit;
+  z-index: -1;
+}
+
+.edno-galaxy-btn__stars {
+  position: absolute;
+  inset: 0;
+  z-index: -1 !important;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 20% 30%, var(--edno-galaxy-star) 1px, transparent 1.5px),
+    radial-gradient(circle at 80% 70%, var(--edno-galaxy-star) 1px, transparent 1.5px),
+    radial-gradient(circle at 40% 80%, var(--edno-galaxy-star) 0.5px, transparent 1px);
+  background-size: 120% 120%;
+  opacity: 0.25;
+  transition: opacity 0.3s ease, background-position 0.3s ease;
+}
+
+.dark .edno-galaxy-btn__stars {
+  opacity: 0.3;
+}
+
+.edno-galaxy-btn:hover:not(:disabled) .edno-galaxy-btn__stars {
+  opacity: 0.7;
+  animation: edno-star-drift 5s linear infinite alternate;
+}
+
+@keyframes edno-rotate-nebula {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes edno-star-drift {
+  0% {
+    transform: scale(1);
+  }
+  100% {
+    transform: scale(1.1) translate(-2%, -2%);
+  }
+}
+
+/* ── EDNO Reusable Branded Loader (Light & Dark) ─────────────────────────── */
+.edno-loader {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  gap: 0.75rem;
+}
+
+.edno-loader__ring {
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-style: solid;
+  border-color: #d1d5db;
+  border-top-color: #0f2c4c;
+  border-right-color: #c89b3c;
+  border-radius: 9999px;
+  animation: edno-loader-spin 1s linear infinite;
+}
+
+.dark .edno-loader__ring {
+  border-color: rgba(255, 255, 255, 0.14);
+  border-top-color: #c89b3c;
+  border-right-color: #60a5fa;
+}
+
+.edno-loader__logo {
+  display: block;
+  animation: edno-loader-ping 1.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes edno-loader-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes edno-loader-ping {
+  0% {
+    transform: scale(0.95);
+    opacity: 1;
+  }
+  75%,
+  100% {
+    transform: scale(1.85);
+    opacity: 0;
   }
 }
 

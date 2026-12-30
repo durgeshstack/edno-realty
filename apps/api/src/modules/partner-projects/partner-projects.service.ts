@@ -64,6 +64,7 @@ export async function listPartnerProjects(
     .join('builders as b', 'b.id', 'p.builder_id')
     .whereIn('p.city_id', targetCities)
     .where('p.status', 'published')
+    .whereNot('p.billing_model', 'lead_sale')
     .whereNull('p.deleted_at')
     .select(
       'p.id',
@@ -229,6 +230,7 @@ export async function getPartnerProjectStats(scope: PartnerScope) {
     db('projects')
       .whereIn('city_id', mappedCityIds)
       .where('status', 'published')
+      .whereNot('billing_model', 'lead_sale')
       .whereNull('deleted_at')
       .count('* as cnt')
       .first(),
@@ -236,6 +238,7 @@ export async function getPartnerProjectStats(scope: PartnerScope) {
       .join('projects as p', 'p.id', 'u.project_id')
       .whereIn('p.city_id', mappedCityIds)
       .where('p.status', 'published')
+      .whereNot('p.billing_model', 'lead_sale')
       .whereNull('p.deleted_at')
       .where('u.status', 'available')
       .whereNull('u.deleted_at')
@@ -317,7 +320,11 @@ async function assertPartnerProjectAccess(scope: PartnerScope, projectId: number
     .first();
 
   if (!project) throw new NotFoundError('Project not found.');
-  if (project.status !== 'published' || !mappedCityIds.includes(Number(project.city_id))) {
+  if (
+    project.status !== 'published' ||
+    !mappedCityIds.includes(Number(project.city_id)) ||
+    String(project.billing_model ?? 'commission') === 'lead_sale'
+  ) {
     throw new ForbiddenError('Project not available for your partner account.');
   }
   return project;

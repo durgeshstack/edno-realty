@@ -123,7 +123,7 @@ export function InventoryPendingQueuePage({
     for (const r of requests) map.set(r.builder.id, r.builder.name);
     return [
       { value: 'all', label: 'All Builders' },
-      ...Array.from(map.entries()).map(([id, label]) => ({ value: String(id), label })),
+      ...Array.from(map.entries()).map(([id, label]) => ({ value: String(id), label: label.toUpperCase() })),
     ];
   }, [builders, requests]);
 

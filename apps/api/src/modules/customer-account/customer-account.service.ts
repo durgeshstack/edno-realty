@@ -155,26 +155,25 @@ export async function sendLoginOtp(email: string, ip: string) {
     metadata: JSON.stringify({ registered: Boolean(customer) }),
   });
 
-  if (customer) {
-    const name =
-      formatFullName(
+  const emailClean = email.trim().toLowerCase();
+  const displayName = customer
+    ? formatFullName(
         customer.first_name ? String(customer.first_name) : null,
         customer.last_name ? String(customer.last_name) : null,
-      ) || 'Customer';
-    await emailService.queueEmailSafe({
-      to: email,
-      ...emailTemplates.emailChangeOtp({
-        name,
-        code: otp,
-        expiresMinutes: OTP_EXPIRY_MINUTES,
-      }),
-      metadata: { purpose: OTP_PURPOSE_LOGIN, customerId: Number(customer.id) },
-    });
-  }
+      ) || 'there'
+    : 'there';
+
+  await emailService.queueEmailSafe({
+    to: emailClean,
+    subject: 'Your Edno Realty Verification Code',
+    text: `Hi ${displayName},\n\nYour 6-digit verification code to sign in to Edno Realty is: ${otp}\n\nThis code expires in ${OTP_EXPIRY_MINUTES} minutes. If you did not request this code, you can safely ignore this email.`,
+    html: `<div style="font-family:Arial,sans-serif;color:#0F2C4C;line-height:1.6;"><h2 style="margin:0 0 12px;">Your Verification Code</h2><p>Hi ${displayName},</p><p>Use the 6-digit code below to sign in or create your Edno Realty account:</p><p style="font-size:28px;font-weight:700;letter-spacing:6px;margin:20px 0;color:#0F2C4C;">${otp}</p><p style="font-size:13px;color:#4A5B6E;">This code expires in ${OTP_EXPIRY_MINUTES} minutes. If you did not request this, you can safely ignore this email.</p></div>`,
+    metadata: { purpose: OTP_PURPOSE_LOGIN, customerId: customer ? Number(customer.id) : null },
+  });
 
   return {
     otp_token: otpToken,
-    message: "If this email is registered, we've sent a login code.",
+    message: "We've sent a 6-digit verification code to your email.",
     expires_in_seconds: OTP_EXPIRY_SECONDS,
     next_resend_at: nextResendAt.toISOString(),
   };
@@ -223,25 +222,23 @@ export async function resendLoginOtp(otpToken: string, ip: string) {
     });
 
   const customer = await findCustomerByEmail(email);
-  if (customer) {
-    const name =
-      formatFullName(
+  const displayName = customer
+    ? formatFullName(
         customer.first_name ? String(customer.first_name) : null,
         customer.last_name ? String(customer.last_name) : null,
-      ) || 'Customer';
-    await emailService.queueEmailSafe({
-      to: email,
-      ...emailTemplates.emailChangeOtp({
-        name,
-        code: otp,
-        expiresMinutes: OTP_EXPIRY_MINUTES,
-      }),
-      metadata: { purpose: OTP_PURPOSE_LOGIN, resend: true },
-    });
-  }
+      ) || 'there'
+    : 'there';
+
+  await emailService.queueEmailSafe({
+    to: email,
+    subject: 'Your Edno Realty Verification Code',
+    text: `Hi ${displayName},\n\nYour new 6-digit verification code to sign in to Edno Realty is: ${otp}\n\nThis code expires in ${OTP_EXPIRY_MINUTES} minutes.`,
+    html: `<div style="font-family:Arial,sans-serif;color:#0F2C4C;line-height:1.6;"><h2 style="margin:0 0 12px;">Your Verification Code</h2><p>Hi ${displayName},</p><p>Use the 6-digit code below to sign in or create your Edno Realty account:</p><p style="font-size:28px;font-weight:700;letter-spacing:6px;margin:20px 0;color:#0F2C4C;">${otp}</p><p style="font-size:13px;color:#4A5B6E;">This code expires in ${OTP_EXPIRY_MINUTES} minutes.</p></div>`,
+    metadata: { purpose: OTP_PURPOSE_LOGIN, resend: true },
+  });
 
   return {
-    message: "If this email is registered, we've sent a new login code.",
+    message: "We've sent a new 6-digit verification code to your email.",
     expires_in_seconds: OTP_EXPIRY_SECONDS,
     next_resend_at: nextResendAt.toISOString(),
   };
@@ -289,60 +286,120 @@ export async function verifyLoginOtp(
     throw new BadRequestError(`Invalid OTP. ${remaining} attempt(s) remaining.`);
   }
 
-  const customer = await findCustomerByEmail(String(row.identifier));
-  if (!customer) {
-    // Anti-enumeration: identical message as invalid OTP
-    throw new BadRequestError('Invalid login code. Please try again.');
-  }
+  const existingCustomer = await findCustomerByEmail(String(row.identifier));
+  const isNewCustomer = !existingCustomer;
+  const emailClean = String(row.identifier).trim().toLowerCase();
 
-  const customerId = Number(customer.id);
   const rawToken = generateOpaqueToken(32);
   const tokenHash = hashToken(rawToken);
   const expiresAt = new Date(Date.now() + CUSTOMER_SESSION_TTL_DAYS * 86_400_000);
 
-  await withTransaction(async (trx) => {
+  const resolvedCustomer = await withTransaction(async (trx) => {
     await trx('otp_verifications').where({ id: row.id }).update({ verified_at: trx.fn.now() });
+
+    let activeCustomer: Record<string, unknown>;
+    if (!existingCustomer) {
+      const maxCus = await trx('customers').max('id as max_id').first();
+      const nextNum = Number(maxCus?.max_id ?? 0) + 1;
+      const customerCode = `CUS${String(nextNum).padStart(4, '0')}`;
+      const rawPrefix = emailClean.split('@')[0]?.replace(/[._-]+/g, ' ').trim() || 'Customer';
+      const firstName = rawPrefix
+        .split(/\s+/)
+        .map((w) => (w ? w[0]!.toUpperCase() + w.slice(1) : ''))
+        .join(' ')
+        .slice(0, 80);
+
+      const [inserted] = await trx('customers')
+        .insert({
+          customer_code: customerCode,
+          first_name: firstName || 'Customer',
+          last_name: null,
+          email: emailClean,
+          mobile: null,
+          email_verified: true,
+          mobile_verified: false,
+          source: 'portal',
+          attribution_type: 'company',
+          consent_given: true,
+          consent_at: trx.fn.now(),
+          consent_ip: ip,
+          status: 'active',
+          last_login_at: trx.fn.now(),
+          last_login_ip: ip,
+        })
+        .returning('*');
+
+      activeCustomer = inserted as Record<string, unknown>;
+      const newCustomerId = Number(activeCustomer.id);
+
+      await trx('audit_logs').insert({
+        user_type: 'customer',
+        user_id: newCustomerId,
+        entity_type: 'customer',
+        entity_id: newCustomerId,
+        action: 'create',
+        old_value: null,
+        new_value: JSON.stringify({
+          customer_code: customerCode,
+          email: emailClean,
+          summary: `Customer ${customerCode} auto-registered via Email OTP sign-in`,
+        }),
+        ip_address: ip,
+        user_agent: userAgent,
+      });
+    } else {
+      activeCustomer = existingCustomer;
+      const existingCustomerId = Number(activeCustomer.id);
+      await trx('customers')
+        .where({ id: existingCustomerId })
+        .update({
+          email_verified: true,
+          last_login_at: trx.fn.now(),
+          last_login_ip: ip,
+          updated_at: trx.fn.now(),
+        });
+    }
+
+    const activeCustomerId = Number(activeCustomer.id);
     await enforceMaxSessionsAndCreate(trx, {
-      customerId,
+      customerId: activeCustomerId,
       tokenHash,
       ipAddress: ip,
       userAgent,
       expiresAt,
     });
-    await trx('customers')
-      .where({ id: customerId })
-      .update({
-        email_verified: true,
-        last_login_at: trx.fn.now(),
-        last_login_ip: ip,
-        updated_at: trx.fn.now(),
-      });
+
     await trx('audit_logs').insert({
       user_type: 'customer',
-      user_id: customerId,
+      user_id: activeCustomerId,
       entity_type: 'customer',
-      entity_id: customerId,
+      entity_id: activeCustomerId,
       action: 'login',
       old_value: null,
-      new_value: JSON.stringify({ summary: `Customer ${customer.customer_code} signed in via OTP` }),
+      new_value: JSON.stringify({
+        summary: `Customer ${String(activeCustomer.customer_code)} ${isNewCustomer ? 'registered & signed in' : 'signed in'} via OTP`,
+      }),
       ip_address: ip,
       user_agent: userAgent,
     });
+
+    return activeCustomer;
   });
 
+  const customerId = Number(resolvedCustomer.id);
   const name =
     formatFullName(
-      customer.first_name ? String(customer.first_name) : null,
-      customer.last_name ? String(customer.last_name) : null,
-    ) || String(customer.email);
+      resolvedCustomer.first_name ? String(resolvedCustomer.first_name) : null,
+      resolvedCustomer.last_name ? String(resolvedCustomer.last_name) : null,
+    ) || String(resolvedCustomer.email);
 
   return {
     customer: {
       id: customerId,
-      customer_code: String(customer.customer_code),
+      customer_code: String(resolvedCustomer.customer_code),
       name,
-      email: String(customer.email),
-      mobile: customer.mobile ? String(customer.mobile) : null,
+      email: String(resolvedCustomer.email),
+      mobile: resolvedCustomer.mobile ? String(resolvedCustomer.mobile) : null,
     },
     token: rawToken,
     expires_in: CUSTOMER_ACCESS_EXPIRES_IN,

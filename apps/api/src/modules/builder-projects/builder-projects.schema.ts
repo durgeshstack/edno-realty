@@ -55,6 +55,13 @@ export const createBuilderProjectSchema = z.object({
   total_towers: z.coerce.number().int().min(1, 'Total towers must be at least 1').max(500).nullable().optional(),
   possession_date: isoDateSchema,
   launch_date: isoDateSchema.nullable().optional(),
+  billing_model: z.enum(['commission', 'lead_sale']).optional().default('commission'),
+  expected_lead_price: z.coerce
+    .number()
+    .gt(0, 'Expected lead price must be greater than 0')
+    .max(1000000)
+    .nullable()
+    .optional(),
   amenities: z.string().trim().max(500).nullable().optional(),
   parking: z.string().trim().max(100).nullable().optional(),
   key_highlights: z
