@@ -110,7 +110,7 @@ export function SalesManagerPage() {
                 </div>
                 <div className="w-44">
                   <StaticDropdown
-                    options={[{ value: 'all', label: 'All Builders' }, ...(fOpts?.builders ?? []).map((b) => ({ value: String(b.id), label: b.name }))]}
+                    options={[{ value: 'all', label: 'All Builders' }, ...(fOpts?.builders ?? []).map((b) => ({ value: String(b.id), label: b.name.toUpperCase() }))]}
                     value={builderId}
                     onChange={(v) => { if (typeof v === 'string') setBuilderId(v); }}
                     searchable

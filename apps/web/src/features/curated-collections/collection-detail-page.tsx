@@ -17,6 +17,7 @@ import {
 } from '@/features/discovery/utils/format';
 import { buildProjectDetailHref } from '@/features/property-detail/utils/slug';
 import { resolveMediaUrl } from '@/lib/api-client';
+import { formatProjectName } from '@/lib/utils';
 import { fetchCuratedCollectionBySlug } from './curated-collections.api';
 
 export function CollectionDetailPage({ slug }: { slug: string }): React.JSX.Element {
@@ -125,7 +126,7 @@ export function CollectionDetailPage({ slug }: { slug: string }): React.JSX.Elem
                       {imageSrc ? (
                         <img
                           src={imageSrc}
-                          alt={p.name}
+                          alt={formatProjectName(p.name)}
                           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
                         />
                       ) : (
@@ -143,7 +144,7 @@ export function CollectionDetailPage({ slug }: { slug: string }): React.JSX.Elem
                         {p.builder_name}
                       </p>
                       <h2 className="line-clamp-1 text-base font-bold text-foreground group-hover:text-gold-bronze">
-                        {p.name}
+                        {formatProjectName(p.name)}
                       </h2>
                       <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
                         <MapPin className="h-3 w-3 shrink-0 text-gold" />

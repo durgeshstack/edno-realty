@@ -11,6 +11,7 @@ import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { encodeRouteId } from '@/lib/url-id';
+import { formatProjectName } from '@/lib/utils';
 import { useBuildersStore } from '@/features/builders/stores/builders-store';
 import { useCitiesStore } from '@/features/cities/stores/cities-store';
 import {
@@ -66,7 +67,7 @@ export function ProjectsPendingQueuePage({
     for (const p of projects) map.set(p.builder.id, p.builder.name);
     return [
       { value: 'all', label: 'All Builders' },
-      ...Array.from(map.entries()).map(([id, label]) => ({ value: String(id), label })),
+      ...Array.from(map.entries()).map(([id, label]) => ({ value: String(id), label: label.toUpperCase() })),
     ];
   }, [builders, projects]);
 
@@ -137,7 +138,7 @@ export function ProjectsPendingQueuePage({
             href={`${reviewBasePath}/${encodeRouteId(row.id)}`}
             className="font-medium text-foreground hover:text-primary hover:underline"
           >
-            {row.name}
+            {formatProjectName(row.name)}
           </Link>
           <p className="text-[11px] text-muted-foreground">{row.location}</p>
         </div>

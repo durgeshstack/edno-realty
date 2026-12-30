@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
+import { cn, formatProjectName } from '@/lib/utils';
 import { MAX_REASON_LENGTH, MIN_REASON_LENGTH, validateProjectReason } from '../data/mock-projects-data';
 import type { ArchiveBlockedDetails, ProjectRecord, ProjectStatus, ProjectType } from '../types';
 
@@ -93,7 +93,7 @@ export function ApproveProjectModal({
         <DialogHeader>
           <DialogTitle>Approve &amp; Publish Project</DialogTitle>
           <DialogDescription>
-            &ldquo;{project.name}&rdquo; · {project.project_code}
+            &ldquo;{formatProjectName(project.name)}&rdquo; · {project.project_code}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -300,7 +300,7 @@ export function ReasonActionModal({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
-            &ldquo;{project.name}&rdquo; · {project.project_code}
+            &ldquo;{formatProjectName(project.name)}&rdquo; · {project.project_code}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">

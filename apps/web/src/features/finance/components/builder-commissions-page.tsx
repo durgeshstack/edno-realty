@@ -107,7 +107,7 @@ export function BuilderCommissionsPage({
 
   const builderOptions = React.useMemo(() => {
     const names = Array.from(new Set(builderCommissions.map((b) => b.builder_name).filter(Boolean))).sort();
-    return [{ value: 'all', label: 'All Builders' }, ...names.map((n) => ({ value: n, label: n }))];
+    return [{ value: 'all', label: 'All Builders' }, ...names.map((n) => ({ value: n, label: n.toUpperCase() }))];
   }, [builderCommissions]);
 
   const projectOptions = React.useMemo(() => {

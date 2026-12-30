@@ -57,7 +57,7 @@ export function DiscoveryHeader({
               <FestiveLogo
                 variant={festiveCampaign?.logo_variant}
                 customLogoUrl={festiveCampaign?.custom_logo_url}
-                className="h-7"
+                className="h-9 md:h-10"
               />
             </Link>
 
@@ -119,17 +119,6 @@ export function DiscoveryHeader({
 
           <div className="flex items-center gap-2">
             <ThemeSwitcher />
-
-            <Button
-              asChild
-              variant="ghost"
-              size="sm"
-              className="hidden h-8 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground md:inline-flex"
-            >
-              <Link href="/partner-register">Partner Register</Link>
-            </Button>
-
-            <span className="hidden h-4 w-px bg-border md:inline-block" aria-hidden="true" />
 
             <Button
               asChild
@@ -234,38 +223,32 @@ export function DiscoveryHeader({
               </Link>
             </nav>
 
-          <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-3">
-            <Button asChild variant="outline" size="sm">
-              {isAuthenticated ? (
-                <Link href={dashboardHref} onClick={() => setMobileOpen(false)}>
-                  Dashboard
-                </Link>
-              ) : (
-                <Link href="/login" onClick={() => setMobileOpen(false)}>
-                  Sign In
-                </Link>
-              )}
-            </Button>
-            <Button asChild variant="outline" size="sm">
-              <Link href="/partner-register" onClick={() => setMobileOpen(false)}>
-                Partner KYC
-              </Link>
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              className="col-span-2"
-              onClick={() => {
-                setMobileOpen(false);
-                onOpenCallback();
-              }}
-            >
-              Request Callback
-            </Button>
+            <div className="mt-3 grid grid-cols-1 gap-2 border-t border-border pt-3">
+              <Button asChild variant="outline" size="sm">
+                {isAuthenticated ? (
+                  <Link href={dashboardHref} onClick={() => setMobileOpen(false)}>
+                    Dashboard
+                  </Link>
+                ) : (
+                  <Link href="/login" onClick={() => setMobileOpen(false)}>
+                    Sign In
+                  </Link>
+                )}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setMobileOpen(false);
+                  onOpenCallback();
+                }}
+              >
+                Request Callback
+              </Button>
+            </div>
           </div>
-        </div>
-      ) : null}
-    </header >
+        ) : null}
+      </header>
     </>
   );
 }

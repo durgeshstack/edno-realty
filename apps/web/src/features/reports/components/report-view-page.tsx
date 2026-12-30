@@ -148,7 +148,7 @@ export function ReportViewPage({ reportSlug }: { reportSlug: string }): React.JS
     [cities],
   );
   const builderOptions = React.useMemo<DropdownOption<string>[]>(
-    () => builders.map((b) => ({ value: String(b.id), label: b.name })),
+    () => builders.map((b) => ({ value: String(b.id), label: b.name.toUpperCase() })),
     [builders],
   );
   const projectOptions = React.useMemo<DropdownOption<string>[]>(

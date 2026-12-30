@@ -52,7 +52,7 @@ import {
   getStoredReferralCode,
 } from '@/features/customer-enquiry/utils/referral';
 import { ApiClientError, resolveMediaUrl } from '@/lib/api-client';
-import { cn } from '@/lib/utils';
+import { cn, formatProjectName } from '@/lib/utils';
 import {
   fetchProjectMap,
   fetchProjectMedia,
@@ -388,7 +388,7 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                   {detail.city.name}
                 </Link>
                 <span aria-hidden="true">/</span>
-                <span className="text-foreground">{detail.name}</span>
+                <span className="text-foreground">{formatProjectName(detail.name)}</span>
               </nav>
 
               <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end lg:gap-8">
@@ -420,7 +420,7 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                   </div>
 
                   <h1 className="text-3xl font-bold leading-tight tracking-tight text-foreground md:text-[40px]">
-                    {detail.name}
+                    {formatProjectName(detail.name)}
                   </h1>
                   <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground md:text-base">
                     By <span className="font-bold text-foreground">{detail.builder.name}</span>
@@ -462,7 +462,7 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
             {/* Stitch 9/3 Architectural Media Gallery */}
             <section aria-label="Property Gallery">
               <ProjectGallery
-                projectName={detail.name}
+                projectName={formatProjectName(detail.name)}
                 media={media}
                 onOpenDocument={(doc) => setActiveDoc(doc)}
               />
@@ -778,7 +778,7 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                     <h2 className="text-2xl font-bold tracking-tight text-foreground">Location</h2>
                   </div>
                   <ProjectMapPreview
-                    projectName={detail.name}
+                    projectName={formatProjectName(detail.name)}
                     location={detail.location}
                     cityName={detail.city.name}
                     mapData={mapQuery.data ?? null}
@@ -824,7 +824,7 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                     Schedule Site Visit
                   </h2>
                   <p className="text-sm text-muted-foreground">
-                    Guided tour of {detail.name} with our {detail.city.name} verification desk.
+                    Guided tour of {formatProjectName(detail.name)} with our {detail.city.name} verification desk.
                   </p>
                 </div>
 
@@ -1164,7 +1164,7 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                           {sp.cover_image_url ? (
                             <img
                               src={resolveMediaUrl(sp.cover_image_url)}
-                              alt={sp.name}
+                              alt={formatProjectName(sp.name)}
                               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                             />
                           ) : (
@@ -1191,7 +1191,7 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                           </div>
                           <Link href={buildProjectDetailHref(sp.id, sp.name)}>
                             <h3 className="truncate text-lg font-bold text-foreground transition-colors group-hover:text-gold-bronze">
-                              {sp.name}
+                              {formatProjectName(sp.name)}
                             </h3>
                           </Link>
                           <p className="truncate text-xs text-muted-foreground">
@@ -1311,7 +1311,7 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
         <ShareProjectModal
           open={shareOpen}
           onOpenChange={setShareOpen}
-          projectName={detail.name}
+          projectName={formatProjectName(detail.name)}
           shareUrl={detail.share_url}
         />
       ) : null}
@@ -1323,7 +1323,7 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
           onOpenChange={setEnquiryOpen}
           mode={enquiryMode}
           projectId={detail.id}
-          projectName={detail.name}
+          projectName={formatProjectName(detail.name)}
         />
       ) : null}
 

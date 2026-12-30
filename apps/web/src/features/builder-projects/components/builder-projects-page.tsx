@@ -42,6 +42,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { resolveMediaUrl } from '@/lib/api-client';
+import { formatProjectName } from '@/lib/utils';
 import {
   extractFieldErrors,
   FIELD_ERROR_CLASS,
@@ -460,7 +461,7 @@ export function BuilderProjectsPage(): React.JSX.Element {
                     {p.cover_image_url ? (
                       <img
                         src={resolveMediaUrl(p.cover_image_url)}
-                        alt={p.name}
+                        alt={formatProjectName(p.name)}
                         className="h-full w-full object-cover"
                       />
                     ) : (
@@ -486,7 +487,7 @@ export function BuilderProjectsPage(): React.JSX.Element {
                       href={`/builder/projects/${p.id}`}
                       className="block truncate text-base font-semibold text-foreground hover:text-primary hover:underline"
                     >
-                      {p.name}
+                      {formatProjectName(p.name)}
                     </Link>
                     <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
                       <MapPin className="h-3.5 w-3.5 shrink-0" />

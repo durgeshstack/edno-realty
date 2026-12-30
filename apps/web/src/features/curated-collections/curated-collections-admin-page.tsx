@@ -16,7 +16,7 @@ import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ApiClientError } from '@/lib/api-client';
-import { cn } from '@/lib/utils';
+import { cn, formatProjectName } from '@/lib/utils';
 import {
   assignProjectToCollection,
   fetchAdminCuratedCollections,
@@ -254,7 +254,7 @@ export function CuratedCollectionsAdminPage(): React.JSX.Element {
                     </span>
                     <div className="min-w-0">
                       <p className="truncate font-semibold text-foreground">
-                        {item.project_name}
+                        {formatProjectName(item.project_name)}
                       </p>
                       <p className="truncate text-xs text-muted-foreground">
                         {item.project_code} · {item.builder_name}

@@ -11,7 +11,7 @@ import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/utils';
+import { cn, formatProjectName } from '@/lib/utils';
 import {
   builderInventoryApi,
   type BuilderInventoryFiltersResponse,
@@ -229,7 +229,7 @@ export function BuilderChangeRequestsPage(): React.JSX.Element {
                 <React.Fragment key={r.id}>
                   <tr>
                     <td className="p-3 font-mono font-semibold">{r.unit_number}</td>
-                    <td className="p-3">{r.project_name || '—'}</td>
+                    <td className="p-3">{r.project_name ? formatProjectName(r.project_name) : '—'}</td>
                     <td className="p-3 capitalize">{r.change_type.replace('_', ' ')}</td>
                     <td className="p-3 font-medium tabular-nums">{summarizeValues(r)}</td>
                     <td className="p-3">

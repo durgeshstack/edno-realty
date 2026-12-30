@@ -26,6 +26,7 @@ import { Pagination } from '@/components/common/pagination';
 import { EmptyState, ErrorState } from '@/components/common/states';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { useUrlState } from '@/hooks/use-url-state';
+import { formatProjectName } from '@/lib/utils';
 import {
   fetchDiscoveryCities,
   fetchDiscoveryFilters,
@@ -170,7 +171,7 @@ export function DiscoveryHomePage() {
   );
 
   const page = Math.max(1, parsePositiveInt(searchParams.get('page')) ?? 1);
-  const viewMode: 'list' | 'map' = searchParams.get('view') === 'list' ? 'list' : 'map';
+  const viewMode: 'list' | 'map' = searchParams.get('view') === 'map' ? 'map' : 'list';
 
   // Local input text synced from URL so typing stays instantaneous
   const [searchText, setSearchText] = React.useState(originName || urlQuery);
@@ -398,7 +399,7 @@ export function DiscoveryHomePage() {
   };
 
   const handleEnquireFromCard = (project: DiscoveryProjectCardItem) => {
-    setOtpEnquiryProject({ id: project.id, name: project.name });
+    setOtpEnquiryProject({ id: project.id, name: formatProjectName(project.name) });
     setOtpEnquiryOpen(true);
   };
 
@@ -1090,7 +1091,7 @@ export function DiscoveryHomePage() {
       <footer className="border-t border-border bg-surface-low text-foreground">
         <div className="mx-auto grid max-w-[1360px] grid-cols-1 gap-8 px-4 py-12 md:grid-cols-3 md:px-6 lg:px-8">
           <div className="space-y-3">
-            <EdnoLogo variant="horizontal" className="h-6" />
+            <EdnoLogo variant="horizontal" className="h-8" />
             <p className="max-w-sm text-[13px] leading-relaxed text-muted-foreground">
               India&apos;s dual-verified real estate discovery portal. Built for architectural
               transparency — all bookings are finalized offline at the builder&apos;s office with
@@ -1161,7 +1162,7 @@ export function DiscoveryHomePage() {
         onOpenChange={setDetailOpen}
         onEnquire={(project) => {
           setDetailOpen(false);
-          openEnquiry(`${project.name} (${project.cityName})`, project.cityId);
+          openEnquiry(`${formatProjectName(project.name)} (${project.cityName})`, project.cityId);
         }}
       />
 

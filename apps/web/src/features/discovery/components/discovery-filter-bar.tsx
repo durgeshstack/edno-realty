@@ -227,7 +227,7 @@ export function DiscoveryFilterBar({
       { value: 'all', label: 'All Builders' },
       ...(filtersData?.builders ?? []).map((b) => ({
         value: String(b.id),
-        label: b.name,
+        label: b.name.toUpperCase(),
       })),
     ],
     [filtersData],

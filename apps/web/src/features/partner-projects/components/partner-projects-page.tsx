@@ -21,7 +21,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { encodeRouteId } from '@/lib/url-id';
-import { cn } from '@/lib/utils';
+import { cn, formatProjectName } from '@/lib/utils';
 import {
   partnerProjectsApi,
   type PartnerProjectFiltersResponse,
@@ -132,7 +132,7 @@ export function PartnerProjectsPage(): React.JSX.Element {
       { value: 'all', label: 'All Builders' },
       ...(filtersData?.builders ?? []).map((b) => ({
         value: String(b.id),
-        label: b.name,
+        label: b.name.toUpperCase(),
       })),
     ],
     [filtersData],
@@ -147,7 +147,7 @@ export function PartnerProjectsPage(): React.JSX.Element {
           href={`/partner/projects/${encodeRouteId(row.id)}`}
           className="font-medium text-primary hover:underline"
         >
-          {row.name}
+          {formatProjectName(row.name)}
         </Link>
       ),
     },
@@ -345,7 +345,7 @@ export function PartnerProjectsPage(): React.JSX.Element {
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h2 className="text-base font-semibold text-foreground">{p.name}</h2>
+                      <h2 className="text-base font-semibold text-foreground">{formatProjectName(p.name)}</h2>
                       <p className="text-xs text-muted-foreground">
                         {p.builder.name} · {p.city.name}
                       </p>

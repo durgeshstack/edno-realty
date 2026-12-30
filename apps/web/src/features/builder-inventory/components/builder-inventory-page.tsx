@@ -18,6 +18,7 @@ import { StaticDropdown } from '@/components/common/static-dropdown';
 import { feedbackModal } from '@/components/common/feedback-modal';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/states';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
+import { formatProjectName } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -324,7 +325,7 @@ export function BuilderInventoryPage() {
                             href={`/builder/projects/${r.project_id}`}
                             className="font-semibold text-foreground hover:text-primary hover:underline"
                           >
-                            {r.project_name}
+                            {formatProjectName(r.project_name)}
                           </Link>
                           <p className="text-[11px] text-muted-foreground">
                             {r.project_code}
@@ -435,7 +436,7 @@ export function BuilderInventoryPage() {
           <DialogHeader>
             <DialogTitle>Update Variant Inventory</DialogTitle>
             <DialogDescription>
-              {editing ? `${editing.project_name} · ${editing.variant_name}` : ''}
+              {editing ? `${formatProjectName(editing.project_name)} · ${editing.variant_name}` : ''}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={(e) => void handleSave(e)} className="grid grid-cols-2 gap-3">

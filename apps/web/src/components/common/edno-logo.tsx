@@ -27,20 +27,29 @@ export function EdnoLogo({
       ? '/images/logo/edno-symbol-white-transparent.svg'
       : '/images/logo/edno-horizontal-white-transparent.svg';
 
-  const defaultSize = variant === 'symbol' ? 'h-8 w-8' : 'h-8 w-auto';
+  const defaultSize = variant === 'symbol' ? 'h-10 w-10' : 'h-10 w-auto';
+  const imgSize = variant === 'symbol' ? 'h-full w-full' : 'h-full w-auto';
 
   return (
-    <span className={cn('inline-flex shrink-0 items-center', className)}>
+    <span className={cn('relative inline-flex shrink-0 items-center', defaultSize, className)}>
       <img
         src={lightSrc}
         alt={alt}
-        className={cn(defaultSize, 'object-contain dark:hidden')}
+        className={cn(imgSize, 'object-contain dark:hidden')}
       />
       <img
         src={darkSrc}
         alt={alt}
-        className={cn(defaultSize, 'hidden object-contain dark:block')}
+        className={cn(imgSize, 'hidden object-contain dark:block')}
       />
+      {variant === 'horizontal' ? (
+        <span
+          aria-hidden="true"
+          className="ml-0.5 inline-flex h-[13px] w-[13px] shrink-0 self-start items-center justify-center rounded-full border border-[#0F2C4C]/85 text-[6px] font-extrabold leading-none tracking-tighter text-[#0F2C4C] dark:border-white/85 dark:text-white"
+        >
+          TM
+        </span>
+      ) : null}
     </span>
   );
 }

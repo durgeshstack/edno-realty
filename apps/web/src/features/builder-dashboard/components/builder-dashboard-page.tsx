@@ -24,7 +24,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
+import { cn, formatProjectName } from '@/lib/utils';
 import {
   builderDashboardApi,
   type BuilderActivityFeedResponse,
@@ -195,7 +195,7 @@ export function BuilderDashboardPage(): React.JSX.Element {
       delta: summary?.kpi.total_projects.delta_percent ?? null,
       href: '/builder/projects',
       icon: FolderKanban,
-      iconClass: 'text-brand-foreground',
+      iconClass: 'text-gold-bronze',
     },
     {
       label: 'Units',
@@ -366,7 +366,7 @@ export function BuilderDashboardPage(): React.JSX.Element {
             className="flex flex-col gap-1 rounded border border-border bg-surface-low p-4 transition-colors hover:border-gold/60"
           >
             <span className="text-xs text-muted-foreground">Bookings Pending</span>
-            <span className="text-xl font-bold text-brand-foreground tabular-nums">
+            <span className="text-xl font-bold text-foreground tabular-nums">
               {summary ? summary.pending_actions.bookings_pending_confirmation : '—'}
             </span>
           </Link>
@@ -416,13 +416,13 @@ export function BuilderDashboardPage(): React.JSX.Element {
                   <div className="space-y-0.5">
                     <Link
                       href={`/builder/bookings/${b.id}`}
-                      className="font-mono font-semibold text-brand-foreground hover:underline"
+                      className="font-mono font-semibold text-gold-bronze hover:underline"
                     >
                       {b.booking_code}
                     </Link>{' '}
                     <span className="font-medium text-foreground">
                       · {b.customer.name} · {b.unit.unit_number} ({b.unit.unit_type}) ·{' '}
-                      {b.project.name}
+                      {formatProjectName(b.project.name)}
                     </span>
                     <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
                       <span className="font-semibold text-foreground tabular-nums">
@@ -489,7 +489,7 @@ export function BuilderDashboardPage(): React.JSX.Element {
                 {
                   key: 'draft',
                   label: 'Draft',
-                  labelClass: 'text-brand-foreground',
+                  labelClass: 'text-gold-bronze',
                 },
                 {
                   key: 'rejected',
@@ -632,7 +632,7 @@ export function BuilderDashboardPage(): React.JSX.Element {
               {actionBooking.item.booking_code}
             </h3>
             <p className="text-xs text-muted-foreground">
-              {actionBooking.item.customer.name} · {actionBooking.item.project.name} ·{' '}
+              {actionBooking.item.customer.name} · {formatProjectName(actionBooking.item.project.name)} ·{' '}
               {actionBooking.item.unit.unit_number} ({formatInr(actionBooking.item.total_value)})
             </p>
             {actionBooking.mode === 'reject' ? (

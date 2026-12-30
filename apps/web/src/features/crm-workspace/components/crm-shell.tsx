@@ -14,6 +14,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { fetchCrmMe, type CrmProfileData } from '../api/crm-workspace.api';
 import { getCrmInitials } from '../utils/crm-constants';
 import { CcExecutiveBellButton, CcManagerBellButton, SalesExecutiveBellButton, SalesManagerBellButton } from './cc-manager-bell-button';
+import { groupCrmNavItems } from './crm-nav-groups';
 import { useCrmLayoutContext } from './crm-persistent-layout';
 
 export interface CrmNavItem {
@@ -171,61 +172,73 @@ export function CrmShell({
     );
   }
 
-  const renderNavItems = (closeMobile?: () => void) => (
-    <nav className="flex flex-col gap-1 p-2" aria-label={`${roleLabel} navigation`}>
-      {navItems.map((item) => {
-        const Icon = item.icon;
-        const active = item.id === activeNavId;
-        const classes = cn(
-          'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition-colors',
-          active
-            ? 'border border-gold/40 bg-gold-tint text-gold-tint-foreground'
-            : 'border border-transparent text-muted-foreground hover:bg-accent hover:text-accent-foreground',
-        );
+  const renderNavItems = (closeMobile?: () => void) => {
+    const groups = groupCrmNavItems(navItems, profile.role);
+    return (
+      <nav className="flex flex-col gap-3 p-2" aria-label={`${roleLabel} navigation`}>
+        {groups.map((group) => (
+          <div key={group.label || 'default'} className="space-y-1">
+            {group.label ? (
+              <p className="px-3 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                {group.label}
+              </p>
+            ) : null}
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              const active = item.id === activeNavId;
+              const classes = cn(
+                'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-semibold transition-colors',
+                active
+                  ? 'border border-gold/40 bg-gold-tint text-gold-tint-foreground'
+                  : 'border border-transparent text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+              );
 
-        if (item.href && !onSelectNav) {
-          return (
-            <Link key={item.id} href={item.href} onClick={closeMobile} className={classes}>
-              <Icon className={cn('h-4 w-4 shrink-0', active && 'text-gold')} />
-              <span className="truncate">{item.label}</span>
-            </Link>
-          );
-        }
+              if (item.href && !onSelectNav) {
+                return (
+                  <Link key={item.id} href={item.href} onClick={closeMobile} className={classes}>
+                    <Icon className={cn('h-4 w-4 shrink-0', active && 'text-gold')} />
+                    <span className="truncate">{item.label}</span>
+                  </Link>
+                );
+              }
 
-        if (item.href && item.href.startsWith('#')) {
-          return (
-            <a
-              key={item.id}
-              href={item.href}
-              onClick={() => {
-                onSelectNav?.(item.id);
-                closeMobile?.();
-              }}
-              className={classes}
-            >
-              <Icon className={cn('h-4 w-4 shrink-0', active && 'text-gold')} />
-              <span className="truncate">{item.label}</span>
-            </a>
-          );
-        }
+              if (item.href && item.href.startsWith('#')) {
+                return (
+                  <a
+                    key={item.id}
+                    href={item.href}
+                    onClick={() => {
+                      onSelectNav?.(item.id);
+                      closeMobile?.();
+                    }}
+                    className={classes}
+                  >
+                    <Icon className={cn('h-4 w-4 shrink-0', active && 'text-gold')} />
+                    <span className="truncate">{item.label}</span>
+                  </a>
+                );
+              }
 
-        return (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => {
-              onSelectNav?.(item.id);
-              closeMobile?.();
-            }}
-            className={classes}
-          >
-            <Icon className={cn('h-4 w-4 shrink-0', active && 'text-gold')} />
-            <span className="truncate">{item.label}</span>
-          </button>
-        );
-      })}
-    </nav>
-  );
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectNav?.(item.id);
+                    closeMobile?.();
+                  }}
+                  className={classes}
+                >
+                  <Icon className={cn('h-4 w-4 shrink-0', active && 'text-gold')} />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </nav>
+    );
+  };
 
   return (
     <div className="flex min-h-screen bg-portal-surface text-foreground">

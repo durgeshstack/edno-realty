@@ -4,72 +4,72 @@
 
 @layer base {
   :root {
-    /* Edno Realty Design System — Light Mode */
-    --background: 210 40% 98%;          /* #F8FAFC surface */
-    --foreground: 222.2 47.4% 11.2%;    /* #0F172A on-surface */
+    /* Edno Realty Design System — Light Mode (matched to EDNO Navy #0F2C4C + Antique Gold #B88935 logo) */
+    --background: 40 28% 97.5%;          /* #FAF9F6 warm alabaster canvas */
+    --foreground: 212 67% 17.8%;         /* #0F2C4C EDNO logo deep navy */
 
-    --card: 0 0% 100%;                  /* #FFFFFF surface-container */
-    --card-foreground: 222.2 47.4% 11.2%;
+    --card: 0 0% 100%;                   /* #FFFFFF crisp elevated card */
+    --card-foreground: 212 67% 17.8%;    /* #0F2C4C */
 
-    --popover: 0 0% 100%;               /* #FFFFFF */
-    --popover-foreground: 222.2 47.4% 11.2%;
+    --popover: 0 0% 100%;                /* #FFFFFF */
+    --popover-foreground: 212 67% 17.8%; /* #0F2C4C */
 
-    --surface-low: 210 40% 96.1%;       /* #F1F5F9 recessed input wells */
-    --surface-high: 214.3 31.8% 91.4%;  /* #E2E8F0 */
-    --active-tint: 214 100% 97%;        /* #EFF6FF */
-    --active-tint-foreground: 222.2 47.4% 11.2%;
+    --surface-low: 40 23% 93.5%;         /* #F2EFE9 warm stone input well */
+    --surface-high: 39 24% 87.3%;        /* #E7E1D6 subtle elevated fill */
+    --active-tint: 40 65% 95.5%;         /* #FBF6EC soft champagne hover */
+    --active-tint-foreground: 212 67% 17.8%; /* #0F2C4C */
 
-    --primary: 222.2 47.4% 11.2%;       /* #0F172A */
-    --primary-foreground: 0 0% 100%;    /* #FFFFFF */
+    --primary: 212 67% 17.8%;            /* #0F2C4C EDNO logo deep navy */
+    --primary-foreground: 0 0% 100%;     /* #FFFFFF */
 
-    --secondary: 210 40% 96.1%;         /* #F1F5F9 */
-    --secondary-foreground: 222.2 47.4% 11.2%;
+    --secondary: 40 23% 93.5%;           /* #F2EFE9 */
+    --secondary-foreground: 212 67% 17.8%; /* #0F2C4C */
 
-    --muted: 210 40% 96.1%;             /* #F1F5F9 */
-    --muted-foreground: 215.4 19.3% 34.5%; /* #475569 on-surface-variant */
+    --muted: 40 23% 93.5%;               /* #F2EFE9 */
+    --muted-foreground: 212 19% 36.1%;   /* #4A5B6E slate-navy readable body */
 
-    --accent: 214 100% 97%;             /* #EFF6FF hover / subtle active */
-    --accent-foreground: 222.2 47.4% 11.2%;
+    --accent: 40 65% 95.5%;              /* #FBF6EC champagne hover */
+    --accent-foreground: 212 67% 17.8%;  /* #0F2C4C */
 
-    --brand-accent: 221.2 83.2% 53.3%;  /* #2563EB indigo-blue focus/selection */
+    --brand-accent: 38 55% 46.7%;        /* #B88935 EDNO logo antique gold */
     --brand-accent-foreground: 0 0% 100%;
 
     /* Semantic badge containers */
-    --indigo-container: 214 95% 93%;    /* #DBEAFE */
-    --indigo-container-foreground: 224.3 76.3% 48%; /* #1D4ED8 */
-    --emerald-container: 149 80% 90%;   /* #D1FAE5 */
-    --emerald-container-foreground: 162.9 93.5% 24.3%; /* #047857 */
-    --slate-container: 210 40% 96.1%;   /* #F1F5F9 */
-    --slate-container-foreground: 215.3 25% 26.7%; /* #334155 */
+    --indigo-container: 212 52% 92%;     /* #DFEAFA soft navy tint */
+    --indigo-container-foreground: 212 67% 22%; /* #123760 deep navy */
+    --emerald-container: 152 60% 90%;    /* #D4F4E6 soft emerald */
+    --emerald-container-foreground: 163 88% 19.8%; /* #065F46 forest emerald */
+    --slate-container: 40 20% 92%;       /* #EFECE6 warm stone */
+    --slate-container-foreground: 212 30% 26%; /* #2E4257 */
 
-    --destructive: 0 72.2% 50.6%;       /* #DC2626 */
+    --destructive: 0 72.2% 50.6%;        /* #DC2626 */
     --destructive-foreground: 0 0% 100%;
-    --error-container: 0 93.3% 94.1%;   /* #FEE2E2 */
+    --error-container: 0 93.3% 94.1%;    /* #FEE2E2 */
     --error-container-foreground: 0 73.7% 41.8%; /* #B91C1C */
 
-    --success: 162.9 93.5% 24.3%;       /* #047857 */
+    --success: 163 88% 19.8%;            /* #065F46 */
     --success-foreground: 0 0% 100%;
 
-    --warning: 38 92% 50%;
+    --warning: 38 85% 46%;
     --warning-foreground: 0 0% 100%;
 
-    /* Portal semantic tokens aligned with Edno Realty Design System */
-    --portal-surface: 210 40% 98%;
-    --portal-surface-low: 210 40% 96.1%;
-    --gold: 35 39% 54%;
-    --gold-bronze: 37 52% 31%;
-    --gold-tint: 32 100% 93%;
-    --gold-tint-foreground: 38 100% 13%;
-    --emerald-verified: 162.9 93.5% 24.3%;
-    --emerald-tint: 149 80% 90%;
-    --emerald-tint-foreground: 162.9 93.5% 24.3%;
+    /* Portal semantic tokens aligned with EDNO logo */
+    --portal-surface: 40 28% 97.5%;      /* #FAF9F6 */
+    --portal-surface-low: 40 23% 93.5%;  /* #F2EFE9 */
+    --gold: 38 55% 46.7%;                /* #B88935 EDNO logo antique gold */
+    --gold-bronze: 39 64% 33.1%;         /* #8B641E WCAG-safe bronze text */
+    --gold-tint: 42 64% 89%;             /* #F5EAD1 champagne badge */
+    --gold-tint-foreground: 39 72% 21.4%; /* #5E420F */
+    --emerald-verified: 163 88% 19.8%;   /* #065F46 */
+    --emerald-tint: 152 60% 90%;         /* #D4F4E6 */
+    --emerald-tint-foreground: 163 88% 19.8%;
 
-    --border: 214.3 31.8% 91.4%;        /* #E2E8F0 outline-variant */
-    --input: 214.3 31.8% 91.4%;         /* #E2E8F0 */
-    --outline: 215.4 16.3% 46.9%;       /* #64748B */
-    --ring: 221.2 83.2% 53.3%;          /* #2563EB */
+    --border: 39 21% 84.1%;              /* #DFD9CE warm hairline */
+    --input: 39 21% 84.1%;               /* #DFD9CE */
+    --outline: 212 16% 48%;              /* #677A8E */
+    --ring: 38 55% 46.7%;                /* #B88935 antique gold focus ring */
 
-    --radius: 0.5rem;                   /* 8px default */
+    --radius: 0.5rem;                    /* 8px default */
   }
 
   .dark {

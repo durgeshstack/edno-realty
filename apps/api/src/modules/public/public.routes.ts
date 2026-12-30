@@ -28,9 +28,18 @@ const earlyAccessSchema = z.object({
   role: z.enum(['customer', 'builder', 'partner']),
   full_name: z.string().trim().min(2, 'Full name is required').max(200),
   email: z.string().trim().email('Valid email is required').max(255),
+  contact_email: z.string().trim().email('Valid contact email is required').max(255).optional(),
   phone: z.string().trim().max(20).optional().default(''),
   city_id: z.coerce.number().int().positive().optional(),
+  city_ids: z.array(z.coerce.number().int().positive()).optional(),
   company_name: z.string().trim().max(200).optional().default(''),
+  builder_type: z
+    .enum(['international', 'national', 'regional', 'local'])
+    .optional()
+    .default('local'),
+  gstin: z.string().trim().max(15).optional().default(''),
+  pan: z.string().trim().max(10).optional().default(''),
+  rera_number: z.string().trim().max(100).optional().default(''),
   notes: z.string().trim().max(1000).optional().default(''),
 });
 
@@ -296,10 +305,13 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
           .insert({
             builder_code: builderCode,
             name: builderName,
-            type: 'local',
+            type: input.builder_type ?? 'local',
+            gstin: input.gstin ? input.gstin.toUpperCase() : null,
+            pan: input.pan ? input.pan.toUpperCase() : null,
+            rera_number: input.rera_number ? input.rera_number.trim() : null,
             authorized_contact: input.full_name,
             contact_mobile: cleanMobile,
-            contact_email: cleanEmail,
+            contact_email: (input.contact_email ?? cleanEmail).toLowerCase(),
             login_email: cleanEmail,
             password_hash: passwordHash,
             status: 'pending_setup',
@@ -312,10 +324,16 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
           .returning<{ id: number }[]>('id');
 
         const builderId = Number(insertedBuilder?.id);
-        await trx('builder_city_mappings')
-          .insert({ builder_id: builderId, city_id: targetCityId, status: 'active' })
-          .onConflict(['builder_id', 'city_id'])
-          .ignore();
+        const targetCityIds =
+          input.city_ids && input.city_ids.length > 0
+            ? Array.from(new Set(input.city_ids))
+            : [targetCityId];
+        for (const cid of targetCityIds) {
+          await trx('builder_city_mappings')
+            .insert({ builder_id: builderId, city_id: cid, status: 'active' })
+            .onConflict(['builder_id', 'city_id'])
+            .ignore();
+        }
 
         await trx('audit_logs').insert({
           user_type: 'builder',
@@ -416,7 +434,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
           builderCode: outcome.builderCode,
           loginEmail: cleanEmail,
           inviteUrl: `${appUrl}/builder-invite/${outcome.inviteToken}`,
-          loginUrl: `${appUrl}/login`,
+          loginUrl: `${appUrl}/builders`,
           expiresHours: 48,
         }),
         metadata: { builderId: outcome.entity_id, builderCode: outcome.builderCode },
