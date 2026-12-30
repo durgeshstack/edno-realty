@@ -20,7 +20,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { ApiClientError } from '@/lib/api-client';
-import { AnimatedFestiveIcon } from './festive-banner';
+import { FestiveLogo } from './festive-logo';
 import {
   createFestiveCampaignApi,
   deleteFestiveCampaignApi,
@@ -244,14 +244,15 @@ export function FestiveThemesAdminPage() {
           {campaigns.map((c) => (
             <Card key={c.id} className="flex flex-col overflow-hidden">
               <div
-                className="relative flex h-16 items-center justify-center gap-2 overflow-hidden border-b border-border bg-surface-low px-4"
+                className="relative flex h-20 items-center justify-center gap-2 overflow-hidden border-b border-border bg-card px-4"
                 style={{ borderTop: `3px solid ${c.accent_color || '#EAB308'}` }}
               >
-                <AnimatedFestiveIcon themeKey={c.theme_key} gifUrl={c.banner_image_url} />
-                <span className="truncate text-sm font-bold text-foreground">
-                  {c.banner_headline || c.name}
-                </span>
-                <AnimatedFestiveIcon themeKey={c.theme_key} gifUrl={c.banner_image_url} />
+                <FestiveLogo
+                  variant={c.logo_variant}
+                  themeKey={c.theme_key}
+                  title={c.banner_headline || c.name}
+                  className="h-11"
+                />
               </div>
 
               <div className="flex items-center justify-between p-4">
@@ -303,14 +304,15 @@ export function FestiveThemesAdminPage() {
 
           <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
             <div
-              className="flex items-center justify-center gap-2 rounded-md border border-border bg-card py-2.5 text-center"
+              className="flex items-center justify-center rounded-md border border-border bg-card py-3"
               style={{ borderTopWidth: '2px', borderTopColor: previewInferred.accent_color }}
             >
-              <AnimatedFestiveIcon themeKey={previewInferred.theme_key} />
-              <span className="text-sm font-bold text-foreground">
-                {title.trim() || 'Happy Diwali'}
-              </span>
-              <AnimatedFestiveIcon themeKey={previewInferred.theme_key} />
+              <FestiveLogo
+                variant={previewInferred.logo_variant}
+                themeKey={previewInferred.theme_key}
+                title={title.trim() || 'Happy New Year | 2027'}
+                className="h-11"
+              />
             </div>
 
             <div className="space-y-1.5">
@@ -319,10 +321,14 @@ export function FestiveThemesAdminPage() {
                 id="fc-title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Happy Holi, Happy Diwali, Happy New Year 2027"
+                placeholder="e.g. Happy New Year | 2027, Happy Holi, Happy Diwali"
                 autoFocus
                 required
               />
+              <p className="text-[11px] text-muted-foreground">
+                Use <code className="rounded bg-muted px-1">|</code> to split into two lines inside
+                the animated logo (e.g. Happy New Year | 2027).
+              </p>
             </div>
 
             <DialogFooter>

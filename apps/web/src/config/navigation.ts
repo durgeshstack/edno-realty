@@ -28,6 +28,7 @@ import {
   Bell,
   Briefcase,
   Handshake,
+  Megaphone,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -521,6 +522,12 @@ export function getBuilderSidebarConfig(builderName = 'Builder Portal'): Sidebar
             href: '/builder/lead-charges',
             icon: Banknote,
           },
+          {
+            id: 'builder-advertisements',
+            label: 'Advertisement Management',
+            href: '/builder/advertisements',
+            icon: Megaphone,
+          },
         ],
       },
       {
@@ -621,6 +628,12 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
             label: 'Festive Themes',
             href: '/super-admin/festive-themes',
             icon: Palette,
+          },
+          {
+            id: 'sa-advertisements',
+            label: 'Advertisement Management',
+            href: '/super-admin/advertisements',
+            icon: Megaphone,
           },
         ],
       },

@@ -47,6 +47,11 @@ import {
   festiveCampaignsAdminRoutes,
   festiveCampaignsPublicRoutes,
 } from './modules/festive-campaigns/festive-campaigns.routes.js';
+import {
+  advertisementsAdminRoutes,
+  advertisementsBuilderRoutes,
+  advertisementsPublicRoutes,
+} from './modules/advertisements/advertisements.routes.js';
 import { publicNewsRoutes } from './modules/news/news.routes.js';
 import {
   curatedCollectionsAdminRoutes,
@@ -319,6 +324,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(festiveCampaignsPublicRoutes, {
     prefix: `${env.API_PREFIX}/public`,
   });
+  await app.register(advertisementsPublicRoutes, {
+    prefix: `${env.API_PREFIX}/public`,
+  });
   await app.register(publicNewsRoutes, {
     prefix: `${env.API_PREFIX}/public`,
   });
@@ -330,6 +338,12 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
   await app.register(festiveCampaignsAdminRoutes, {
     prefix: `${env.API_PREFIX}/super-admin/festive-campaigns`,
+  });
+  await app.register(advertisementsAdminRoutes, {
+    prefix: `${env.API_PREFIX}/super-admin/advertisements`,
+  });
+  await app.register(advertisementsBuilderRoutes, {
+    prefix: `${env.API_PREFIX}/builder/advertisements`,
   });
   await app.register(builderDashboardRoutes, { prefix: `${env.API_PREFIX}/builder/dashboard` });
   await app.register(builderInventoryRoutes, { prefix: `${env.API_PREFIX}/builder/inventory` });

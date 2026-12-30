@@ -135,10 +135,13 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const file = await storageService.downloadFile(fileId);
+    const safeName = file.originalName.replace(/"/g, '');
     return reply
+      .removeHeader('X-Frame-Options')
       .header('Content-Type', file.mimeType)
-      .header('Content-Disposition', `inline; filename="${file.originalName}"`)
+      .header('Content-Disposition', `inline; filename="${safeName}"`)
       .header('Cross-Origin-Resource-Policy', 'cross-origin')
+      .header('Content-Security-Policy', "frame-ancestors 'self' http://localhost:3000 https://ednorealty.com https://*.ednorealty.com")
       .header('Cache-Control', 'private, max-age=300')
       .send(file.buffer);
   });

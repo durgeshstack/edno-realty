@@ -1336,44 +1336,86 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
             </DialogTitle>
           </DialogHeader>
           {activeDoc ? (
-            <div className="space-y-3">
-              <div className="flex h-[65vh] items-center justify-center overflow-hidden rounded-xl border border-border bg-portal-surface-low">
-                {/\.(jpe?g|png|webp)$/i.test(activeDoc.file_name || activeDoc.url || '') ? (
-                  <img
-                    src={resolveMediaUrl(activeDoc.signed_url || activeDoc.url)}
-                    alt={activeDoc.label || activeDoc.file_name || 'Project media'}
-                    className="h-full w-full object-contain"
-                  />
-                ) : (
-                  <iframe
-                    src={resolveMediaUrl(activeDoc.signed_url || activeDoc.url)}
-                    title={activeDoc.label || 'Document preview'}
-                    className="h-full w-full"
-                  />
-                )}
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button asChild variant="outline" size="sm">
-                  <a
-                    href={resolveMediaUrl(activeDoc.signed_url || activeDoc.url)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Open in New Tab
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </a>
-                </Button>
-                <Button asChild size="sm">
-                  <a
-                    href={resolveMediaUrl(activeDoc.signed_url || activeDoc.url)}
-                    download={activeDoc.file_name || undefined}
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    Download
-                  </a>
-                </Button>
-              </div>
-            </div>
+            (() => {
+              const docUrl = resolveMediaUrl(activeDoc.signed_url || activeDoc.url);
+              const nameOrUrl = activeDoc.file_name || activeDoc.url || '';
+              const isImage = /\.(jpe?g|png|webp|gif)$/i.test(nameOrUrl);
+              const isOffice = /\.(pptx?|xlsx?|docx?|csv)(\?|#|$)/i.test(nameOrUrl);
+              const isPdf =
+                /\.pdf(\?|#|$)/i.test(nameOrUrl) ||
+                (!isOffice &&
+                  (activeDoc.media_type === 'brochure' ||
+                    activeDoc.media_type === 'floor_plan'));
+              const isPublicHttps = /^https:\/\//i.test(docUrl);
+              const officeEmbedUrl =
+                isOffice && isPublicHttps
+                  ? `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(docUrl)}`
+                  : null;
+
+              return (
+                <div className="space-y-3">
+                  <div className="flex h-[65vh] items-center justify-center overflow-hidden rounded-xl border border-border bg-portal-surface-low">
+                    {isImage ? (
+                      <img
+                        src={docUrl}
+                        alt={activeDoc.label || activeDoc.file_name || 'Project media'}
+                        className="h-full w-full object-contain"
+                      />
+                    ) : isPdf ? (
+                      <iframe
+                        src={docUrl}
+                        title={activeDoc.label || 'PDF preview'}
+                        className="h-full w-full bg-white"
+                      />
+                    ) : officeEmbedUrl ? (
+                      <iframe
+                        src={officeEmbedUrl}
+                        title={activeDoc.label || 'Document preview'}
+                        className="h-full w-full bg-white"
+                      />
+                    ) : isOffice ? (
+                      <div className="flex max-w-sm flex-col items-center gap-3 px-6 text-center">
+                        <FileText className="h-12 w-12 text-gold" />
+                        <p className="text-sm font-semibold text-foreground">
+                          {activeDoc.file_name || activeDoc.label || 'Office Document'}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Browser cannot preview local PPT/Excel/Word files inline. Click{' '}
+                          <strong>Download</strong> below to open it in Microsoft Office or LibreOffice.
+                        </p>
+                      </div>
+                    ) : (
+                      <iframe
+                        src={docUrl}
+                        title={activeDoc.label || 'Document preview'}
+                        className="h-full w-full bg-white"
+                      />
+                    )}
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <Button asChild variant="outline" size="sm">
+                      <a
+                        href={docUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Open in New Tab
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </Button>
+                    <Button asChild size="sm">
+                      <a
+                        href={docUrl}
+                        download={activeDoc.file_name || undefined}
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Download
+                      </a>
+                    </Button>
+                  </div>
+                </div>
+              );
+            })()
           ) : null}
         </DialogContent>
       </Dialog>

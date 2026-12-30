@@ -46,6 +46,8 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https: http://localhost:4000",
+  "media-src 'self' data: blob: https: http://localhost:4000",
+  "frame-src 'self' blob: data: https: http://localhost:4000",
   "connect-src 'self' http://localhost:4000 ws://localhost:3000 https://api.ednorealty.com https://maps.googleapis.com https://ipwho.is https://tile.openstreetmap.org",
   "frame-ancestors 'self'",
   "base-uri 'self'",

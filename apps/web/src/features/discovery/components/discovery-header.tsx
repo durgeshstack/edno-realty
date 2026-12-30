@@ -6,7 +6,6 @@ import { Menu, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { ThemeSwitcher } from '@/components/common/theme-switcher';
-import { FestiveBanner } from '@/features/festive-themes/festive-banner';
 import { FestiveLogo } from '@/features/festive-themes/festive-logo';
 import { FestiveNavbarOverlay } from '@/features/festive-themes/festive-navbar-overlay';
 import { useActiveFestiveCampaign } from '@/features/festive-themes/use-active-festive-campaign';
@@ -48,7 +47,6 @@ export function DiscoveryHeader({
 
   return (
     <>
-      <FestiveBanner campaign={festiveCampaign} placement="top_ribbon" />
       <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md">
         <FestiveNavbarOverlay campaign={festiveCampaign} />
         <div className="relative z-10 mx-auto flex h-16 max-w-[1360px] items-center justify-between gap-4 px-4 md:px-6 lg:px-8">
@@ -56,8 +54,10 @@ export function DiscoveryHeader({
             <Link href="/" className="flex shrink-0 items-center" aria-label="EDNO Realty Home">
               <FestiveLogo
                 variant={festiveCampaign?.logo_variant}
+                themeKey={festiveCampaign?.theme_key}
+                title={festiveCampaign?.banner_headline || festiveCampaign?.name}
                 customLogoUrl={festiveCampaign?.custom_logo_url}
-                className="h-9 md:h-10"
+                className="h-11 md:h-12"
               />
             </Link>
 
