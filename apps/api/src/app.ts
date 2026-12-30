@@ -57,6 +57,10 @@ import {
   projectFaqsBuilderRoutes,
   projectFaqsPublicRoutes,
 } from './modules/project-faqs/project-faqs.routes.js';
+import {
+  reviewsAdminRoutes,
+  reviewsPublicRoutes,
+} from './modules/reviews/reviews.routes.js';
 import { publicNewsRoutes } from './modules/news/news.routes.js';
 import {
   curatedCollectionsAdminRoutes,
@@ -335,6 +339,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(projectFaqsPublicRoutes, {
     prefix: `${env.API_PREFIX}/public`,
   });
+  await app.register(reviewsPublicRoutes, {
+    prefix: `${env.API_PREFIX}/public`,
+  });
   await app.register(publicNewsRoutes, {
     prefix: `${env.API_PREFIX}/public`,
   });
@@ -358,6 +365,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
   await app.register(projectFaqsAdminRoutes, {
     prefix: `${env.API_PREFIX}/admin/faqs`,
+  });
+  await app.register(reviewsAdminRoutes, {
+    prefix: `${env.API_PREFIX}/admin/reviews`,
   });
   await app.register(builderDashboardRoutes, { prefix: `${env.API_PREFIX}/builder/dashboard` });
   await app.register(builderInventoryRoutes, { prefix: `${env.API_PREFIX}/builder/inventory` });

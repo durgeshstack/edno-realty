@@ -5,6 +5,7 @@ import {
   NotFoundError,
 } from '../../core/errors/index.js';
 import { notificationService } from '../../core/notifications/index.js';
+import { triggerBookingReviewInvites } from '../reviews/reviews.service.js';
 import {
   resolveBuilderScope,
   type BuilderScope,
@@ -506,6 +507,7 @@ export async function confirmBuilderBooking(
 
   // Notify CRM / City & Super Admins asynchronously
   setImmediate(() => {
+    void triggerBookingReviewInvites(bookingId);
     void (async () => {
       const admins = await db('users as u')
         .join('roles as r', 'r.id', 'u.role_id')

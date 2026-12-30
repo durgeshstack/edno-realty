@@ -30,6 +30,7 @@ import {
   Handshake,
   Megaphone,
   MessageCircleQuestion,
+  Star,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -264,6 +265,12 @@ export function getCityAdminSidebarConfig(cityName = 'Jaipur'): SidebarConfig {
             label: 'Project FAQs',
             href: '/city-admin/faqs',
             icon: MessageCircleQuestion,
+          },
+          {
+            id: 'city-reviews',
+            label: 'Reviews & Ratings',
+            href: '/city-admin/reviews',
+            icon: Star,
           },
         ],
       },
@@ -667,6 +674,12 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
             label: 'Project FAQs',
             href: '/super-admin/faqs',
             icon: MessageCircleQuestion,
+          },
+          {
+            id: 'sa-reviews',
+            label: 'Reviews & Ratings',
+            href: '/super-admin/reviews',
+            icon: Star,
           },
         ],
       },

@@ -31,6 +31,7 @@ import { fetchDiscoveryCities } from '@/features/discovery/api/discovery.api';
 import { DiscoveryHeader } from '@/features/discovery/components/discovery-header';
 import { FestivalPosterHost } from '@/features/festival-posters/festival-poster-host';
 import { ProjectFaqsSection } from '@/features/project-faqs/project-faqs-section';
+import { ProjectReviewsSection } from '@/features/reviews/project-reviews-section';
 import {
   formatAreaRangeSqft,
   formatAvailabilityLabel,
@@ -1126,6 +1127,14 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                 </p>
               </aside>
             </div>
+
+            {/* Verified Ratings & Reviews */}
+            <ProjectReviewsSection
+              projectId={detail.id}
+              projectName={detail.name}
+              builderId={detail.builder.id}
+              builderName={detail.builder.name}
+            />
 
             {/* Project Buyer Q&A / FAQs */}
             <ProjectFaqsSection projectId={detail.id} projectName={detail.name} />

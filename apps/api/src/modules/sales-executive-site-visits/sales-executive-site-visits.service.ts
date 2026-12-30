@@ -13,6 +13,7 @@ import { maskMobileNumber } from '../cc-manager-leads/cc-manager-leads.repositor
 import type { SeScope } from '../sales-executive-dashboard/sales-executive-dashboard.service.js';
 import { SE_CALL_BLOCKED_TERMINAL_STATUSES, SE_MAX_RESCHEDULE_COUNT } from '../sales-executive-leads/sales-executive-leads.constants.js';
 import { salesExecutiveLeadsService } from '../sales-executive-leads/sales-executive-leads.service.js';
+import { triggerSiteVisitReviewInvite } from '../reviews/reviews.service.js';
 import {
   SE_SOURCE_DISPLAY,
   SE_SV_CACHE_TTL,
@@ -570,6 +571,12 @@ export class SalesExecutiveSiteVisitsService {
     }
 
     await this.invalidateCache(scope.execId);
+
+    // Send verified review invitation for completed visits (skip no-shows)
+    if (input.outcome !== 'no_show') {
+      void triggerSiteVisitReviewInvite(svId);
+    }
+
     return {
       ...res,
       lead_status_updated_to: input.outcome === 'no_show' ? 'follow_up' : res.lead_status_updated_to,
