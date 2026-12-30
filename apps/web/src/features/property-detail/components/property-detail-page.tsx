@@ -26,6 +26,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { EdnoLogo } from '@/components/common/edno-logo';
+import { AmenitiesGrid } from '@/components/common/amenities-grid';
 import { ErrorState } from '@/components/common/states';
 import { fetchDiscoveryCities } from '@/features/discovery/api/discovery.api';
 import { DiscoveryHeader } from '@/features/discovery/components/discovery-header';
@@ -596,37 +597,32 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                     {detail.amenities.length > 0 || detail.parking || detail.total_floors ? (
                       <div
                         className={cn(
-                          'space-y-3',
+                          'space-y-4',
                           (detail.description ||
                             (detail.key_highlights && detail.key_highlights.length > 0)) &&
                             'border-t border-border pt-5',
                         )}
                       >
-                        <h3 className="text-sm font-bold uppercase tracking-wider text-foreground">
-                          Amenities &amp; Highlights
-                        </h3>
-                        <div className="flex flex-wrap gap-2">
-                          {detail.amenities.map((amenity) => (
-                            <span
-                              key={amenity}
-                              className="rounded-lg border border-border bg-portal-surface-low px-3 py-1.5 text-xs font-medium text-foreground"
-                            >
-                              {amenity}
-                            </span>
-                          ))}
-                          {detail.parking ? (
-                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-portal-surface-low px-3 py-1.5 text-xs font-medium text-foreground">
-                              <Car className="h-3.5 w-3.5 text-gold" />
-                              {detail.parking}
-                            </span>
-                          ) : null}
-                          {detail.total_floors ? (
-                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-portal-surface-low px-3 py-1.5 text-xs font-medium text-foreground">
-                              <Layers className="h-3.5 w-3.5 text-gold" />
-                              {detail.total_floors} Floors
-                            </span>
-                          ) : null}
-                        </div>
+                        <AmenitiesGrid
+                          amenities={detail.amenities}
+                          projectName={formatProjectName(detail.name)}
+                        />
+                        {detail.parking || detail.total_floors ? (
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            {detail.parking ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-portal-surface-low px-3 py-1.5 text-xs font-medium text-foreground">
+                                <Car className="h-3.5 w-3.5 text-gold" />
+                                {detail.parking}
+                              </span>
+                            ) : null}
+                            {detail.total_floors ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-portal-surface-low px-3 py-1.5 text-xs font-medium text-foreground">
+                                <Layers className="h-3.5 w-3.5 text-gold" />
+                                {detail.total_floors} Floors
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : null}
                       </div>
                     ) : null}
                   </section>
@@ -650,6 +646,8 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
 
                   <ProjectVariantsSection
                     projectId={detail.id}
+                    projectName={detail.name}
+                    possessionLabel={formatPossessionStatus(detail.possession_date)}
                     onEnquire={() => openEnquiry('Enquire Now')}
                   />
 

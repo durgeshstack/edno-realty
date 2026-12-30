@@ -83,7 +83,10 @@ export async function listPartnerLeads(
     .join('customers as c', 'c.id', 'l.customer_id')
     .leftJoin('projects as p', 'p.id', 'l.project_id')
     .where('l.source_partner_id', scope.id)
-    .whereNull('l.deleted_at');
+    .whereNull('l.deleted_at')
+    .andWhere((qb) => {
+      qb.whereNull('p.billing_model').orWhereNot('p.billing_model', 'lead_sale');
+    });
 
   const apply = (qb: Knex.QueryBuilder) => {
     let q = qb;
@@ -214,6 +217,7 @@ export async function getPartnerLeadFilters(scope: PartnerScope) {
       ? await db('projects')
           .whereIn('city_id', cityIds)
           .where({ status: 'published' })
+          .whereNot('billing_model', 'lead_sale')
           .whereNull('deleted_at')
           .select('id', 'name', 'city_id')
           .orderBy('name', 'asc')
@@ -285,6 +289,9 @@ export async function submitPartnerLead(
     .first();
   if (!project) {
     throw new ForbiddenError('Selected project is not published in this city.');
+  }
+  if (String(project.billing_model ?? 'commission') === 'lead_sale') {
+    throw new ForbiddenError('Leads cannot be submitted for Lead Sale projects.');
   }
 
   // Rate limit: 50 leads/day per partner
@@ -464,6 +471,9 @@ export async function getPartnerLeadDetail(scope: PartnerScope, leadId: number) 
     .leftJoin('states as st', 'st.id', 'ci.state_id')
     .where('l.id', leadId)
     .whereNull('l.deleted_at')
+    .andWhere((qb) => {
+      qb.whereNull('p.billing_model').orWhereNot('p.billing_model', 'lead_sale');
+    })
     .select(
       'l.*',
       db.raw("NULLIF(TRIM(COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '')), '') AS customer_name"),

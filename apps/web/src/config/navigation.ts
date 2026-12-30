@@ -90,6 +90,8 @@ export function getRoleDashboardPath(role?: string | null): string {
       return '/builder/dashboard';
     case 'accountant':
       return '/accountant/dashboard';
+    case 'customer':
+      return '/account';
     default:
       return '/dashboard';
   }

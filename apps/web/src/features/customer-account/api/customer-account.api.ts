@@ -1,5 +1,31 @@
-import type { ApiSuccessResponse } from '@real-estate/shared';
+import type { ApiSuccessResponse, AuthUser } from '@real-estate/shared';
 import { apiClient } from '@/lib/api-client';
+import { useAuthStore } from '@/stores/auth-store';
+
+export function mapCustomerToAuthUser(customer: {
+  id: number;
+  name: string;
+  email: string;
+  email_verified?: boolean;
+  created_at?: string;
+}): AuthUser {
+  const parts = (customer.name || customer.email).trim().split(/\s+/);
+  const firstName = parts[0] || customer.email;
+  const lastName = parts.slice(1).join(' ');
+  const nowIso = customer.created_at || new Date().toISOString();
+  return {
+    id: String(customer.id),
+    email: customer.email,
+    firstName,
+    lastName,
+    role: 'customer',
+    permissions: [],
+    isActive: true,
+    emailVerifiedAt: customer.email_verified ? nowIso : null,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+}
 
 const CUSTOMER_TOKEN_STORAGE_KEY = 'edno_customer_session_token';
 
@@ -208,6 +234,7 @@ export async function customerLoginVerifyOtp(otp_token: string, otp: string) {
     }>
   >('/customer/auth/verify-otp', { otp_token, otp }, { skipAuth: true });
   setCustomerSessionToken(res.data.token);
+  useAuthStore.getState().setSession(mapCustomerToAuthUser(res.data.customer), '');
   return res.data;
 }
 
@@ -230,6 +257,9 @@ export async function customerLogout() {
     return res.data;
   } finally {
     clearCustomerSessionToken();
+    if (useAuthStore.getState().user?.role === 'customer') {
+      useAuthStore.getState().clearSession();
+    }
   }
 }
 
@@ -241,6 +271,9 @@ export async function customerLogoutAll() {
     return res.data;
   } finally {
     clearCustomerSessionToken();
+    if (useAuthStore.getState().user?.role === 'customer') {
+      useAuthStore.getState().clearSession();
+    }
   }
 }
 
