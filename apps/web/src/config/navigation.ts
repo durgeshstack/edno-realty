@@ -29,6 +29,7 @@ import {
   Briefcase,
   Handshake,
   Megaphone,
+  MessageCircleQuestion,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -257,6 +258,12 @@ export function getCityAdminSidebarConfig(cityName = 'Jaipur'): SidebarConfig {
             label: 'Customers',
             href: '/city-admin/customers',
             icon: User,
+          },
+          {
+            id: 'city-project-faqs',
+            label: 'Project FAQs',
+            href: '/city-admin/faqs',
+            icon: MessageCircleQuestion,
           },
         ],
       },
@@ -528,6 +535,12 @@ export function getBuilderSidebarConfig(builderName = 'Builder Portal'): Sidebar
             href: '/builder/advertisements',
             icon: Megaphone,
           },
+          {
+            id: 'builder-project-faqs',
+            label: 'Project FAQs',
+            href: '/builder/faqs',
+            icon: MessageCircleQuestion,
+          },
         ],
       },
       {
@@ -648,6 +661,12 @@ export function getSuperAdminSidebarConfig(): SidebarConfig {
             label: 'Bookings',
             href: '/super-admin/bookings',
             icon: CheckCircle2,
+          },
+          {
+            id: 'sa-project-faqs',
+            label: 'Project FAQs',
+            href: '/super-admin/faqs',
+            icon: MessageCircleQuestion,
           },
         ],
       },

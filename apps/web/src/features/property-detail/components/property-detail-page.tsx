@@ -30,6 +30,7 @@ import { ErrorState } from '@/components/common/states';
 import { fetchDiscoveryCities } from '@/features/discovery/api/discovery.api';
 import { DiscoveryHeader } from '@/features/discovery/components/discovery-header';
 import { FestivalPosterHost } from '@/features/festival-posters/festival-poster-host';
+import { ProjectFaqsSection } from '@/features/project-faqs/project-faqs-section';
 import {
   formatAreaRangeSqft,
   formatAvailabilityLabel,
@@ -1125,6 +1126,9 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                 </p>
               </aside>
             </div>
+
+            {/* Project Buyer Q&A / FAQs */}
+            <ProjectFaqsSection projectId={detail.id} projectName={detail.name} />
 
             {/* Related Verified Properties (Stitch card parity) */}
             {similarProjects.length > 0 ? (
