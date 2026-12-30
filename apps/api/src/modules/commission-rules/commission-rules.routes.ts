@@ -253,12 +253,12 @@ async function listCommissionRulesPayload() {
     storedCfg && typeof storedCfg === 'object'
       ? storedCfg
       : {
-        default_evaluation_period: 'quarterly',
-        default_base_type: 'agreement_value',
-        default_slab_calc_type: 'all_units',
-        auto_calculate_on_confirm: true,
-        clawback_window_days: 30,
-      };
+          default_evaluation_period: 'quarterly',
+          default_base_type: 'agreement_value',
+          default_slab_calc_type: 'all_units',
+          auto_calculate_on_confirm: true,
+          clawback_window_days: 30,
+        };
 
   const builder_commissions = buildersRows.map((b) => {
     const pct = kv.get(`builder_comm_${b.id}`);
