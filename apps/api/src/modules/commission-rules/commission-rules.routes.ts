@@ -58,22 +58,6 @@ const cloneRuleSchema = z.object({
   effective_to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional().default(null),
 });
 
-const createCampaignSchema = z.object({
-  name: z.string().trim().min(2).max(150),
-  description: z.string().trim().max(1000).optional().default(''),
-  start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  project_id: z.coerce.number().int().positive().nullable().optional().default(null),
-  partner_category: z.enum(['professional', 'individual', 'any']).nullable().optional().default(null),
-  property_type: z.string().trim().max(60).nullable().optional().default(null),
-  min_units: z.coerce.number().int().positive().default(1),
-  bonus_type: z.enum(['flat', 'extra_percent']),
-  bonus_value: z.coerce.number().positive(),
-  applicability: z.enum(['per_booking', 'once_per_partner']),
-});
-
-const updateCampaignSchema = createCampaignSchema.partial();
-
 const commissionSettingsSchema = z.object({
   default_evaluation_period: z.enum(['monthly', 'quarterly']),
   default_base_type: z.enum([
@@ -269,12 +253,12 @@ async function listCommissionRulesPayload() {
     storedCfg && typeof storedCfg === 'object'
       ? storedCfg
       : {
-          default_evaluation_period: 'quarterly',
-          default_base_type: 'agreement_value',
-          default_slab_calc_type: 'all_units',
-          auto_calculate_on_confirm: true,
-          clawback_window_days: 30,
-        };
+        default_evaluation_period: 'quarterly',
+        default_base_type: 'agreement_value',
+        default_slab_calc_type: 'all_units',
+        auto_calculate_on_confirm: true,
+        clawback_window_days: 30,
+      };
 
   const builder_commissions = buildersRows.map((b) => {
     const pct = kv.get(`builder_comm_${b.id}`);
