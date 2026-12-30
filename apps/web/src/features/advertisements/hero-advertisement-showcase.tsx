@@ -1,8 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import Link from 'next/link';
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
+import { EdnoAnimatedButton } from '@/components/common/edno-animated-button';
 import { resolveMediaUrl } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import type { AdvertisementItem } from './advertisements.api';
@@ -191,19 +191,22 @@ export function HeroAdvertisementShowcase({
                   href={current.ctaUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-gold px-5 py-2 text-xs font-bold text-slate-950 shadow-md transition-transform hover:scale-[1.02]"
+                  className="edno-galaxy-btn h-10 rounded-full px-5 text-xs font-semibold"
                 >
-                  {current.ctaLabel || 'Explore Now'}
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <span className="edno-galaxy-btn__content">
+                    <span>{current.ctaLabel || 'Explore Now'}</span>
+                    <ArrowRight className="edno-galaxy-btn__icon h-3.5 w-3.5" />
+                  </span>
+                  <span className="edno-galaxy-btn__stars" aria-hidden="true" />
                 </a>
               ) : (
-                <Link
+                <EdnoAnimatedButton
                   href={current.ctaUrl}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-gold px-5 py-2 text-xs font-bold text-slate-950 shadow-md transition-transform hover:scale-[1.02]"
+                  action="next"
+                  className="rounded-full"
                 >
                   {current.ctaLabel || 'Explore Now'}
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
+                </EdnoAnimatedButton>
               )
             ) : null}
 

@@ -1,26 +1,21 @@
 import * as React from 'react';
-import { AlertCircle, Inbox, Loader2 } from 'lucide-react';
+import { AlertCircle, Inbox } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { EdnoLoader } from '@/components/common/edno-loader';
 
 export function LoadingState({
   label = 'Loading...',
+  size = 'md',
   className,
 }: {
   label?: string;
+  size?: 'sm' | 'md' | 'lg';
   className?: string;
 }) {
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className={cn(
-        'flex flex-col items-center justify-center gap-2 py-12 text-muted-foreground',
-        className,
-      )}
-    >
-      <Loader2 className="h-6 w-6 animate-spin" />
-      <p className="text-sm">{label}</p>
+    <div className={cn('py-12', className)}>
+      <EdnoLoader size={size} label={label} />
     </div>
   );
 }

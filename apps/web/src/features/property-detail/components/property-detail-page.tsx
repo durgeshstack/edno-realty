@@ -1154,7 +1154,7 @@ export function PropertyDetailPage({ idOrSlug, initialData }: PropertyDetailPage
                   {similarProjects.map((sp) => (
                     <article
                       key={sp.id}
-                      className="group flex h-full flex-col justify-between overflow-hidden rounded-xl border border-border bg-card shadow-card transition-colors hover:border-gold"
+                      className="group relative flex h-full flex-col justify-between overflow-hidden rounded-xl border border-border bg-card shadow-card transition-all duration-300 ease-out will-change-transform hover:z-20 hover:-translate-y-1.5 hover:scale-[1.03] hover:border-gold hover:shadow-2xl"
                     >
                       <div>
                         <Link

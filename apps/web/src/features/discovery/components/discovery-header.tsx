@@ -4,6 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { Menu, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { EdnoAnimatedButton } from '@/components/common/edno-animated-button';
 import { StaticDropdown } from '@/components/common/static-dropdown';
 import { ThemeSwitcher } from '@/components/common/theme-switcher';
 import { FestiveLogo } from '@/features/festive-themes/festive-logo';
@@ -124,7 +125,7 @@ export function DiscoveryHeader({
               asChild
               variant="outline"
               size="sm"
-              className="hidden h-8 rounded border-border bg-card px-3.5 text-xs font-medium hover:border-ring/60 sm:inline-flex"
+              className="hidden h-8 px-3.5 text-xs font-semibold sm:inline-flex"
             >
               {isAuthenticated ? (
                 <Link href={dashboardHref}>Dashboard</Link>
@@ -133,14 +134,15 @@ export function DiscoveryHeader({
               )}
             </Button>
 
-            <Button
+            <EdnoAnimatedButton
               type="button"
               size="sm"
+              action="callback"
               onClick={onOpenCallback}
-              className="hidden h-8 rounded px-3.5 text-xs font-semibold sm:inline-flex"
+              className="hidden sm:inline-flex"
             >
               Request Callback
-            </Button>
+            </EdnoAnimatedButton>
 
             <Button
               type="button"

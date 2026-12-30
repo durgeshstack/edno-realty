@@ -14,13 +14,13 @@ import {
   Lock,
   Map as MapIcon,
   MapPin,
-  Search,
   ShieldCheck,
   Trees,
   Users,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
+import { EdnoAnimatedButton } from '@/components/common/edno-animated-button';
 import { EdnoLogo } from '@/components/common/edno-logo';
 import { Pagination } from '@/components/common/pagination';
 import { EmptyState, ErrorState } from '@/components/common/states';
@@ -529,10 +529,9 @@ export function DiscoveryHomePage() {
                 >
                   Action
                 </span>
-                <Button type="submit" className="h-10 w-full rounded text-sm font-semibold">
-                  <Search className="h-4 w-4" />
+                <EdnoAnimatedButton type="submit" action="search" className="w-full">
                   Explore
-                </Button>
+                </EdnoAnimatedButton>
               </div>
             </form>
           );

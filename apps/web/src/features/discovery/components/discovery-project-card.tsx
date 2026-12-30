@@ -43,7 +43,7 @@ export function DiscoveryProjectCard({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       className={cn(
-        'group flex h-full flex-col justify-between overflow-hidden rounded-md border border-border bg-card shadow-card transition-all duration-150 ease-out hover:border-ring',
+        'group relative flex h-full flex-col justify-between overflow-hidden rounded-md border border-border bg-card shadow-card transition-all duration-300 ease-out will-change-transform hover:z-20 hover:-translate-y-1.5 hover:scale-[1.03] hover:border-gold/70 hover:shadow-2xl',
         highlighted && 'border-brand ring-2 ring-brand/30',
       )}
     >

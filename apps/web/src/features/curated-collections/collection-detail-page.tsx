@@ -120,7 +120,7 @@ export function CollectionDetailPage({ slug }: { slug: string }): React.JSX.Elem
                   <Link
                     key={p.mapping_id}
                     href={href}
-                    className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-card transition-all hover:border-gold"
+                    className="group relative flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-card transition-all duration-300 ease-out will-change-transform hover:z-20 hover:-translate-y-1.5 hover:scale-[1.03] hover:border-gold hover:shadow-2xl"
                   >
                     <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface-low">
                       {imageSrc ? (

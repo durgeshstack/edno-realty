@@ -328,7 +328,11 @@
   .edno-logo-swap-b,
   .edno-logo-confetti,
   .hero-confetti-piece,
-  .hero-ember-rise {
+  .hero-ember-rise,
+  .edno-galaxy-btn::before,
+  .edno-galaxy-btn__stars,
+  .edno-loader__ring,
+  .edno-loader__logo {
     animation: none !important;
   }
 }
@@ -437,6 +441,271 @@
 
 .hero-ember-rise {
   animation: hero-ember-rise 6s ease-out infinite;
+}
+
+/* ── EDNO Reusable Animated Button (Inverted high-contrast Light/Dark) ───── */
+.edno-galaxy-btn {
+  /* Light mode → DARK Navy button for crisp contrast */
+  --edno-galaxy-bg: #0f2c4c;
+  --edno-galaxy-text: #ffffff;
+  --edno-galaxy-primary: #d4af37;
+  --edno-galaxy-secondary: #3b82f6;
+  --edno-galaxy-accent: #b88935;
+  --edno-galaxy-star: #fde68a;
+  --edno-galaxy-shadow: rgba(15, 44, 76, 0.32);
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75em;
+  border: none;
+  background: var(--edno-galaxy-bg);
+  color: var(--edno-galaxy-text);
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  box-shadow: 0 0.5em 1.5em -0.5em var(--edno-galaxy-shadow);
+}
+
+.dark .edno-galaxy-btn {
+  /* Dark mode → LIGHT Ivory button for crisp contrast */
+  --edno-galaxy-bg: #faf9f6;
+  --edno-galaxy-text: #0f2c4c;
+  --edno-galaxy-primary: #b88935;
+  --edno-galaxy-secondary: #3b82f6;
+  --edno-galaxy-accent: #d4af37;
+  --edno-galaxy-star: #b88935;
+  --edno-galaxy-shadow: rgba(212, 175, 55, 0.28);
+}
+
+.edno-galaxy-btn:focus-visible {
+  outline: 2px solid var(--edno-galaxy-primary);
+  outline-offset: 4px;
+}
+
+.edno-galaxy-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.edno-galaxy-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.edno-galaxy-btn__content {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  color: var(--edno-galaxy-text);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+/* Keep direct SVG icons inside animated primary buttons crisp and animated */
+.edno-galaxy-btn__content > svg,
+.edno-galaxy-btn > svg {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  color: var(--edno-galaxy-text);
+  transition: transform 0.3s ease;
+}
+
+.edno-galaxy-btn:hover:not(:disabled) .edno-galaxy-btn__content > svg,
+.edno-galaxy-btn:hover:not(:disabled) > svg {
+  transform: translateX(0.15em) rotate(-8deg);
+}
+
+.edno-galaxy-btn--subtle {
+  --edno-galaxy-bg: #faf9f6;
+  --edno-galaxy-text: #0f2c4c;
+  --edno-galaxy-primary: #b88935;
+  --edno-galaxy-secondary: #3b82f6;
+  --edno-galaxy-accent: #d4af37;
+  --edno-galaxy-star: #b88935;
+  --edno-galaxy-shadow: rgba(15, 44, 76, 0.14);
+}
+
+.dark .edno-galaxy-btn--subtle {
+  --edno-galaxy-bg: #111827;
+  --edno-galaxy-text: #f8fafc;
+  --edno-galaxy-primary: #d4af37;
+  --edno-galaxy-secondary: #60a5fa;
+  --edno-galaxy-accent: #b88935;
+  --edno-galaxy-star: #fde68a;
+  --edno-galaxy-shadow: rgba(0, 0, 0, 0.35);
+}
+
+.edno-galaxy-btn--subtle::before {
+  opacity: 0.32;
+}
+
+.edno-galaxy-btn--subtle:hover:not(:disabled)::before {
+  opacity: 0.85;
+}
+
+.edno-galaxy-btn--destructive {
+  --edno-galaxy-bg: #dc2626;
+  --edno-galaxy-text: #ffffff;
+  --edno-galaxy-primary: #f43f5e;
+  --edno-galaxy-secondary: #fb7185;
+  --edno-galaxy-accent: #f97316;
+  --edno-galaxy-star: #fecdd3;
+  --edno-galaxy-shadow: rgba(220, 38, 38, 0.3);
+}
+
+.edno-galaxy-btn--plain::before,
+.edno-galaxy-btn--plain::after {
+  display: none !important;
+}
+
+.edno-galaxy-btn--plain {
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+}
+
+.edno-galaxy-btn__icon {
+  flex-shrink: 0;
+  transition: transform 0.3s ease;
+}
+
+.edno-galaxy-btn:hover:not(:disabled) .edno-galaxy-btn__icon {
+  transform: translateX(0.2em) rotate(-10deg);
+}
+
+.edno-galaxy-btn::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  z-index: -2;
+  background: conic-gradient(
+    from 0deg,
+    var(--edno-galaxy-bg) 0deg,
+    var(--edno-galaxy-primary) 60deg,
+    var(--edno-galaxy-secondary) 120deg,
+    var(--edno-galaxy-bg) 180deg,
+    var(--edno-galaxy-accent) 240deg,
+    var(--edno-galaxy-primary) 300deg,
+    var(--edno-galaxy-bg) 360deg
+  );
+  border-radius: inherit;
+  animation: edno-rotate-nebula 4s linear infinite;
+  filter: blur(8px);
+  opacity: 0.75;
+  transition: opacity 0.3s ease;
+}
+
+.edno-galaxy-btn:hover:not(:disabled)::before {
+  opacity: 1;
+  animation-duration: 2s;
+}
+
+.edno-galaxy-btn::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  background: var(--edno-galaxy-bg);
+  border-radius: inherit;
+  z-index: -1;
+}
+
+.edno-galaxy-btn__stars {
+  position: absolute;
+  inset: 0;
+  z-index: -1 !important;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 20% 30%, var(--edno-galaxy-star) 1px, transparent 1.5px),
+    radial-gradient(circle at 80% 70%, var(--edno-galaxy-star) 1px, transparent 1.5px),
+    radial-gradient(circle at 40% 80%, var(--edno-galaxy-star) 0.5px, transparent 1px);
+  background-size: 120% 120%;
+  opacity: 0.25;
+  transition: opacity 0.3s ease, background-position 0.3s ease;
+}
+
+.dark .edno-galaxy-btn__stars {
+  opacity: 0.3;
+}
+
+.edno-galaxy-btn:hover:not(:disabled) .edno-galaxy-btn__stars {
+  opacity: 0.7;
+  animation: edno-star-drift 5s linear infinite alternate;
+}
+
+@keyframes edno-rotate-nebula {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes edno-star-drift {
+  0% {
+    transform: scale(1);
+  }
+  100% {
+    transform: scale(1.1) translate(-2%, -2%);
+  }
+}
+
+/* ── EDNO Reusable Branded Loader (Light & Dark) ─────────────────────────── */
+.edno-loader {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  gap: 0.75rem;
+}
+
+.edno-loader__ring {
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-style: solid;
+  border-color: #d1d5db;
+  border-top-color: #0f2c4c;
+  border-right-color: #c89b3c;
+  border-radius: 9999px;
+  animation: edno-loader-spin 1s linear infinite;
+}
+
+.dark .edno-loader__ring {
+  border-color: rgba(255, 255, 255, 0.14);
+  border-top-color: #c89b3c;
+  border-right-color: #60a5fa;
+}
+
+.edno-loader__logo {
+  display: block;
+  animation: edno-loader-ping 1.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes edno-loader-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes edno-loader-ping {
+  0% {
+    transform: scale(0.95);
+    opacity: 1;
+  }
+  75%,
+  100% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
 }
 
 @keyframes festive-float-drift {
