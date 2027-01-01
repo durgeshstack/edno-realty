@@ -21,6 +21,7 @@ import {
 } from '@/features/discovery/utils/format';
 import { resolveMediaUrl } from '@/lib/api-client';
 import { cn, formatProjectName } from '@/lib/utils';
+import { RevealOnScroll } from '@/components/common/reveal-on-scroll';
 import {
   fetchPublicCuratedCollections,
   type PublicCuratedCollection,
@@ -94,6 +95,7 @@ export function CuratedCollectionsSection({
       id="curated-collections"
       className="mx-auto w-full max-w-[1360px] px-4 py-12 md:px-6 md:py-16 lg:px-8"
     >
+      <RevealOnScroll>
       <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div className="space-y-1">
           <span className="text-[11px] font-bold uppercase tracking-wider text-gold-bronze">
@@ -244,6 +246,7 @@ export function CuratedCollectionsSection({
           </button>
         </div>
       ) : null}
+      </RevealOnScroll>
     </section>
   );
 }
