@@ -2,9 +2,36 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { db, withTransaction } from '../../core/database/index.js';
 import { ForbiddenError, NotFoundError } from '../../core/errors/index.js';
+import { storageService } from '../../core/storage/index.js';
 import { authenticate, requireRoles } from '../../middleware/auth.middleware.js';
+import { signMediaFileUrl } from '../public/public.routes.js';
 import { sendCreated, sendSuccess } from '../../utils/response.js';
 import { parseOrThrow } from '../../utils/validate.js';
+
+async function resolveCoverImageUrl(
+  fileId: unknown,
+  fallbackUrl: unknown,
+  cache: Map<string, Promise<string | null>>,
+): Promise<string | null> {
+  if (fileId) {
+    const id = String(fileId);
+    let pending = cache.get(id);
+    if (!pending) {
+      pending = (async () => {
+        try {
+          const signed = await storageService.getFileSignedUrl(id, 3600);
+          if (signed) return signed;
+        } catch {
+          // Fallback to HMAC-signed public media endpoint for local storage
+        }
+        return signMediaFileUrl(id, 3600);
+      })();
+      cache.set(id, pending);
+    }
+    return pending;
+  }
+  return fallbackUrl ? String(fallbackUrl) : null;
+}
 
 const publicQuerySchema = z.object({
   city_id: z.coerce.number().int().positive().optional(),
@@ -105,7 +132,7 @@ export async function curatedCollectionsPublicRoutes(app: FastifyInstance): Prom
       .orderBy('is_primary', 'desc')
       .orderBy('sort_order', 'asc')
       .orderBy('id', 'asc')
-      .select('project_id', 'url as cover_image_url')
+      .select('project_id', 'url as cover_image_url', 'file_id as cover_file_id')
       .as('pm');
 
     const itemsQb = db('curated_collection_projects as ccp')
@@ -137,6 +164,7 @@ export async function curatedCollectionsPublicRoutes(app: FastifyInstance): Prom
         'cfg.max_price',
         'cfg.cfg_available_units',
         'pm.cover_image_url',
+        'pm.cover_file_id',
       );
 
     if (q.city_id) {
@@ -144,12 +172,18 @@ export async function curatedCollectionsPublicRoutes(app: FastifyInstance): Prom
     }
 
     const itemRows = (await itemsQb) as Array<Record<string, unknown>>;
+    const signedUrlCache = new Map<string, Promise<string | null>>();
 
     const byCollection = new Map<number, Array<Record<string, unknown>>>();
     for (const r of itemRows) {
       const cid = Number(r.collection_id);
       const list = byCollection.get(cid) ?? [];
       if (list.length < q.limit) {
+        const coverImageUrl = await resolveCoverImageUrl(
+          r.cover_file_id,
+          r.cover_image_url,
+          signedUrlCache,
+        );
         list.push({
           mapping_id: Number(r.mapping_id),
           display_order: Number(r.display_order),
@@ -166,7 +200,7 @@ export async function curatedCollectionsPublicRoutes(app: FastifyInstance): Prom
           min_price: nullableNum(r.min_price),
           max_price: nullableNum(r.max_price),
           available_units: Number(r.cfg_available_units ?? 0),
-          cover_image_url: r.cover_image_url ? String(r.cover_image_url) : null,
+          cover_image_url: coverImageUrl,
         });
         byCollection.set(cid, list);
       }
@@ -222,7 +256,7 @@ export async function curatedCollectionsPublicRoutes(app: FastifyInstance): Prom
       .orderBy('is_primary', 'desc')
       .orderBy('sort_order', 'asc')
       .orderBy('id', 'asc')
-      .select('project_id', 'url as cover_image_url')
+      .select('project_id', 'url as cover_image_url', 'file_id as cover_file_id')
       .as('pm');
 
     const listQb = db('curated_collection_projects as ccp')
@@ -256,19 +290,15 @@ export async function curatedCollectionsPublicRoutes(app: FastifyInstance): Prom
         'cfg.max_price',
         'cfg.cfg_available_units',
         'pm.cover_image_url',
+        'pm.cover_file_id',
       );
     if (q.city_id) listQb.where('ccp.city_id', q.city_id);
 
     const rows = (await listQb) as Array<Record<string, unknown>>;
+    const signedUrlCache = new Map<string, Promise<string | null>>();
 
-    return sendSuccess(reply, {
-      collection: {
-        id: Number(collection.id),
-        slug: String(collection.slug),
-        name: String(collection.name),
-        description: String(collection.description),
-      },
-      projects: rows.map((r) => ({
+    const projects = await Promise.all(
+      rows.map(async (r) => ({
         mapping_id: Number(r.mapping_id),
         display_order: Number(r.display_order),
         project_id: Number(r.project_id),
@@ -284,8 +314,22 @@ export async function curatedCollectionsPublicRoutes(app: FastifyInstance): Prom
         min_price: nullableNum(r.min_price),
         max_price: nullableNum(r.max_price),
         available_units: Number(r.cfg_available_units ?? 0),
-        cover_image_url: r.cover_image_url ? String(r.cover_image_url) : null,
+        cover_image_url: await resolveCoverImageUrl(
+          r.cover_file_id,
+          r.cover_image_url,
+          signedUrlCache,
+        ),
       })),
+    );
+
+    return sendSuccess(reply, {
+      collection: {
+        id: Number(collection.id),
+        slug: String(collection.slug),
+        name: String(collection.name),
+        description: String(collection.description),
+      },
+      projects,
       pagination: {
         current_page: q.page,
         limit: q.limit,

@@ -76,3 +76,11 @@ export const cceTransferToSalesSchema = z.object({
 export const cceTransferToBuilderSchema = z.object({
   notes: z.string().trim().max(1000).optional(),
 });
+
+export const cceScheduleSiteVisitSchema = z.object({
+  project_id: z.coerce.number().int().positive().optional(),
+  date: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD format'),
+  time: z.string().trim().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:mm format'),
+  notes: z.string().trim().max(1000).optional(),
+  sales_executive_id: z.coerce.number().int().positive().nullable().optional(),
+});
