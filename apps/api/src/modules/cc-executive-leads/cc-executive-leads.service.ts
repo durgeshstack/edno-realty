@@ -12,6 +12,7 @@ import { cacheInvalidatePattern } from '../../core/redis/index.js';
 import { logAudit } from '../audit/audit.service.js';
 import { findCallCenterUsersInCity } from '../admin-users/user-cities.helper.js';
 import type { CceScope } from '../cc-executive-dashboard/cc-executive-dashboard.service.js';
+import { scheduleSiteVisitWithAutoSe } from '../site-visits/schedule-site-visit.helper.js';
 import {
   computeFollowupDue,
   computeSlaStatus,
@@ -1148,6 +1149,39 @@ export class CcExecutiveLeadsService {
       contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       buffer,
     };
+  }
+
+  async scheduleSiteVisit(
+    leadId: number,
+    input: {
+      project_id?: number;
+      date: string;
+      time: string;
+      notes?: string;
+      sales_executive_id?: number | null;
+    },
+    scope: CceScope,
+    meta: AuditMeta,
+  ) {
+    await this.assertOwnLead(leadId, scope);
+    const res = await scheduleSiteVisitWithAutoSe({
+      leadId,
+      projectId: input.project_id ?? null,
+      scheduledDate: input.date,
+      scheduledTime: input.time,
+      notes: input.notes ?? null,
+      salesExecutiveId: input.sales_executive_id ?? null,
+      actor: {
+        userType: 'user',
+        userId: scope.execId,
+        auditUserId: scope.execId,
+        label: scope.name,
+      },
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+    });
+    await this.invalidateCache(scope.execId);
+    return res;
   }
 
   async listSalesExecutivesForLead(leadId: number, scope: CceScope) {

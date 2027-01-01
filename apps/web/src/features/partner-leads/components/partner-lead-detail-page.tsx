@@ -2,12 +2,17 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, Lock } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarCheck2, Lock } from 'lucide-react';
+import { ScheduleSiteVisitModal } from '@/components/common/schedule-site-visit-modal';
 import { PageContainer, PageHeader } from '@/components/layouts/page-sections';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { decodeRouteId } from '@/lib/url-id';
-import { partnerLeadsApi, type PartnerLeadDetailResponse } from '../api/partner-leads-api';
+import {
+  partnerLeadsApi,
+  type PartnerLeadDetailResponse,
+  type PartnerLeadSiteVisitItem,
+} from '../api/partner-leads-api';
 
 function formatInr(val: number): string {
   return `₹${Math.round(val).toLocaleString('en-IN')}`;
@@ -16,8 +21,20 @@ function formatInr(val: number): string {
 export function PartnerLeadDetailPage({ encodedId }: { encodedId: string }): React.JSX.Element {
   const leadId = decodeRouteId(encodedId);
   const [detail, setDetail] = React.useState<PartnerLeadDetailResponse | null>(null);
+  const [siteVisits, setSiteVisits] = React.useState<PartnerLeadSiteVisitItem[]>([]);
+  const [visitModalOpen, setVisitModalOpen] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+
+  const loadData = React.useCallback(async () => {
+    if (!leadId) return;
+    const [leadDetail, visits] = await Promise.all([
+      partnerLeadsApi.getDetail(leadId),
+      partnerLeadsApi.listSiteVisits(leadId).catch(() => [] as PartnerLeadSiteVisitItem[]),
+    ]);
+    setDetail(leadDetail);
+    setSiteVisits(visits);
+  }, [leadId]);
 
   React.useEffect(() => {
     if (!leadId) {
@@ -27,10 +44,15 @@ export function PartnerLeadDetailPage({ encodedId }: { encodedId: string }): Rea
     }
     let active = true;
     setLoading(true);
-    void partnerLeadsApi
-      .getDetail(leadId)
-      .then((res) => {
-        if (active) setDetail(res);
+    void Promise.all([
+      partnerLeadsApi.getDetail(leadId),
+      partnerLeadsApi.listSiteVisits(leadId).catch(() => [] as PartnerLeadSiteVisitItem[]),
+    ])
+      .then(([res, visits]) => {
+        if (active) {
+          setDetail(res);
+          setSiteVisits(visits);
+        }
       })
       .catch((err: unknown) => {
         if (active) setError(err instanceof Error ? err.message : 'Failed to load lead detail.');
@@ -78,6 +100,14 @@ export function PartnerLeadDetailPage({ encodedId }: { encodedId: string }): Rea
       <PageHeader
         title={`${detail.lead_code} · ${detail.status_display}`}
         description={`Submitted on ${new Date(detail.submission.submitted_at).toLocaleString('en-IN')}`}
+        actions={
+          !['booked', 'booking_completed', 'booking_verified', 'lost', 'closed', 'junk', 'invalid', 'duplicate', 'not_interested'].includes(detail.status) ? (
+            <Button size="sm" onClick={() => setVisitModalOpen(true)} className="gap-1.5">
+              <CalendarCheck2 className="h-4 w-4" />
+              Schedule Site Visit
+            </Button>
+          ) : undefined
+        }
       />
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -118,6 +148,35 @@ export function PartnerLeadDetailPage({ encodedId }: { encodedId: string }): Rea
               <p><span className="text-muted-foreground">Notes:</span> <span className="text-foreground">{detail.submission.notes}</span></p>
             ) : null}
           </div>
+        </Card>
+
+        <Card className="space-y-3 p-5 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-semibold text-foreground">Site Visits ({siteVisits.length})</h2>
+          </div>
+          {siteVisits.length === 0 ? (
+            <p className="text-xs text-muted-foreground">No site visits scheduled yet.</p>
+          ) : (
+            <ul className="space-y-2 text-xs">
+              {siteVisits.map((sv) => (
+                <li key={sv.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2 last:border-0">
+                  <div>
+                    <p className="font-medium text-foreground">
+                      {sv.site_visit_code} · {sv.scheduled_date}
+                      {sv.scheduled_time ? ` at ${sv.scheduled_time}` : ''}
+                    </p>
+                    <p className="text-muted-foreground">
+                      {sv.sales_executive_name ? `SE: ${sv.sales_executive_name}` : 'SE assignment pending'}
+                      {sv.notes ? ` · ${sv.notes}` : ''}
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold capitalize text-foreground">
+                    {sv.status.replace(/_/g, ' ')}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
 
         <Card className="space-y-3 p-5 text-sm">
@@ -183,6 +242,17 @@ export function PartnerLeadDetailPage({ encodedId }: { encodedId: string }): Rea
             </Link>
           </Button>
         </Card>
+      ) : null}
+      {leadId ? (
+        <ScheduleSiteVisitModal
+          open={visitModalOpen}
+          onOpenChange={setVisitModalOpen}
+          leadCode={detail.lead_code}
+          customerName={detail.customer.name}
+          projectName={detail.project.name}
+          onSubmit={(payload) => partnerLeadsApi.scheduleSiteVisit(leadId, payload)}
+          onSuccess={() => void loadData()}
+        />
       ) : null}
     </PageContainer>
   );

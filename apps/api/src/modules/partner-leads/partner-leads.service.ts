@@ -9,6 +9,10 @@ import {
 } from '../../core/errors/index.js';
 import { logAudit } from '../audit/audit.service.js';
 import type { PartnerScope } from '../partner-dashboard/partner-dashboard.service.js';
+import {
+  listLeadSiteVisitsLite,
+  scheduleSiteVisitWithAutoSe,
+} from '../site-visits/schedule-site-visit.helper.js';
 
 export const PARTNER_LEAD_STATUS_LABELS: Record<string, string> = {
   new: 'New',
@@ -623,4 +627,58 @@ export async function getPartnerLeadTimeline(scope: PartnerScope, leadId: number
       display: mapPartnerLeadStatus(String(r.to_status)),
     })),
   };
+}
+
+export async function listPartnerLeadSiteVisits(scope: PartnerScope, leadId: number) {
+  const lead = await db('leads as l')
+    .leftJoin('projects as p', 'p.id', 'l.project_id')
+    .select('l.id', 'l.source_partner_id', 'p.billing_model')
+    .where('l.id', leadId)
+    .whereNull('l.deleted_at')
+    .first();
+  if (!lead) throw new NotFoundError('Lead not found.');
+  if (Number(lead.source_partner_id) !== scope.id) {
+    throw new ForbiddenError("You don't have access to this lead.");
+  }
+  if (String(lead.billing_model ?? '') === 'lead_sale') {
+    throw new ForbiddenError('Site visits are not available for lead-sale projects.');
+  }
+  const site_visits = await listLeadSiteVisitsLite(leadId);
+  return { lead_id: Number(lead.id), site_visits };
+}
+
+export async function schedulePartnerLeadSiteVisit(
+  scope: PartnerScope,
+  leadId: number,
+  input: { date: string; time: string; notes?: string | null },
+  meta: { ipAddress?: string | null; userAgent?: string | null },
+) {
+  const lead = await db('leads as l')
+    .leftJoin('projects as p', 'p.id', 'l.project_id')
+    .select('l.id', 'l.project_id', 'l.source_partner_id', 'p.billing_model')
+    .where('l.id', leadId)
+    .whereNull('l.deleted_at')
+    .first();
+  if (!lead) throw new NotFoundError('Lead not found.');
+  if (Number(lead.source_partner_id) !== scope.id) {
+    throw new ForbiddenError("You don't have access to this lead.");
+  }
+  if (String(lead.billing_model ?? '') === 'lead_sale') {
+    throw new ForbiddenError('Site visits cannot be scheduled for lead-sale projects.');
+  }
+  return scheduleSiteVisitWithAutoSe({
+    leadId,
+    projectId: lead.project_id ? Number(lead.project_id) : null,
+    scheduledDate: input.date,
+    scheduledTime: input.time,
+    notes: input.notes ?? null,
+    actor: {
+      userType: 'partner',
+      userId: null,
+      auditUserId: scope.id,
+      label: `Partner ${scope.name}`,
+    },
+    ipAddress: meta.ipAddress ?? null,
+    userAgent: meta.userAgent ?? null,
+  });
 }

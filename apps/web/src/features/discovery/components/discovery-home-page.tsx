@@ -18,6 +18,7 @@ import {
   Trees,
   Users,
 } from 'lucide-react';
+import { BellRing } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { EdnoAnimatedButton } from '@/components/common/edno-animated-button';
@@ -57,6 +58,8 @@ import { DiscoveryMapView } from './discovery-map-view';
 import { DiscoveryProjectCard } from './discovery-project-card';
 import { PopularLocalitiesBar } from './popular-localities-bar';
 import { CuratedCollectionsSection } from '@/features/curated-collections/curated-collections-section';
+import { RevealOnScroll } from '@/components/common/reveal-on-scroll';
+import { PropertyAlertModal } from '@/features/property-alerts/property-alert-modal';
 import { EnquiryModal } from './enquiry-modal';
 import { LocationSearchInput } from './location-search-input';
 import { ProjectDetailDrawer } from './project-detail-drawer';
@@ -188,6 +191,7 @@ export function DiscoveryHomePage() {
   const [detailOpen, setDetailOpen] = React.useState(false);
   const [enquiryOpen, setEnquiryOpen] = React.useState(false);
   const [builderOnboardingOpen, setBuilderOnboardingOpen] = React.useState(false);
+  const [propertyAlertOpen, setPropertyAlertOpen] = React.useState(false);
   const [enquiryContext, setEnquiryContext] = React.useState<{
     label: string;
     cityId?: number;
@@ -573,25 +577,29 @@ export function DiscoveryHomePage() {
 
               <div className="relative z-10 mx-auto flex w-full max-w-[1360px] flex-col gap-8 px-4 md:px-6 lg:px-8">
                 <div className="max-w-3xl space-y-4">
-                  <div className="inline-flex items-center gap-2 rounded-full border border-[#1E293B] bg-[#0F1623]/90 px-3 py-1 text-[#34D399] backdrop-blur-sm">
+                  <div className="edno-animate-enter inline-flex items-center gap-2 rounded-full border border-[#1E293B] bg-[#0F1623]/90 px-3 py-1 text-[#34D399] backdrop-blur-sm">
                     <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" aria-hidden="true" />
                     <span className="text-[11px] font-semibold uppercase tracking-wider">
-                      Dual-Verified Pan-India Inventory
+                      {activeCity
+                        ? `Dual-Verified ${activeCity.name} Inventory`
+                        : 'Dual-Verified Pan-India Inventory'}
                     </span>
                   </div>
                   <FestiveBanner campaign={festiveCampaign} placement="hero_badge" />
 
-                  <h1 className="text-3xl font-bold leading-[1.15] tracking-tight text-[#F8FAFC] sm:text-5xl lg:text-[50px]">
-                    Discover Verified Homes &amp; Commercial Spaces Across India
+                  <h1 className="edno-animate-enter edno-stagger-1 text-3xl font-bold leading-[1.15] tracking-tight text-[#F8FAFC] sm:text-5xl lg:text-[50px]">
+                    {activeCity
+                      ? `Discover Verified Homes & Commercial Spaces Across ${activeCity.name}`
+                      : 'Discover Verified Homes & Commercial Spaces Across India'}
                   </h1>
 
-                  <p className="max-w-2xl text-sm leading-relaxed text-[#CBD5E1] md:text-base">
+                  <p className="edno-animate-enter edno-stagger-2 max-w-2xl text-sm leading-relaxed text-[#CBD5E1] md:text-base">
                     RERA-aligned residential estates, bespoke villas, and Grade-A commercial spaces.
                     Search by location, radius, or city openly with zero forced login.
                   </p>
 
                   {stats ? (
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs font-medium text-[#F8FAFC] tabular-nums">
+                    <div className="edno-animate-enter edno-stagger-3 flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs font-medium text-[#F8FAFC] tabular-nums">
                       <span className="inline-flex items-center gap-1.5">
                         <Building2 className="h-3.5 w-3.5 text-[#93C5FD]" />
                         {stats.total_published_projects} Published Projects
@@ -698,6 +706,17 @@ export function DiscoveryHomePage() {
                 {activeCity ? ` • ${activeCity.name}` : ''}
                 {hasOrigin && filters.radiusKm ? ` • Within ${filters.radiusKm} km` : ''}
               </span>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setPropertyAlertOpen(true)}
+                className="h-8 gap-1.5 rounded-full border-gold/60 text-xs font-semibold text-foreground hover:border-gold hover:bg-muted"
+              >
+                <BellRing className="h-3.5 w-3.5 text-gold-bronze" />
+                Get Alerts
+              </Button>
 
               {/* List / Map Toggle */}
               <div
@@ -937,7 +956,9 @@ export function DiscoveryHomePage() {
                 },
                 {
                   title: 'Commercial Spaces',
-                  desc: 'Grade-A offices & high-street retail across India.',
+                  desc: activeCity
+                    ? `Grade-A offices & high-street retail in ${activeCity.name}.`
+                    : 'Grade-A offices & high-street retail across India.',
                   icon: Building2,
                   projectType: 'commercial',
                   propertyType: undefined,
@@ -949,7 +970,7 @@ export function DiscoveryHomePage() {
                     key={cat.title}
                     type="button"
                     onClick={() => handleQuickCategory(cat.projectType, cat.propertyType)}
-                    className="group flex h-full flex-col justify-between gap-6 rounded-md border border-border bg-card p-6 text-left transition-all duration-150 ease-out hover:border-ring hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="edno-hover-lift group flex h-full flex-col justify-between gap-6 rounded-md border border-border bg-card p-6 text-left hover:border-ring hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <div className="flex items-center justify-between">
                       <span className="flex h-11 w-11 items-center justify-center rounded-md bg-indigo-badge text-indigo-badge-foreground">
@@ -971,10 +992,13 @@ export function DiscoveryHomePage() {
         {/* Active Cities Strip */}
         {cities.length > 0 ? (
           <section className="mx-auto max-w-[1360px] px-4 py-6 md:px-6 lg:px-8">
-            <div className="flex flex-col justify-between gap-5 rounded-md border border-border bg-card px-6 py-5 md:flex-row md:items-center md:px-8">
+            <RevealOnScroll>
+            <div className="edno-hover-lift flex flex-col justify-between gap-5 rounded-md border border-border bg-card px-6 py-5 md:flex-row md:items-center md:px-8">
               <div className="space-y-1">
                 <h2 className="text-base font-semibold tracking-tight text-foreground">
-                  Built Across India&apos;s Prime Markets
+                  {activeCity
+                    ? `Built Across ${activeCity.name}'s Prime Markets`
+                    : "Built Across India's Prime Markets"}
                 </h2>
                 <p className="text-[13px] text-muted-foreground">
                   Every city operates with local RERA verification &amp; builder audit pipelines.
@@ -1004,6 +1028,7 @@ export function DiscoveryHomePage() {
                 })}
               </div>
             </div>
+            </RevealOnScroll>
           </section>
         ) : null}
 
@@ -1122,70 +1147,195 @@ export function DiscoveryHomePage() {
         </section>
       </main>
 
-      {/* Architectural Footer — Dual Theme matching Stitch */}
+      {/* Architectural Footer — Dual Theme */}
       <footer className="border-t border-border bg-surface-low text-foreground">
-        <div className="mx-auto grid max-w-[1360px] grid-cols-1 gap-8 px-4 py-12 md:grid-cols-3 md:px-6 lg:px-8">
-          <div className="space-y-3">
-            <EdnoLogo variant="horizontal" className="h-8" />
+        <div className="mx-auto grid max-w-[1360px] grid-cols-1 gap-10 px-4 py-14 sm:grid-cols-2 md:px-6 lg:grid-cols-12 lg:px-8">
+          {/* Brand & CTA */}
+          <div className="space-y-4 lg:col-span-4">
+            <EdnoLogo variant="horizontal" className="h-9" />
             <p className="max-w-sm text-[13px] leading-relaxed text-muted-foreground">
-              India&apos;s dual-verified real estate discovery portal. Built for architectural
-              transparency — all bookings are finalized offline at the builder&apos;s office with
-              end-to-end verification.
+              India&apos;s dual-verified real estate discovery platform. Built for architectural
+              transparency — every project is verified before listing and all bookings are
+              finalized directly at the builder&apos;s office.
             </p>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-badge-foreground">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-gold-bronze">
               RERA-ALIGNED LISTINGS · ZERO DIRECT PORTAL PAYMENTS
             </p>
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setPropertyAlertOpen(true)}
+                className="h-8 gap-1.5 rounded-full border-gold/60 text-xs font-semibold hover:border-gold"
+              >
+                <BellRing className="h-3.5 w-3.5 text-gold-bronze" />
+                Get Property Alerts
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  openEnquiry(
+                    activeCity ? `${activeCity.name} Advisory Desk` : 'National Advisory Desk',
+                    activeCity?.id,
+                  )
+                }
+                className="h-8 text-xs font-semibold text-foreground hover:text-gold-bronze"
+              >
+                Request Callback →
+              </Button>
+            </div>
           </div>
 
-          <div className="space-y-2.5 text-[13px]">
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Platform Access
+          {/* Explore */}
+          <div className="space-y-3 text-[13px] lg:col-span-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              Explore
             </h3>
-            <ul className="space-y-2">
+            <ul className="space-y-2.5">
               <li>
-                <a href="#projects" className="text-foreground transition-colors hover:underline">
-                  Browse Projects
+                <a href="#projects" className="text-foreground transition-colors hover:text-gold-bronze">
+                  All Verified Projects
                 </a>
               </li>
               <li>
-                <Link href="/builders" className="text-foreground transition-colors hover:underline">
+                <a
+                  href="#curated-collections"
+                  className="text-foreground transition-colors hover:text-gold-bronze"
+                >
+                  Signature Collections
+                </a>
+              </li>
+              <li>
+                <Link href="/news" className="text-foreground transition-colors hover:text-gold-bronze">
+                  Real Estate News
+                </Link>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => handleQuickCategory('residential', undefined)}
+                  className="text-left text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  Residential Homes
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => handleQuickCategory('commercial', undefined)}
+                  className="text-left text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  Commercial Spaces
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          {/* Active Cities */}
+          <div className="space-y-3 text-[13px] lg:col-span-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              Active Cities
+            </h3>
+            <ul className="space-y-2.5">
+              {cities.slice(0, 6).map((city) => (
+                <li key={city.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleCityChange(city.id);
+                      scrollToResults();
+                    }}
+                    className="flex items-center gap-1.5 text-left text-foreground transition-colors hover:text-gold-bronze"
+                  >
+                    <span>{city.name}</span>
+                    <span className="text-[11px] text-muted-foreground tabular-nums">
+                      ({city.projects_count})
+                    </span>
+                  </button>
+                </li>
+              ))}
+              {cities.length === 0 ? (
+                <li className="text-muted-foreground">Expanding Pan-India</li>
+              ) : null}
+            </ul>
+          </div>
+
+          {/* Portals */}
+          <div className="space-y-3 text-[13px] lg:col-span-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              Portals &amp; Access
+            </h3>
+            <ul className="space-y-2.5">
+              <li>
+                <Link href="/login" className="text-foreground transition-colors hover:text-gold-bronze">
+                  Customer Sign In
+                </Link>
+              </li>
+              <li>
+                <Link href="/account" className="text-foreground transition-colors hover:text-gold-bronze">
+                  My Account
+                </Link>
+              </li>
+              <li>
+                <Link href="/builders" className="text-foreground transition-colors hover:text-gold-bronze">
                   Builder Portal
                 </Link>
               </li>
               <li>
-                <Link href="/partners" className="text-foreground transition-colors hover:underline">
+                <Link href="/partners" className="text-foreground transition-colors hover:text-gold-bronze">
                   Partner Portal
                 </Link>
               </li>
               <li>
                 <Link
-                  href="/staff/login"
-                  className="text-muted-foreground transition-colors hover:text-foreground hover:underline"
+                  href="/partner-register"
+                  className="text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  Staff / Admin Sign-In
+                  Become a Partner
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/staff/login"
+                  className="text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  Staff / Admin Login
                 </Link>
               </li>
             </ul>
           </div>
 
-          <div className="space-y-2.5 text-[13px]">
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              National Advisory Desk
+          {/* Advisory Desk */}
+          <div className="space-y-3 text-[13px] lg:col-span-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              Advisory Desk
             </h3>
-            <p className="text-foreground">Jaipur HQ · Expanding Pan-India</p>
-            <a
-              href="mailto:advisory@ednorealty.com"
-              className="text-indigo-badge-foreground hover:underline"
-            >
-              advisory@ednorealty.com
-            </a>
+            <div className="space-y-2 text-muted-foreground">
+              <p className="font-medium text-foreground">Jaipur HQ · Pan-India</p>
+              <p className="text-xs leading-relaxed">
+                Mon – Sat · 10:00 AM – 7:00 PM IST
+              </p>
+              <a
+                href="mailto:advisory@ednorealty.com"
+                className="inline-block font-medium text-gold-bronze hover:underline"
+              >
+                advisory@ednorealty.com
+              </a>
+            </div>
           </div>
         </div>
 
-        <div className="border-t border-border">
-          <div className="mx-auto flex max-w-[1360px] flex-col items-center justify-between gap-2 px-4 py-4 text-xs text-muted-foreground sm:flex-row md:px-6 lg:px-8">
+        {/* Bottom Legal Bar */}
+        <div className="border-t border-border bg-card/40">
+          <div className="mx-auto flex max-w-[1360px] flex-col items-center justify-between gap-3 px-4 py-5 text-xs text-muted-foreground md:flex-row md:px-6 lg:px-8">
             <p>© {new Date().getFullYear()} EDNO Realty Pvt. Ltd. All rights reserved.</p>
-            <p>RERA Compliance · Privacy · Terms</p>
+            <p className="text-center md:text-right">
+              Disclaimer: Project details, pricing &amp; availability are subject to RERA
+              registrations and builder updates.
+            </p>
           </div>
         </div>
       </footer>
@@ -1213,6 +1363,13 @@ export function DiscoveryHomePage() {
         open={builderOnboardingOpen}
         onOpenChange={setBuilderOnboardingOpen}
         cityId={cityId ?? undefined}
+      />
+
+      <PropertyAlertModal
+        open={propertyAlertOpen}
+        onOpenChange={setPropertyAlertOpen}
+        cities={cities}
+        defaultCityId={cityId}
       />
 
       {/* CP-03 OTP Enquiry Modal (project cards) */}

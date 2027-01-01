@@ -8,6 +8,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   Building2,
+  CalendarCheck2,
   CalendarClock,
   Clock,
   LayoutDashboard,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { ScheduleSiteVisitModal } from '@/components/common/schedule-site-visit-modal';
 import { ErrorState, LoadingState } from '@/components/common/states';
 import { cn } from '@/lib/utils';
 import {
@@ -28,6 +30,7 @@ import {
   fetchCceLeadFollowups,
   fetchCceLeadSiteVisits,
   fetchCceLeadTimeline,
+  scheduleCceLeadSiteVisit,
 } from '../api/cc-executive-leads.api';
 import { formatIstTimestamp, formatRelativeTime } from '../utils/cc-manager-dashboard.utils';
 import {
@@ -58,6 +61,7 @@ export function CcExecutiveLeadDetailPage({ leadId }: { leadId: number }) {
   const [callOpen, setCallOpen] = React.useState(false);
   const [statusOpen, setStatusOpen] = React.useState(false);
   const [followupOpen, setFollowupOpen] = React.useState(false);
+  const [siteVisitOpen, setSiteVisitOpen] = React.useState(false);
   const [escalateOpen, setEscalateOpen] = React.useState(false);
 
   const detailQuery = useQuery({
@@ -236,6 +240,19 @@ export function CcExecutiveLeadDetailPage({ leadId }: { leadId: number }) {
                       className="h-9 gap-1.5 text-xs"
                     >
                       <CalendarClock className="h-3.5 w-3.5" /> Schedule Follow-up
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={
+                        !lead.project ||
+                        ['booked', 'booking_completed', 'booking_verified', 'lost', 'closed', 'junk', 'invalid', 'duplicate', 'not_interested'].includes(lead.status)
+                      }
+                      onClick={() => setSiteVisitOpen(true)}
+                      className="h-9 gap-1.5 text-xs"
+                    >
+                      <CalendarCheck2 className="h-3.5 w-3.5" /> Schedule Site Visit
                     </Button>
                     <Button
                       type="button"
@@ -449,6 +466,20 @@ export function CcExecutiveLeadDetailPage({ leadId }: { leadId: number }) {
             <CceEscalateModal
               lead={escalateOpen ? modalTarget : null}
               onClose={() => setEscalateOpen(false)}
+              onSuccess={invalidateAll}
+            />
+            <ScheduleSiteVisitModal
+              open={siteVisitOpen}
+              onOpenChange={setSiteVisitOpen}
+              leadCode={lead.lead_code}
+              customerName={lead.customer.name}
+              projectName={lead.project?.name}
+              onSubmit={(payload) =>
+                scheduleCceLeadSiteVisit(lead.id, {
+                  ...payload,
+                  project_id: lead.project?.id,
+                })
+              }
               onSuccess={invalidateAll}
             />
           </div>

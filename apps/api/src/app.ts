@@ -66,6 +66,7 @@ import {
   curatedCollectionsAdminRoutes,
   curatedCollectionsPublicRoutes,
 } from './modules/curated-collections/curated-collections.routes.js';
+import { propertyAlertsPublicRoutes } from './modules/property-alerts/property-alerts.routes.js';
 import { builderDashboardRoutes } from './modules/builder-dashboard/builder-dashboard.routes.js';
 import { builderInventoryRoutes } from './modules/builder-inventory/builder-inventory.routes.js';
 import { builderNotificationsRoutes } from './modules/builder-notifications/builder-notifications.routes.js';
@@ -346,6 +347,9 @@ export async function buildApp(): Promise<FastifyInstance> {
     prefix: `${env.API_PREFIX}/public`,
   });
   await app.register(curatedCollectionsPublicRoutes, {
+    prefix: `${env.API_PREFIX}/public`,
+  });
+  await app.register(propertyAlertsPublicRoutes, {
     prefix: `${env.API_PREFIX}/public`,
   });
   await app.register(curatedCollectionsAdminRoutes, {

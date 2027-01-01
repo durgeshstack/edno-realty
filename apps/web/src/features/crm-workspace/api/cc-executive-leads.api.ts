@@ -253,6 +253,21 @@ export async function scheduleCceLeadFollowup(
   return res.data;
 }
 
+export async function scheduleCceLeadSiteVisit(
+  leadId: number,
+  payload: { date: string; time: string; notes?: string; project_id?: number },
+) {
+  const res = await apiClient.post<
+    ApiSuccessResponse<{
+      site_visit_id: number;
+      site_visit_code: string;
+      status: string;
+      message: string;
+    }>
+  >(`${BASE}/${leadId}/schedule-site-visit`, payload);
+  return res.data;
+}
+
 export async function escalateCceLead(leadId: number, payload: { reason: string }) {
   const res = await apiClient.post<
     ApiSuccessResponse<{

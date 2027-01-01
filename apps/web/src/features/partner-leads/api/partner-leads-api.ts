@@ -108,6 +108,17 @@ export interface SubmitPartnerLeadPayload {
   consent_given: boolean;
 }
 
+export interface PartnerLeadSiteVisitItem {
+  id: number;
+  site_visit_code: string;
+  scheduled_date: string;
+  scheduled_time: string | null;
+  status: string;
+  notes: string | null;
+  project_name: string | null;
+  sales_executive_name: string | null;
+}
+
 export const partnerLeadsApi = {
   list: async (params: {
     search?: string;
@@ -158,6 +169,26 @@ export const partnerLeadsApi = {
     const res = await apiClient.get<ApiSuccessResponse<PartnerLeadDetailResponse>>(
       `/partner/leads/${id}`,
     );
+    return res.data;
+  },
+  listSiteVisits: async (id: number): Promise<PartnerLeadSiteVisitItem[]> => {
+    const res = await apiClient.get<
+      ApiSuccessResponse<{ lead_id: number; site_visits: PartnerLeadSiteVisitItem[] }>
+    >(`/partner/leads/${id}/site-visits`);
+    return res.data.site_visits;
+  },
+  scheduleSiteVisit: async (
+    id: number,
+    payload: { date: string; time: string; notes?: string },
+  ) => {
+    const res = await apiClient.post<
+      ApiSuccessResponse<{
+        site_visit_id: number;
+        site_visit_code: string;
+        status: string;
+        message: string;
+      }>
+    >(`/partner/leads/${id}/site-visits`, payload);
     return res.data;
   },
 };

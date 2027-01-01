@@ -10,10 +10,18 @@ import {
   getPartnerLeadStats,
   getPartnerLeadTimeline,
   listPartnerLeads,
+  listPartnerLeadSiteVisits,
+  schedulePartnerLeadSiteVisit,
   submitPartnerLead,
 } from './partner-leads.service.js';
 
 const idParamSchema = z.object({ id: z.coerce.number().int().positive() });
+
+const scheduleSiteVisitSchema = z.object({
+  date: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD format'),
+  time: z.string().trim().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:mm format'),
+  notes: z.string().trim().max(1000).optional().nullable(),
+});
 
 const listQuerySchema = z.object({
   search: z.string().trim().optional(),
@@ -86,5 +94,22 @@ export async function partnerLeadsRoutes(app: FastifyInstance): Promise<void> {
     const scope = await resolvePartnerScope(request.authUser!);
     const { id } = parseOrThrow(idParamSchema, request.params);
     return sendSuccess(reply, await getPartnerLeadTimeline(scope, id), 'Partner lead timeline retrieved');
+  });
+
+  app.get('/:id/site-visits', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+    const scope = await resolvePartnerScope(request.authUser!);
+    const { id } = parseOrThrow(idParamSchema, request.params);
+    return sendSuccess(reply, await listPartnerLeadSiteVisits(scope, id), 'Partner lead site visits retrieved');
+  });
+
+  app.post('/:id/site-visits', { preHandler }, async (request: FastifyRequest, reply: FastifyReply) => {
+    const scope = await resolvePartnerScope(request.authUser!);
+    const { id } = parseOrThrow(idParamSchema, request.params);
+    const input = parseOrThrow(scheduleSiteVisitSchema, request.body ?? {});
+    const res = await schedulePartnerLeadSiteVisit(scope, id, input, {
+      ipAddress: request.ip ?? null,
+      userAgent: request.headers['user-agent'] ?? null,
+    });
+    return sendCreated(reply, res, res.message);
   });
 }

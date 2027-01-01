@@ -9,6 +9,7 @@ import {
   cceLeadsListQuerySchema,
   cceLogCallSchema,
   cceScheduleFollowupSchema,
+  cceScheduleSiteVisitSchema,
   cceStatusUpdateSchema,
   cceTransferToBuilderSchema,
   cceTransferToSalesSchema,
@@ -109,6 +110,13 @@ export const ccExecutiveLeadsController = {
     const scope = await getScope(request);
     const { id } = parseOrThrow(cceLeadsIdParamSchema, request.params);
     return sendSuccess(reply, await ccExecutiveLeadsService.getLeadSiteVisits(id, scope), 'Site visits retrieved');
+  },
+  async scheduleSiteVisit(request: FastifyRequest, reply: FastifyReply) {
+    const scope = await getScope(request);
+    const { id } = parseOrThrow(cceLeadsIdParamSchema, request.params);
+    const body = parseOrThrow(cceScheduleSiteVisitSchema, request.body ?? {});
+    const res = await ccExecutiveLeadsService.scheduleSiteVisit(id, body, scope, getMeta(request));
+    return sendSuccess(reply, res, res.message);
   },
   async timeline(request: FastifyRequest, reply: FastifyReply) {
     const scope = await getScope(request);
