@@ -126,6 +126,9 @@ export class AuthController {
     const rawToken = request.cookies?.[AUTH_CONSTANTS.REFRESH_COOKIE_NAME];
     await this.service.logout(rawToken);
     reply.clearCookie(AUTH_CONSTANTS.REFRESH_COOKIE_NAME, {
+      httpOnly: true,
+      secure: env.COOKIE_SECURE,
+      sameSite: 'lax',
       path: `${env.API_PREFIX}/auth`,
     });
     return sendSuccess(reply, null, 'Logged out successfully');

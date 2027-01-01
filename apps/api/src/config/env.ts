@@ -105,7 +105,24 @@ function loadEnv(): EnvConfig {
     console.error('Invalid environment configuration:', parsed.error.flatten().fieldErrors);
     throw new Error('Environment validation failed. Check your .env file.');
   }
-  return parsed.data;
+  const config = parsed.data;
+  if (config.NODE_ENV === 'production') {
+    const insecureDefaults: Array<[string, string]> = [
+      ['JWT_ACCESS_SECRET', 'dev-access-secret-change-in-production-32'],
+      ['JWT_REFRESH_SECRET', 'dev-refresh-secret-change-in-production-32'],
+      ['COOKIE_SECRET', 'dev-cookie-secret-change-in-production-32'],
+      ['SETTINGS_ENCRYPTION_KEY', 'dev-settings-encryption-key-32-chars!!'],
+    ];
+    for (const [key, defaultValue] of insecureDefaults) {
+      if (config[key as keyof EnvConfig] === defaultValue) {
+        throw new Error(`Security error: ${key} must be explicitly configured in production.`);
+      }
+    }
+    if (!config.COOKIE_SECURE) {
+      console.warn('Warning: COOKIE_SECURE is false in production. Set COOKIE_SECURE=true behind HTTPS.');
+    }
+  }
+  return config;
 }
 
 export const env = loadEnv();
