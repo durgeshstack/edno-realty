@@ -18,6 +18,7 @@ import {
   Trees,
   Users,
 } from 'lucide-react';
+import { BellRing } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { EdnoAnimatedButton } from '@/components/common/edno-animated-button';
@@ -57,6 +58,7 @@ import { DiscoveryMapView } from './discovery-map-view';
 import { DiscoveryProjectCard } from './discovery-project-card';
 import { PopularLocalitiesBar } from './popular-localities-bar';
 import { CuratedCollectionsSection } from '@/features/curated-collections/curated-collections-section';
+import { PropertyAlertModal } from '@/features/property-alerts/property-alert-modal';
 import { EnquiryModal } from './enquiry-modal';
 import { LocationSearchInput } from './location-search-input';
 import { ProjectDetailDrawer } from './project-detail-drawer';
@@ -188,6 +190,7 @@ export function DiscoveryHomePage() {
   const [detailOpen, setDetailOpen] = React.useState(false);
   const [enquiryOpen, setEnquiryOpen] = React.useState(false);
   const [builderOnboardingOpen, setBuilderOnboardingOpen] = React.useState(false);
+  const [propertyAlertOpen, setPropertyAlertOpen] = React.useState(false);
   const [enquiryContext, setEnquiryContext] = React.useState<{
     label: string;
     cityId?: number;
@@ -698,6 +701,17 @@ export function DiscoveryHomePage() {
                 {activeCity ? ` • ${activeCity.name}` : ''}
                 {hasOrigin && filters.radiusKm ? ` • Within ${filters.radiusKm} km` : ''}
               </span>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setPropertyAlertOpen(true)}
+                className="h-8 gap-1.5 rounded-full border-gold/60 text-xs font-semibold text-foreground hover:border-gold hover:bg-muted"
+              >
+                <BellRing className="h-3.5 w-3.5 text-gold-bronze" />
+                Get Alerts
+              </Button>
 
               {/* List / Map Toggle */}
               <div
@@ -1213,6 +1227,13 @@ export function DiscoveryHomePage() {
         open={builderOnboardingOpen}
         onOpenChange={setBuilderOnboardingOpen}
         cityId={cityId ?? undefined}
+      />
+
+      <PropertyAlertModal
+        open={propertyAlertOpen}
+        onOpenChange={setPropertyAlertOpen}
+        cities={cities}
+        defaultCityId={cityId}
       />
 
       {/* CP-03 OTP Enquiry Modal (project cards) */}

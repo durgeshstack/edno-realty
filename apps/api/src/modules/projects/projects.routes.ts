@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { db, withTransaction } from '../../core/database/index.js';
 import { emailService, emailTemplates } from '../../core/email/index.js';
 import { notificationService } from '../../core/notifications/index.js';
+import { dispatchProjectPublishedNotificationsAsync } from '../property-alerts/property-alerts.service.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../core/errors/index.js';
 import { logger } from '../../core/logger/index.js';
 import { cacheInvalidatePattern } from '../../core/redis/index.js';
@@ -600,6 +601,7 @@ export async function projectsRoutes(app: FastifyInstance): Promise<void> {
         builderId: approvedProject.builder.id,
         decision: 'approved',
       });
+      dispatchProjectPublishedNotificationsAsync(id);
       const b = await db('builders').where({ id: approvedProject.builder.id }).select('name', 'login_email', 'contact_email').first();
       const to = b?.login_email || b?.contact_email;
       if (to) {
@@ -829,6 +831,7 @@ export async function projectsRoutes(app: FastifyInstance): Promise<void> {
     });
 
     await invalidateDashboard();
+    dispatchProjectPublishedNotificationsAsync(id);
     const payload = await listProjectsPayload(null);
     const publishedProject = payload.projects.find((p) => p.id === id);
     if (publishedProject?.builder.id) {

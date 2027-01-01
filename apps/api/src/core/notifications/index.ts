@@ -1,8 +1,10 @@
 import { db } from '../database/index.js';
+import { emailService } from '../email/index.js';
 import { logger } from '../logger/index.js';
+import { sendWhatsAppMessage } from '../whatsapp/index.js';
 
 export type NotificationChannel = 'in_app' | 'email' | 'whatsapp' | 'sms';
-export type NotificationRecipientType = 'user' | 'builder' | 'partner';
+export type NotificationRecipientType = 'user' | 'builder' | 'partner' | 'customer';
 
 export const NOTIFICATION_JOB_TYPE = 'notification.dispatch';
 
@@ -12,6 +14,9 @@ export interface NotificationDispatchPayload {
   type: string;
   title: string;
   message: string;
+  email?: string | null;
+  phone?: string | null;
+  emailHtml?: string | null;
   referenceType?: string;
   referenceId?: number;
   link?: string;
@@ -48,11 +53,68 @@ class InAppNotificationChannel implements NotificationChannelProvider {
   }
 }
 
+class EmailNotificationChannel implements NotificationChannelProvider {
+  readonly channel: NotificationChannel = 'email';
+
+  async send(payload: NotificationDispatchPayload): Promise<void> {
+    if (!payload.email) {
+      logger.debug({ type: payload.type, recipientType: payload.recipientType, recipientId: payload.recipientId }, 'Skipping email notification: no email address');
+      return;
+    }
+    const html =
+      payload.emailHtml ??
+      `<div style="font-family:system-ui,sans-serif;line-height:1.5;color:#0f172a">
+        <h2 style="margin:0 0 8px">${payload.title}</h2>
+        <p style="margin:0 0 12px">${payload.message}</p>
+        ${payload.link ? `<p style="margin:0"><a href="${payload.link}" style="color:#b4873e;font-weight:600">View Details →</a></p>` : ''}
+      </div>`;
+
+    await emailService.queueEmailSafe({
+      to: payload.email,
+      subject: payload.title,
+      text: payload.link ? `${payload.message}\n\nView: ${payload.link}` : payload.message,
+      html,
+      metadata: {
+        type: payload.type,
+        recipientType: payload.recipientType,
+        recipientId: payload.recipientId,
+        referenceType: payload.referenceType,
+        referenceId: payload.referenceId,
+      },
+    });
+  }
+}
+
+class WhatsAppNotificationChannel implements NotificationChannelProvider {
+  readonly channel: NotificationChannel = 'whatsapp';
+
+  async send(payload: NotificationDispatchPayload): Promise<void> {
+    if (!payload.phone) return;
+    await sendWhatsAppMessage({
+      to: payload.phone,
+      message: payload.link ? `${payload.title}\n${payload.message}\n${payload.link}` : `${payload.title}\n${payload.message}`,
+    });
+  }
+}
+
+class SmsNotificationChannel implements NotificationChannelProvider {
+  readonly channel: NotificationChannel = 'sms';
+
+  async send(payload: NotificationDispatchPayload): Promise<void> {
+    if (!payload.phone) return;
+    // Future-ready SMS provider hook (e.g. MSG91 / Twilio / AWS SNS)
+    logger.debug({ type: payload.type, to: payload.phone }, 'SMS channel not configured yet; skipping');
+  }
+}
+
 class NotificationService {
   private readonly providers = new Map<NotificationChannel, NotificationChannelProvider>();
 
   constructor() {
     this.registerChannel(new InAppNotificationChannel());
+    this.registerChannel(new EmailNotificationChannel());
+    this.registerChannel(new WhatsAppNotificationChannel());
+    this.registerChannel(new SmsNotificationChannel());
   }
 
   registerChannel(provider: NotificationChannelProvider): void {
