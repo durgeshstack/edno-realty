@@ -1,7 +1,7 @@
 import { db } from '../database/index.js';
 import { emailService } from '../email/index.js';
 import { logger } from '../logger/index.js';
-import { sendWhatsAppMessage } from '../whatsapp/index.js';
+import { sendWhatsAppSafe } from '../whatsapp/index.js';
 
 export type NotificationChannel = 'in_app' | 'email' | 'whatsapp' | 'sms';
 export type NotificationRecipientType = 'user' | 'builder' | 'partner' | 'customer';
@@ -90,9 +90,9 @@ class WhatsAppNotificationChannel implements NotificationChannelProvider {
 
   async send(payload: NotificationDispatchPayload): Promise<void> {
     if (!payload.phone) return;
-    await sendWhatsAppMessage({
+    await sendWhatsAppSafe({
       to: payload.phone,
-      message: payload.link ? `${payload.title}\n${payload.message}\n${payload.link}` : `${payload.title}\n${payload.message}`,
+      body: payload.link ? `${payload.title}\n${payload.message}\n${payload.link}` : `${payload.title}\n${payload.message}`,
     });
   }
 }
