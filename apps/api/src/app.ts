@@ -139,11 +139,31 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   // Security headers
   await app.register(helmet, {
-    contentSecurityPolicy: false,
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+        baseUri: ["'none'"],
+      },
+    },
+    hsts: {
+      maxAge: 31536000,
+      includeSubDomains: true,
+    },
+    referrerPolicy: {
+      policy: 'strict-origin-when-cross-origin',
+    },
+    xContentTypeOptions: true,
+    xFrameOptions: { action: 'deny' },
   });
 
   // CORS
-  const allowedOrigins = env.CORS_ORIGIN.split(',').map((origin) => origin.trim());
+  const allowedOrigins = env.CORS_ORIGIN.split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  if (env.NODE_ENV === 'production' && allowedOrigins.includes('*')) {
+    throw new Error('CORS_ORIGIN cannot contain wildcard "*" when credentials are enabled in production.');
+  }
   await app.register(cors, {
     origin: allowedOrigins,
     credentials: true,
@@ -161,6 +181,11 @@ export async function buildApp(): Promise<FastifyInstance> {
     max: env.RATE_LIMIT_MAX,
     timeWindow: env.RATE_LIMIT_WINDOW_MS,
     keyGenerator: async (request) => {
+      // Skip JWT verification on public/health routes that don't require auth
+      const urlPath = request.url.split('?')[0] ?? request.url;
+      if (urlPath === '/health' || urlPath === `${env.API_PREFIX}/health` || urlPath.startsWith(`${env.API_PREFIX}/public/`)) {
+        return `ip:${request.ip}`;
+      }
       const authHeader = request.headers.authorization;
       const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
       const cookieToken = request.cookies?.access_token ?? null;
@@ -194,29 +219,100 @@ export async function buildApp(): Promise<FastifyInstance> {
   // Centralized error & 404 handling
   await app.register(errorHandlerPlugin);
 
-  // Health endpoints
-  app.get('/health', async (_request, reply) => {
-    return sendSuccess(reply, { status: 'ok', uptime: process.uptime() }, 'Service is healthy');
-  });
-
-  app.get(`${env.API_PREFIX}/health`, async (_request, reply) => {
-    const [database, redis] = await Promise.all([checkDatabaseHealth(), checkRedisHealth()]);
-    const allHealthy = database.ok && redis.ok;
-    return sendSuccess(
-      reply,
-      {
-        status: allHealthy ? 'ok' : 'degraded',
-        uptime: process.uptime(),
-        timestamp: new Date().toISOString(),
-        dependencies: {
-          database,
-          redis,
+  // Health endpoints (with response schemas for fast-json-stringify)
+  app.get(
+    '/health',
+    {
+      schema: {
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              success: { type: 'boolean' },
+              message: { type: 'string' },
+              data: {
+                type: 'object',
+                properties: {
+                  status: { type: 'string' },
+                  uptime: { type: 'number' },
+                },
+              },
+            },
+          },
         },
       },
-      allHealthy ? 'All dependencies healthy' : 'One or more dependencies degraded',
-      allHealthy ? HTTP_STATUS.OK : HTTP_STATUS.SERVICE_UNAVAILABLE,
-    );
-  });
+    },
+    async (_request, reply) => {
+      return sendSuccess(reply, { status: 'ok', uptime: process.uptime() }, 'Service is healthy');
+    },
+  );
+
+  const healthDetailSchema = {
+    type: 'object',
+    properties: {
+      success: { type: 'boolean' },
+      message: { type: 'string' },
+      data: {
+        type: 'object',
+        properties: {
+          status: { type: 'string' },
+          uptime: { type: 'number' },
+          timestamp: { type: 'string' },
+          dependencies: {
+            type: 'object',
+            properties: {
+              database: {
+                type: 'object',
+                properties: {
+                  ok: { type: 'boolean' },
+                  latencyMs: { type: 'number' },
+                  error: { type: 'string' },
+                },
+              },
+              redis: {
+                type: 'object',
+                properties: {
+                  ok: { type: 'boolean' },
+                  latencyMs: { type: 'number' },
+                  error: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  };
+
+  app.get(
+    `${env.API_PREFIX}/health`,
+    {
+      schema: {
+        response: {
+          200: healthDetailSchema,
+          503: healthDetailSchema,
+        },
+      },
+    },
+    async (_request, reply) => {
+      const [database, redis] = await Promise.all([checkDatabaseHealth(), checkRedisHealth()]);
+      const allHealthy = database.ok && redis.ok;
+      return sendSuccess(
+        reply,
+        {
+          status: allHealthy ? 'ok' : 'degraded',
+          uptime: process.uptime(),
+          timestamp: new Date().toISOString(),
+          dependencies: {
+            database,
+            redis,
+          },
+        },
+        allHealthy ? 'All dependencies healthy' : 'One or more dependencies degraded',
+        allHealthy ? HTTP_STATUS.OK : HTTP_STATUS.SERVICE_UNAVAILABLE,
+      );
+    },
+  );
 
   // Foundation & Super Admin modules
   await app.register(authRoutes, { prefix: `${env.API_PREFIX}/auth` });

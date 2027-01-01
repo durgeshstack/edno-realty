@@ -40,15 +40,19 @@ const rootEnv = loadRootEnv();
 
 const isDev = process.env.NODE_ENV !== 'production';
 
+const devApiOrigins = isDev ? ' http://localhost:4000' : '';
+const devWsOrigins = isDev ? ' ws://localhost:3000' : '';
+
 const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''} https://maps.googleapis.com https://maps.gstatic.com`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
-  "img-src 'self' data: blob: https: http://localhost:4000",
-  "media-src 'self' data: blob: https: http://localhost:4000",
-  "frame-src 'self' blob: data: https: http://localhost:4000",
-  "connect-src 'self' http://localhost:4000 ws://localhost:3000 https://api.ednorealty.com https://maps.googleapis.com https://ipwho.is https://tile.openstreetmap.org",
+  `img-src 'self' data: blob: https:${devApiOrigins}`,
+  `media-src 'self' data: blob: https:${devApiOrigins}`,
+  `frame-src 'self' blob: data: https:${devApiOrigins}`,
+  `connect-src 'self'${devApiOrigins}${devWsOrigins} https://api.ednorealty.com https://maps.googleapis.com https://ipwho.is https://tile.openstreetmap.org`,
+  "object-src 'none'",
   "frame-ancestors 'self'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -77,10 +81,42 @@ const securityHeaders = [
   },
 ];
 
+const noIndexHeaders = [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }];
+
+const privateRoutePatterns = [
+  '/super-admin/:path*',
+  '/city-admin/:path*',
+  '/builder/:path*',
+  '/partner/:path*',
+  '/accountant/:path*',
+  '/crm/:path*',
+  '/account/:path*',
+  '/admin/:path*',
+  '/staff/:path*',
+  '/invite/:path*',
+  '/builder-invite/:path*',
+  '/partner-setup/:path*',
+  '/partner-register/:path*',
+  '/partner-status/:path*',
+  '/dashboard/:path*',
+  '/reports/:path*',
+  '/alerts/:path*',
+  '/review',
+  '/login',
+  '/forgot-password',
+  '/reset-password',
+];
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   transpilePackages: ['@real-estate/shared', '@real-estate/validation'],
+  images: {
+    formats: ['image/avif', 'image/webp'],
+  },
+  experimental: {
+    optimizePackageImports: ['lucide-react', 'date-fns'],
+  },
   env: {
     NEXT_PUBLIC_API_URL:
       process.env.NEXT_PUBLIC_API_URL ?? rootEnv.NEXT_PUBLIC_API_URL ?? '',
@@ -95,6 +131,10 @@ const nextConfig: NextConfig = {
         source: '/:path*',
         headers: securityHeaders,
       },
+      ...privateRoutePatterns.map((source) => ({
+        source,
+        headers: noIndexHeaders,
+      })),
     ];
   },
 };

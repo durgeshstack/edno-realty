@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import type { ApiSuccessResponse } from '@real-estate/shared';
 import { apiClient, getApiBaseUrl } from '@/lib/api-client';
 import type {
@@ -72,8 +73,9 @@ export async function fetchProjectMap(projectId: number): Promise<ProjectMapData
 
 /**
  * Server-side fetch helper for SSR SEO metadata & JSON-LD (never throws on offline API during build).
+ * Wrapped in React.cache() so generateMetadata() and the page component share one fetch per request.
  */
-export async function fetchPropertyDetailServer(
+export const fetchPropertyDetailServer = cache(async function fetchPropertyDetailServer(
   idOrSlug: string,
 ): Promise<PropertyDetailData | null> {
   try {
@@ -87,4 +89,4 @@ export async function fetchPropertyDetailServer(
   } catch {
     return null;
   }
-}
+});

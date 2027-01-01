@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -31,8 +32,6 @@ import { ErrorState } from '@/components/common/states';
 import { fetchDiscoveryCities } from '@/features/discovery/api/discovery.api';
 import { DiscoveryHeader } from '@/features/discovery/components/discovery-header';
 import { FestivalPosterHost } from '@/features/festival-posters/festival-poster-host';
-import { ProjectFaqsSection } from '@/features/project-faqs/project-faqs-section';
-import { ProjectReviewsSection } from '@/features/reviews/project-reviews-section';
 import {
   formatAreaRangeSqft,
   formatAvailabilityLabel,
@@ -48,7 +47,6 @@ import {
   verifyCustomerSiteVisitOtp,
   type VerifySiteVisitResponseData,
 } from '@/features/customer-enquiry/api/customer-enquiry.api';
-import { EnquiryOtpModal } from '@/features/customer-enquiry/components/enquiry-otp-modal';
 import { OtpDigitInput } from '@/features/customer-enquiry/components/otp-digit-input';
 import {
   captureReferralCodeFromUrl,
@@ -65,9 +63,28 @@ import {
 import type { ProjectMediaItem, PropertyDetailData } from '../types/property-detail.types';
 import { buildProjectDetailHref } from '../utils/slug';
 import { ProjectGallery } from './project-gallery';
-import { ProjectMapPreview } from './project-map-preview';
 import { ProjectVariantsSection } from './project-variants-section';
-import { ShareProjectModal } from './share-project-modal';
+
+const ProjectFaqsSection = dynamic(
+  () => import('@/features/project-faqs/project-faqs-section').then((mod) => mod.ProjectFaqsSection),
+  { ssr: false },
+);
+const ProjectReviewsSection = dynamic(
+  () => import('@/features/reviews/project-reviews-section').then((mod) => mod.ProjectReviewsSection),
+  { ssr: false },
+);
+const EnquiryOtpModal = dynamic(
+  () => import('@/features/customer-enquiry/components/enquiry-otp-modal').then((mod) => mod.EnquiryOtpModal),
+  { ssr: false },
+);
+const ProjectMapPreview = dynamic(
+  () => import('./project-map-preview').then((mod) => mod.ProjectMapPreview),
+  { ssr: false },
+);
+const ShareProjectModal = dynamic(
+  () => import('./share-project-modal').then((mod) => mod.ShareProjectModal),
+  { ssr: false },
+);
 
 interface PropertyDetailPageProps {
   idOrSlug: string;

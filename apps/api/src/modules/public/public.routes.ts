@@ -8,7 +8,7 @@ import {
   optionalIndianGstinSchema,
 } from '@real-estate/validation';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { env } from '../../config/env.js';
+import { env, isProduction } from '../../config/env.js';
 import { db, withTransaction } from '../../core/database/index.js';
 import { emailService, emailTemplates, getAppBaseUrl } from '../../core/email/index.js';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../core/errors/index.js';
@@ -18,6 +18,7 @@ import {
   cacheGet,
   cacheInvalidatePattern,
   cacheSet,
+  REDIS_TTL,
 } from '../../core/redis/index.js';
 import { hashPassword } from '../../core/security/index.js';
 import { storageService } from '../../core/storage/index.js';
@@ -135,32 +136,88 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const file = await storageService.downloadFile(fileId);
-    const safeName = file.originalName.replace(/"/g, '');
+    const safeName = file.originalName.replace(/[\r\n"\\\/]+/g, '_').trim() || 'file';
+    const unsafeInlineMime = /^(text\/html|application\/xhtml\+xml|image\/svg\+xml|text\/javascript|application\/javascript|application\/xml|text\/xml)$/i.test(
+      file.mimeType,
+    );
+    const disposition = unsafeInlineMime ? 'attachment' : 'inline';
+    const frameAncestors = isProduction
+      ? "frame-ancestors 'self' https://ednorealty.com https://*.ednorealty.com"
+      : "frame-ancestors 'self' http://localhost:3000 https://ednorealty.com https://*.ednorealty.com";
     return reply
       .removeHeader('X-Frame-Options')
       .header('Content-Type', file.mimeType)
-      .header('Content-Disposition', `inline; filename="${safeName}"`)
+      .header('X-Content-Type-Options', 'nosniff')
+      .header('Content-Disposition', `${disposition}; filename="${safeName}"`)
       .header('Cross-Origin-Resource-Policy', 'cross-origin')
-      .header('Content-Security-Policy', "frame-ancestors 'self' http://localhost:3000 https://ednorealty.com https://*.ednorealty.com")
+      .header('Content-Security-Policy', frameAncestors)
       .header('Cache-Control', 'private, max-age=300')
       .send(file.buffer);
   });
-  app.get('/cities', async (_req: FastifyRequest, reply: FastifyReply) => {
-    const [cityRows, buildersCount, projectsCount, partnersCount] = await Promise.all([
-      db('cities as c')
-        .leftJoin('states as s', 's.id', 'c.state_id')
-        .where('c.status', 'active')
-        .whereNull('c.deleted_at')
-        .select('c.id', 'c.name', 's.code as state_code', 's.name as state_name')
-        .orderBy('c.name', 'asc'),
-      db('builders').where({ status: 'active' }).whereNull('deleted_at').count('* as c').first(),
-      db('projects').where({ status: 'published' }).whereNull('deleted_at').count('* as c').first(),
-      db('partners').where({ status: 'approved' }).whereNull('deleted_at').count('* as c').first(),
-    ]);
+  app.get(
+    '/cities',
+    {
+      schema: {
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              success: { type: 'boolean' },
+              message: { type: 'string' },
+              data: {
+                type: 'object',
+                properties: {
+                  cities: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'number' },
+                        name: { type: 'string' },
+                        state_code: { type: 'string' },
+                        state_name: { type: 'string' },
+                      },
+                    },
+                  },
+                  stats: {
+                    type: 'object',
+                    properties: {
+                      cities: { type: 'number' },
+                      builders: { type: 'number' },
+                      projects: { type: 'number' },
+                      partners: { type: 'number' },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    async (_req: FastifyRequest, reply: FastifyReply) => {
+      const cacheKey = 'public:cities_stats';
+      const cached = await cacheGet<{
+        cities: Array<{ id: number; name: string; state_code: string; state_name: string }>;
+        stats: { cities: number; builders: number; projects: number; partners: number };
+      }>(cacheKey);
+      if (cached) {
+        return sendSuccess(reply, cached, 'Public cities and stats retrieved');
+      }
 
-    return sendSuccess(
-      reply,
-      {
+      const [cityRows, buildersCount, projectsCount, partnersCount] = await Promise.all([
+        db('cities as c')
+          .leftJoin('states as s', 's.id', 'c.state_id')
+          .where('c.status', 'active')
+          .whereNull('c.deleted_at')
+          .select('c.id', 'c.name', 's.code as state_code', 's.name as state_name')
+          .orderBy('c.name', 'asc'),
+        db('builders').where({ status: 'active' }).whereNull('deleted_at').count('* as c').first(),
+        db('projects').where({ status: 'published' }).whereNull('deleted_at').count('* as c').first(),
+        db('partners').where({ status: 'approved' }).whereNull('deleted_at').count('* as c').first(),
+      ]);
+
+      const payload = {
         cities: cityRows.map((c) => ({
           id: Number(c.id),
           name: String(c.name),
@@ -173,12 +230,17 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
           projects: Number(projectsCount?.c ?? 0),
           partners: Number(partnersCount?.c ?? 0),
         },
-      },
-      'Public cities and stats retrieved',
-    );
-  });
+      };
 
-  app.post('/early-access', async (request: FastifyRequest, reply: FastifyReply) => {
+      await cacheSet(cacheKey, payload, REDIS_TTL.SHORT);
+      return sendSuccess(reply, payload, 'Public cities and stats retrieved');
+    },
+  );
+
+  app.post(
+    '/early-access',
+    { config: { rateLimit: { max: 10, timeWindow: '15 minutes' } } },
+    async (request: FastifyRequest, reply: FastifyReply) => {
     const input = parseOrThrow(earlyAccessSchema, request.body);
     const cleanEmail = input.email.toLowerCase();
     const cleanMobile = normalizeMobile(input.phone);
@@ -467,12 +529,16 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
     );
   });
 
-  app.post('/partner-registration/send-otp', async (request: FastifyRequest, reply: FastifyReply) => {
+  app.post(
+    '/partner-registration/send-otp',
+    { config: { rateLimit: { max: 5, timeWindow: '15 minutes' } } },
+    async (request: FastifyRequest, reply: FastifyReply) => {
     const input = parseOrThrow(sendOtpSchema, request.body);
     const cleanEmail = input.email.toLowerCase();
     const otp = String(crypto.randomInt(100000, 999999));
 
     await cacheSet(`partner-reg-otp:${cleanEmail}`, otp, 600);
+    await cacheDelete(`partner-reg-otp-attempts:${cleanEmail}`);
     await cacheDelete(`partner-reg-otp-verified:${cleanEmail}`);
 
     await emailService.queueEmailSafe({
@@ -488,7 +554,10 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
     return sendSuccess(reply, { sent: true, expires_in_seconds: 600 }, 'OTP sent to your email');
   });
 
-  app.post('/partner-registration/verify-otp', async (request: FastifyRequest, reply: FastifyReply) => {
+  app.post(
+    '/partner-registration/verify-otp',
+    { config: { rateLimit: { max: 10, timeWindow: '15 minutes' } } },
+    async (request: FastifyRequest, reply: FastifyReply) => {
     const input = parseOrThrow(verifyOtpSchema, request.body);
     const cleanEmail = input.email.toLowerCase();
     const expectedOtp = await cacheGet<string>(`partner-reg-otp:${cleanEmail}`);
@@ -496,11 +565,27 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
     if (!expectedOtp) {
       throw new BadRequestError('OTP has expired or was not requested. Please resend OTP.');
     }
-    if (expectedOtp !== input.otp) {
+
+    const expectedBuf = Buffer.from(String(expectedOtp));
+    const receivedBuf = Buffer.from(input.otp);
+    const isMatch =
+      expectedBuf.length === receivedBuf.length &&
+      crypto.timingSafeEqual(expectedBuf, receivedBuf);
+
+    if (!isMatch) {
+      const attempts = (await cacheGet<number>(`partner-reg-otp-attempts:${cleanEmail}`)) ?? 0;
+      const nextAttempts = attempts + 1;
+      if (nextAttempts >= 5) {
+        await cacheDelete(`partner-reg-otp:${cleanEmail}`);
+        await cacheDelete(`partner-reg-otp-attempts:${cleanEmail}`);
+        throw new BadRequestError('Too many invalid OTP attempts. Please request a new OTP.');
+      }
+      await cacheSet(`partner-reg-otp-attempts:${cleanEmail}`, nextAttempts, 600);
       throw new BadRequestError('Invalid 6-digit OTP.');
     }
 
     await cacheDelete(`partner-reg-otp:${cleanEmail}`);
+    await cacheDelete(`partner-reg-otp-attempts:${cleanEmail}`);
     await cacheSet(`partner-reg-otp-verified:${cleanEmail}`, true, 1800);
 
     return sendSuccess(reply, { verified: true }, 'Email verified');
@@ -635,7 +720,10 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
     bank_name: z.string().trim().min(2).max(150),
   });
 
-  app.post('/partner-registration/status', async (request: FastifyRequest, reply: FastifyReply) => {
+  app.post(
+    '/partner-registration/status',
+    { config: { rateLimit: { max: 15, timeWindow: '15 minutes' } } },
+    async (request: FastifyRequest, reply: FastifyReply) => {
     const input = parseOrThrow(partnerStatusLookupSchema, request.body);
     const cleanEmail = input.email.toLowerCase();
     const cleanRef = input.reference_code.toUpperCase();

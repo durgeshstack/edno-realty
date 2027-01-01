@@ -1,5 +1,12 @@
 import type { Metadata } from 'next';
 import { Inter, Spline_Sans_Mono } from 'next/font/google';
+import {
+  buildOrganizationJsonLd,
+  buildWebsiteJsonLd,
+  DEFAULT_SEO_DESCRIPTION,
+  getSiteUrl,
+  SITE_NAME,
+} from '@/lib/seo';
 import { AppProviders } from '@/providers/app-providers';
 import './globals.css';
 
@@ -18,22 +25,26 @@ const splineSansMono = Spline_Sans_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://ednorealty.com'),
-  title: 'EDNO Realty — Real Estate Management Platform',
-  description: 'Next-generation real estate ecosystem launching in Jaipur.',
+  metadataBase: new URL(getSiteUrl()),
+  title: `${SITE_NAME} — RERA-Verified Homes, Villas, Plots & Commercial Spaces`,
+  description: DEFAULT_SEO_DESCRIPTION,
+  robots: {
+    index: true,
+    follow: true,
+  },
   openGraph: {
     type: 'website',
     locale: 'en_IN',
-    siteName: 'EDNO Realty',
-    title: 'EDNO Realty — Dual-Verified Real Estate Platform',
-    description: 'Discover RERA-verified residential, commercial, and industrial projects across India.',
-    images: [{ url: '/images/Icons/edno-icon-192.png', width: 192, height: 192, alt: 'EDNO Realty' }],
+    siteName: SITE_NAME,
+    title: `${SITE_NAME} — Dual-Verified Real Estate Platform`,
+    description: DEFAULT_SEO_DESCRIPTION,
+    images: [{ url: '/images/Icons/edno-icon-512.png', width: 512, height: 512, alt: SITE_NAME }],
   },
   twitter: {
     card: 'summary',
-    title: 'EDNO Realty — Dual-Verified Real Estate Platform',
-    description: 'Discover RERA-verified residential, commercial, and industrial projects across India.',
-    images: ['/images/Icons/edno-icon-192.png'],
+    title: `${SITE_NAME} — Dual-Verified Real Estate Platform`,
+    description: DEFAULT_SEO_DESCRIPTION,
+    images: ['/images/Icons/edno-icon-512.png'],
   },
   icons: {
     icon: [
@@ -47,9 +58,24 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const organizationJsonLd = buildOrganizationJsonLd();
+  const websiteJsonLd = buildWebsiteJsonLd();
+
   return (
     <html lang="en" suppressHydrationWarning>
       <body className={`${inter.variable} ${splineSansMono.variable} font-sans`}>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(organizationJsonLd).replace(/</g, '\\u003c'),
+          }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(websiteJsonLd).replace(/</g, '\\u003c'),
+          }}
+        />
         <AppProviders>{children}</AppProviders>
       </body>
     </html>

@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -46,7 +47,6 @@ import {
   DiscoveryFilterBar,
   type ActiveDiscoveryFilters,
 } from './discovery-filter-bar';
-import { BuilderOnboardingDrawer } from './builder-onboarding-drawer';
 import { DiscoveryHeader } from './discovery-header';
 import { FestivalPosterHost } from '@/features/festival-posters/festival-poster-host';
 import { FestiveBanner } from '@/features/festive-themes/festive-banner';
@@ -54,17 +54,37 @@ import { FestiveHeroCelebration } from '@/features/festive-themes/festive-hero-c
 import { fetchPublicActiveAdvertisements } from '@/features/advertisements/advertisements.api';
 import { HeroAdvertisementShowcase } from '@/features/advertisements/hero-advertisement-showcase';
 import { useActiveFestiveCampaign } from '@/features/festive-themes/use-active-festive-campaign';
-import { DiscoveryMapView } from './discovery-map-view';
 import { DiscoveryProjectCard } from './discovery-project-card';
 import { PopularLocalitiesBar } from './popular-localities-bar';
 import { CuratedCollectionsSection } from '@/features/curated-collections/curated-collections-section';
 import { RevealOnScroll } from '@/components/common/reveal-on-scroll';
-import { PropertyAlertModal } from '@/features/property-alerts/property-alert-modal';
-import { EnquiryModal } from './enquiry-modal';
 import { LocationSearchInput } from './location-search-input';
-import { ProjectDetailDrawer } from './project-detail-drawer';
 import { buildProjectDetailHref } from '@/features/property-detail/utils/slug';
-import { EnquiryOtpModal } from '@/features/customer-enquiry/components/enquiry-otp-modal';
+
+const BuilderOnboardingDrawer = dynamic(
+  () => import('./builder-onboarding-drawer').then((mod) => mod.BuilderOnboardingDrawer),
+  { ssr: false },
+);
+const DiscoveryMapView = dynamic(
+  () => import('./discovery-map-view').then((mod) => mod.DiscoveryMapView),
+  { ssr: false },
+);
+const PropertyAlertModal = dynamic(
+  () => import('@/features/property-alerts/property-alert-modal').then((mod) => mod.PropertyAlertModal),
+  { ssr: false },
+);
+const EnquiryModal = dynamic(
+  () => import('./enquiry-modal').then((mod) => mod.EnquiryModal),
+  { ssr: false },
+);
+const ProjectDetailDrawer = dynamic(
+  () => import('./project-detail-drawer').then((mod) => mod.ProjectDetailDrawer),
+  { ssr: false },
+);
+const EnquiryOtpModal = dynamic(
+  () => import('@/features/customer-enquiry/components/enquiry-otp-modal').then((mod) => mod.EnquiryOtpModal),
+  { ssr: false },
+);
 import { captureReferralCodeFromUrl } from '@/features/customer-enquiry/utils/referral';
 import {
   detectActiveUserCity,

@@ -50,7 +50,12 @@ function setCustomerCookie(reply: FastifyReply, token: string): void {
 }
 
 function clearCustomerCookie(reply: FastifyReply): void {
-  reply.clearCookie(CUSTOMER_COOKIE_NAME, { path: '/' });
+  reply.clearCookie(CUSTOMER_COOKIE_NAME, {
+    path: '/',
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: isProduction,
+  });
 }
 
 export async function loginSendOtpHandler(request: FastifyRequest, reply: FastifyReply) {
