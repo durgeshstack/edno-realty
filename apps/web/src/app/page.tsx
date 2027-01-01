@@ -4,13 +4,17 @@ import { LoadingState } from '@/components/common/states';
 import { DiscoveryHomePage } from '@/features/discovery/components/discovery-home-page';
 
 export const metadata: Metadata = {
-  title: 'EDNO Realty — Verified Homes & Commercial Spaces Across India',
+  title: 'EDNO Realty — RERA-Verified Homes, Villas, Plots & Commercial Spaces',
   description:
-    'Discover dual-verified, RERA-aligned residential estates, villas, plots, and Grade-A commercial spaces across India. Search by city, location, and radius with zero login required.',
+    'Discover dual-verified, RERA-aligned residential flats, villas, plots, and Grade-A commercial spaces in Jaipur and across India. Search by city, location, budget, and BHK.',
+  alternates: {
+    canonical: '/',
+  },
   openGraph: {
-    title: 'EDNO Realty — Pan-India Property Discovery Portal',
+    title: 'EDNO Realty — Pan-India Verified Property Discovery Portal',
     description:
       'Browse RERA-verified projects by city, location, distance radius, budget, and BHK.',
+    url: '/',
     type: 'website',
   },
 };

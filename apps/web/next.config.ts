@@ -77,6 +77,32 @@ const securityHeaders = [
   },
 ];
 
+const noIndexHeaders = [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }];
+
+const privateRoutePatterns = [
+  '/super-admin/:path*',
+  '/city-admin/:path*',
+  '/builder/:path*',
+  '/partner/:path*',
+  '/accountant/:path*',
+  '/crm/:path*',
+  '/account/:path*',
+  '/admin/:path*',
+  '/staff/:path*',
+  '/invite/:path*',
+  '/builder-invite/:path*',
+  '/partner-setup/:path*',
+  '/partner-register/:path*',
+  '/partner-status/:path*',
+  '/dashboard/:path*',
+  '/reports/:path*',
+  '/alerts/:path*',
+  '/review',
+  '/login',
+  '/forgot-password',
+  '/reset-password',
+];
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -95,6 +121,10 @@ const nextConfig: NextConfig = {
         source: '/:path*',
         headers: securityHeaders,
       },
+      ...privateRoutePatterns.map((source) => ({
+        source,
+        headers: noIndexHeaders,
+      })),
     ];
   },
 };

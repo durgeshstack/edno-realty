@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
 import { formatAvailabilityLabel, formatPriceRangeInr } from '@/features/discovery/utils/format';
 import { resolveMediaUrl } from '@/lib/api-client';
+import { buildAbsoluteUrl, getSiteUrl } from '@/lib/seo';
 import { formatProjectName } from '@/lib/utils';
 import type { PropertyDetailData } from '../types/property-detail.types';
+import { buildProjectDetailHref } from './slug';
 
 export function buildProjectMetadata(project: PropertyDetailData | null): Metadata {
   if (!project) {
@@ -58,11 +60,19 @@ export function buildProjectJsonLd(project: PropertyDetailData): Record<string, 
   const ogImage = project.media_summary.primary_image_url
     ? resolveMediaUrl(project.media_summary.primary_image_url)
     : null;
+  const displayName = formatProjectName(project.name);
+  const canonicalUrl =
+    project.share_url || buildAbsoluteUrl(buildProjectDetailHref(project.id, project.name));
+  const siteUrl = getSiteUrl();
 
-  return {
-    '@context': 'https://schema.org',
+  const hasPrice = project.price_range.min !== null || project.price_range.max !== null;
+  const lowPrice = project.price_range.min ?? project.price_range.max;
+  const highPrice = project.price_range.max ?? project.price_range.min;
+
+  const projectNode: Record<string, unknown> = {
     '@type': project.project_type.toLowerCase() === 'commercial' ? 'Place' : 'Residence',
-    name: formatProjectName(project.name),
+    name: displayName,
+    url: canonicalUrl,
     description: project.description ?? undefined,
     address: {
       '@type': 'PostalAddress',
@@ -85,5 +95,50 @@ export function buildProjectJsonLd(project: PropertyDetailData): Record<string, 
       '@type': 'Organization',
       name: project.builder.name,
     },
+    ...(hasPrice
+      ? {
+          offers: {
+            '@type': 'AggregateOffer',
+            priceCurrency: 'INR',
+            lowPrice,
+            highPrice,
+            offerCount: project.available_units_count,
+            availability:
+              project.available_units_count > 0
+                ? 'https://schema.org/InStock'
+                : 'https://schema.org/OutOfStock',
+            url: canonicalUrl,
+          },
+        }
+      : {}),
+  };
+
+  const breadcrumbNode: Record<string, unknown> = {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: 'Home',
+        item: siteUrl,
+      },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: project.city.name,
+        item: `${siteUrl}/?city_id=${project.city.id}`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 3,
+        name: displayName,
+        item: canonicalUrl,
+      },
+    ],
+  };
+
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [projectNode, breadcrumbNode],
   };
 }

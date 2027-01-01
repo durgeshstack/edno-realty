@@ -7,6 +7,13 @@ export const metadata: Metadata = {
   title: 'Property Discovery | EDNO Realty',
   description:
     'Search published, RERA-aligned properties by location, distance radius, city, budget, BHK, and project type.',
+  alternates: {
+    canonical: '/',
+  },
+  robots: {
+    index: false,
+    follow: true,
+  },
 };
 
 export default function DiscoveryPage() {
