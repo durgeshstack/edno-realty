@@ -727,10 +727,11 @@ export function DiscoveryHomePage() {
                 <button
                   type="button"
                   onClick={() => setParams({ view: 'list' })}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${viewMode === 'list'
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    viewMode === 'list'
                       ? 'bg-primary text-primary-foreground'
                       : 'text-muted-foreground hover:text-foreground'
-                    }`}
+                  }`}
                 >
                   <LayoutGrid className="h-3.5 w-3.5" />
                   List
@@ -738,10 +739,11 @@ export function DiscoveryHomePage() {
                 <button
                   type="button"
                   onClick={() => setParams({ view: 'map' })}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${viewMode === 'map'
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    viewMode === 'map'
                       ? 'bg-primary text-primary-foreground'
                       : 'text-muted-foreground hover:text-foreground'
-                    }`}
+                  }`}
                 >
                   <MapIcon className="h-3.5 w-3.5" />
                   Map
@@ -766,7 +768,7 @@ export function DiscoveryHomePage() {
               title="Unable to load projects"
               description={
                 projectsQuery.error instanceof Error &&
-                  projectsQuery.error.message.toLowerCase().includes('too many')
+                projectsQuery.error.message.toLowerCase().includes('too many')
                   ? 'Too many requests. Please wait a moment and try again.'
                   : 'We could not reach the discovery service. Please try again.'
               }
@@ -991,40 +993,41 @@ export function DiscoveryHomePage() {
         {cities.length > 0 ? (
           <section className="mx-auto max-w-[1360px] px-4 py-6 md:px-6 lg:px-8">
             <RevealOnScroll>
-              <div className="edno-hover-lift flex flex-col justify-between gap-5 rounded-md border border-border bg-card px-6 py-5 md:flex-row md:items-center md:px-8">
-                <div className="space-y-1">
-                  <h2 className="text-base font-semibold tracking-tight text-foreground">
-                    {activeCity
-                      ? `Built Across ${activeCity.name}'s Prime Markets`
-                      : "Built Across India's Prime Markets"}
-                  </h2>
-                  <p className="text-[13px] text-muted-foreground">
-                    Every city operates with local RERA verification &amp; builder audit pipelines.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {cities.map((city) => {
-                    const selected = cityId === city.id;
-                    return (
-                      <button
-                        key={city.id}
-                        type="button"
-                        onClick={() => {
-                          handleCityChange(selected ? null : city.id);
-                          scrollToResults();
-                        }}
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium tabular-nums transition-colors ${selected
-                            ? 'border-brand bg-active-tint text-brand'
-                            : 'border-border bg-emerald-badge text-emerald-badge-foreground hover:opacity-90'
-                          }`}
-                      >
-                        <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
-                        {city.name} · {city.projects_count} Active
-                      </button>
-                    );
-                  })}
-                </div>
+            <div className="edno-hover-lift flex flex-col justify-between gap-5 rounded-md border border-border bg-card px-6 py-5 md:flex-row md:items-center md:px-8">
+              <div className="space-y-1">
+                <h2 className="text-base font-semibold tracking-tight text-foreground">
+                  {activeCity
+                    ? `Built Across ${activeCity.name}'s Prime Markets`
+                    : "Built Across India's Prime Markets"}
+                </h2>
+                <p className="text-[13px] text-muted-foreground">
+                  Every city operates with local RERA verification &amp; builder audit pipelines.
+                </p>
               </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {cities.map((city) => {
+                  const selected = cityId === city.id;
+                  return (
+                    <button
+                      key={city.id}
+                      type="button"
+                      onClick={() => {
+                        handleCityChange(selected ? null : city.id);
+                        scrollToResults();
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium tabular-nums transition-colors ${
+                        selected
+                          ? 'border-brand bg-active-tint text-brand'
+                          : 'border-border bg-emerald-badge text-emerald-badge-foreground hover:opacity-90'
+                      }`}
+                    >
+                      <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
+                      {city.name} · {city.projects_count} Active
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             </RevealOnScroll>
           </section>
         ) : null}
