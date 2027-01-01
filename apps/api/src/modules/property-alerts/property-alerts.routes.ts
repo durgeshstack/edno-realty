@@ -10,6 +10,13 @@ import {
 const subscribeSchema = z.object({
   email: z.string().trim().email('Please enter a valid email address'),
   name: z.string().trim().max(150).optional().nullable(),
+  mobile: z
+    .string()
+    .trim()
+    .regex(/^[+]?[\d\s-]{10,15}$/, 'Please enter a valid mobile number')
+    .optional()
+    .or(z.literal(''))
+    .nullable(),
   city_id: z.coerce.number().int().positive('Please select a city'),
   property_type: z.string().trim().max(60).optional().nullable(),
   locality: z.string().trim().max(150).optional().nullable(),

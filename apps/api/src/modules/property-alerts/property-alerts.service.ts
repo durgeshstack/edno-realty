@@ -8,6 +8,7 @@ import { notificationService } from '../../core/notifications/index.js';
 export interface SubscribePropertyAlertInput {
   email: string;
   name?: string | null;
+  mobile?: string | null;
   city_id: number;
   property_type?: string | null;
   locality?: string | null;
@@ -19,6 +20,7 @@ export interface SubscribePropertyAlertInput {
 export interface ProjectPublishRecipientCandidate {
   customerId: number | null;
   email: string;
+  phone?: string | null;
   name: string;
   source: 'tier_a_lead' | 'property_alert';
   unsubscribeToken?: string | null;
@@ -74,10 +76,15 @@ export function deduplicateRecipients(
       map.set(key, {
         ...item,
         email: key,
+        phone: item.phone ?? existing.phone ?? null,
         customerId: item.customerId ?? existing.customerId,
       });
-    } else if (!existing.customerId && item.customerId) {
-      map.set(key, { ...existing, customerId: item.customerId });
+    } else if ((!existing.customerId && item.customerId) || (!existing.phone && item.phone)) {
+      map.set(key, {
+        ...existing,
+        customerId: existing.customerId ?? item.customerId,
+        phone: existing.phone ?? item.phone ?? null,
+      });
     }
   }
   return Array.from(map.values());
@@ -85,6 +92,7 @@ export function deduplicateRecipients(
 
 export async function subscribePropertyAlert(input: SubscribePropertyAlertInput) {
   const normalizedEmail = input.email.trim().toLowerCase();
+  const normalizedMobile = input.mobile?.trim() || null;
   const normalizedType = input.property_type?.trim().toLowerCase() || null;
   const normalizedLocality = input.locality?.trim() || null;
 
@@ -98,6 +106,7 @@ export async function subscribePropertyAlert(input: SubscribePropertyAlertInput)
       .where({ id: existing.id })
       .update({
         name: input.name?.trim() || existing.name,
+        mobile: normalizedMobile ?? existing.mobile,
         customer_id: input.customer_id ?? existing.customer_id,
         property_type: normalizedType,
         locality: normalizedLocality,
@@ -107,7 +116,7 @@ export async function subscribePropertyAlert(input: SubscribePropertyAlertInput)
         unsubscribed_at: null,
         updated_at: db.fn.now(),
       })
-      .returning(['id', 'email', 'city_id', 'property_type', 'locality', 'is_active']);
+      .returning(['id', 'email', 'mobile', 'city_id', 'property_type', 'locality', 'is_active']);
     return { subscription: updated, message: 'Your property alert preferences have been updated.' };
   }
 
@@ -116,6 +125,7 @@ export async function subscribePropertyAlert(input: SubscribePropertyAlertInput)
     .insert({
       customer_id: input.customer_id ?? null,
       email: normalizedEmail,
+      mobile: normalizedMobile,
       name: input.name?.trim() || null,
       city_id: input.city_id,
       property_type: normalizedType,
@@ -125,7 +135,7 @@ export async function subscribePropertyAlert(input: SubscribePropertyAlertInput)
       unsubscribe_token: token,
       is_active: true,
     })
-    .returning(['id', 'email', 'city_id', 'property_type', 'locality', 'is_active']);
+    .returning(['id', 'email', 'mobile', 'city_id', 'property_type', 'locality', 'is_active']);
 
   return {
     subscription: inserted,
@@ -249,6 +259,7 @@ export function dispatchProjectPublishedNotificationsAsync(projectId: number): v
           .select(
             'cu.id as customer_id',
             'cu.email',
+            'cu.mobile',
             'cu.first_name',
             'cu.last_name',
             'l.property_type',
@@ -257,7 +268,7 @@ export function dispatchProjectPublishedNotificationsAsync(projectId: number): v
           ),
         db('property_alert_subscriptions')
           .where({ city_id: cityId, is_active: true })
-          .select('customer_id', 'email', 'name', 'property_type', 'locality', 'budget_min', 'budget_max', 'unsubscribe_token'),
+          .select('customer_id', 'email', 'mobile', 'name', 'property_type', 'locality', 'budget_min', 'budget_max', 'unsubscribe_token'),
       ]);
 
       const candidates: ProjectPublishRecipientCandidate[] = [];
@@ -279,6 +290,7 @@ export function dispatchProjectPublishedNotificationsAsync(projectId: number): v
         candidates.push({
           customerId: Number(r.customer_id),
           email: String(r.email),
+          phone: r.mobile ? String(r.mobile) : null,
           name,
           source: 'tier_a_lead',
         });
@@ -302,6 +314,7 @@ export function dispatchProjectPublishedNotificationsAsync(projectId: number): v
         candidates.push({
           customerId: a.customer_id != null ? Number(a.customer_id) : null,
           email: String(a.email),
+          phone: a.mobile ? String(a.mobile) : null,
           name: a.name ? String(a.name) : 'Homebuyer',
           source: 'property_alert',
           unsubscribeToken: a.unsubscribe_token ? String(a.unsubscribe_token) : null,
@@ -330,6 +343,7 @@ export function dispatchProjectPublishedNotificationsAsync(projectId: number): v
           title: `New Project in ${cityName}: ${projectName}`,
           message: `${builderName} just launched ${projectName} in ${location}.`,
           email: rec.email,
+          phone: rec.phone ?? null,
           emailHtml,
           referenceType: 'project',
           referenceId: projectId,

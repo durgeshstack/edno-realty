@@ -43,6 +43,7 @@ export function PropertyAlertModal({
   const user = useAuthStore((s) => s.user);
   const [name, setName] = React.useState('');
   const [email, setEmail] = React.useState('');
+  const [mobile, setMobile] = React.useState('');
   const [cityId, setCityId] = React.useState<string>('');
   const [propertyType, setPropertyType] = React.useState<string>('any');
   const [locality, setLocality] = React.useState('');
@@ -55,6 +56,7 @@ export function PropertyAlertModal({
     if (!open) return;
     setName(user ? [user.firstName, user.lastName].filter(Boolean).join(' ') : '');
     setEmail(user?.email ?? '');
+    setMobile('');
     setCityId(defaultCityId ? String(defaultCityId) : cities[0] ? String(cities[0].id) : '');
     setPropertyType('any');
     setLocality('');
@@ -86,6 +88,7 @@ export function PropertyAlertModal({
       const res = await subscribePropertyAlert({
         email: email.trim(),
         name: name.trim() || undefined,
+        mobile: mobile.trim() || null,
         city_id: parsedCityId,
         property_type: propertyType === 'any' ? null : propertyType,
         locality: locality.trim() || null,
@@ -144,6 +147,19 @@ export function PropertyAlertModal({
                 placeholder="you@example.com"
               />
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="alert-mobile" className="text-xs font-semibold">
+              Mobile Number (optional · for WhatsApp/SMS alerts)
+            </Label>
+            <Input
+              id="alert-mobile"
+              type="tel"
+              value={mobile}
+              onChange={(e) => setMobile(e.target.value)}
+              placeholder="+91 98765 43210"
+            />
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

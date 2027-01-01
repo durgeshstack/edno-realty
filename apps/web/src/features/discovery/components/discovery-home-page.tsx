@@ -579,13 +579,17 @@ export function DiscoveryHomePage() {
                   <div className="inline-flex items-center gap-2 rounded-full border border-[#1E293B] bg-[#0F1623]/90 px-3 py-1 text-[#34D399] backdrop-blur-sm">
                     <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" aria-hidden="true" />
                     <span className="text-[11px] font-semibold uppercase tracking-wider">
-                      Dual-Verified Pan-India Inventory
+                      {activeCity
+                        ? `Dual-Verified ${activeCity.name} Inventory`
+                        : 'Dual-Verified Pan-India Inventory'}
                     </span>
                   </div>
                   <FestiveBanner campaign={festiveCampaign} placement="hero_badge" />
 
                   <h1 className="text-3xl font-bold leading-[1.15] tracking-tight text-[#F8FAFC] sm:text-5xl lg:text-[50px]">
-                    Discover Verified Homes &amp; Commercial Spaces Across India
+                    {activeCity
+                      ? `Discover Verified Homes & Commercial Spaces Across ${activeCity.name}`
+                      : 'Discover Verified Homes & Commercial Spaces Across India'}
                   </h1>
 
                   <p className="max-w-2xl text-sm leading-relaxed text-[#CBD5E1] md:text-base">
@@ -951,7 +955,9 @@ export function DiscoveryHomePage() {
                 },
                 {
                   title: 'Commercial Spaces',
-                  desc: 'Grade-A offices & high-street retail across India.',
+                  desc: activeCity
+                    ? `Grade-A offices & high-street retail in ${activeCity.name}.`
+                    : 'Grade-A offices & high-street retail across India.',
                   icon: Building2,
                   projectType: 'commercial',
                   propertyType: undefined,
@@ -988,7 +994,9 @@ export function DiscoveryHomePage() {
             <div className="flex flex-col justify-between gap-5 rounded-md border border-border bg-card px-6 py-5 md:flex-row md:items-center md:px-8">
               <div className="space-y-1">
                 <h2 className="text-base font-semibold tracking-tight text-foreground">
-                  Built Across India&apos;s Prime Markets
+                  {activeCity
+                    ? `Built Across ${activeCity.name}'s Prime Markets`
+                    : "Built Across India's Prime Markets"}
                 </h2>
                 <p className="text-[13px] text-muted-foreground">
                   Every city operates with local RERA verification &amp; builder audit pipelines.

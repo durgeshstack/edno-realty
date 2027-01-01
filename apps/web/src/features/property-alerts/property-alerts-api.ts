@@ -4,6 +4,7 @@ import { apiClient } from '@/lib/api-client';
 export interface SubscribePropertyAlertPayload {
   email: string;
   name?: string;
+  mobile?: string | null;
   city_id: number;
   property_type?: string | null;
   locality?: string | null;
@@ -17,6 +18,7 @@ export async function subscribePropertyAlert(payload: SubscribePropertyAlertPayl
       subscription: {
         id: number;
         email: string;
+        mobile: string | null;
         city_id: number;
         property_type: string | null;
         locality: string | null;
