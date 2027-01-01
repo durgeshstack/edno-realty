@@ -115,19 +115,7 @@ const nextConfig: NextConfig = {
     formats: ['image/avif', 'image/webp'],
   },
   experimental: {
-    optimizePackageImports: [
-      'lucide-react',
-      'date-fns',
-      '@radix-ui/react-alert-dialog',
-      '@radix-ui/react-checkbox',
-      '@radix-ui/react-dialog',
-      '@radix-ui/react-dropdown-menu',
-      '@radix-ui/react-popover',
-      '@radix-ui/react-radio-group',
-      '@radix-ui/react-select',
-      '@radix-ui/react-switch',
-      '@radix-ui/react-tooltip',
-    ],
+    optimizePackageImports: ['lucide-react', 'date-fns'],
   },
   env: {
     NEXT_PUBLIC_API_URL:
